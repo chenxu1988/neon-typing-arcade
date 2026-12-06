@@ -1,0 +1,163 @@
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const { spawnSync } = require('child_process');
+
+const rootDir = path.join(__dirname, '..');
+const gamesDir = path.join(rootDir, 'games');
+let failures = 0;
+
+function fail(msg) {
+    console.error('FAIL:', msg);
+    failures++;
+}
+
+function listJsFiles(dir) {
+    if (!fs.existsSync(dir)) return [];
+    return fs.readdirSync(dir)
+        .filter((f) => f.endsWith('.js'))
+        .map((f) => path.join(dir, f));
+}
+
+function listGameDirs() {
+    if (!fs.existsSync(gamesDir)) return [];
+    return fs.readdirSync(gamesDir)
+        .map((name) => path.join(gamesDir, name))
+        .filter((p) => fs.statSync(p).isDirectory());
+}
+
+function checkRelativePath(sourceFile, rawRef) {
+    const ref = rawRef.trim().split(/[?#]/)[0];
+    if (!ref || /^(https?:|data:|mailto:|javascript:|#)/i.test(ref)) return;
+    if (ref.includes('${')) return;
+    const resolved = path.resolve(path.dirname(sourceFile), ref);
+    if (!fs.existsSync(resolved)) {
+        fail(`${path.relative(rootDir, sourceFile)}: broken path "${rawRef}" (resolved to ${path.relative(rootDir, resolved)})`);
+    }
+}
+
+function validateHtmlPaths(htmlFile) {
+    const html = fs.readFileSync(htmlFile, 'utf8');
+    let m;
+    const attrRe = /\b(?:href|src|data-base-href)=["']([^"']+)["']/g;
+    while ((m = attrRe.exec(html)) !== null) {
+        checkRelativePath(htmlFile, m[1]);
+    }
+    const urlRe = /url\(\s*['"]?([^'")]+)['"]?\s*\)/g;
+    while ((m = urlRe.exec(html)) !== null) {
+        checkRelativePath(htmlFile, m[1]);
+    }
+}
+
+function validateCssPaths(cssFile) {
+    const css = fs.readFileSync(cssFile, 'utf8');
+    let m;
+    const urlRe = /url\(\s*['"]?([^'")]+)['"]?\s*\)/g;
+    while ((m = urlRe.exec(css)) !== null) {
+        checkRelativePath(cssFile, m[1]);
+    }
+}
+
+function validateJsPaths(jsFile) {
+    const js = fs.readFileSync(jsFile, 'utf8');
+    let m;
+    const refRe = /['"`]((?:\.\.\/)*(?:assets\/|bgm\.ogg|index\.html|shared\/|db\/)[^'"`\s?#]*)['"`]/g;
+    while ((m = refRe.exec(js)) !== null) {
+        checkRelativePath(jsFile, m[1]);
+    }
+}
+
+const gameDirs = listGameDirs();
+const gameJsFiles = gameDirs
+    .map((d) => path.join(d, 'game.js'))
+    .filter((f) => fs.existsSync(f));
+
+// 1. Syntax check every JS file in games/*/, shared/, db/, scripts/
+const jsFiles = [
+    ...gameJsFiles,
+    ...listJsFiles(path.join(rootDir, 'shared')),
+    ...listJsFiles(path.join(rootDir, 'db')),
+    ...listJsFiles(path.join(rootDir, 'scripts'))
+];
+
+for (const file of jsFiles) {
+    const res = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
+    if (res.status !== 0) {
+        fail(`node --check failed for ${path.relative(rootDir, file)}\n${res.stderr || res.stdout}`);
+    }
+}
+
+// 2. Run DB validator
+const dbRes = spawnSync(process.execPath, [path.join(__dirname, 'validate-db.js')], { encoding: 'utf8' });
+if (dbRes.status !== 0) {
+    fail(`validate-db.js failed:\n${dbRes.stderr || dbRes.stdout}`);
+} else if (dbRes.stdout.trim()) {
+    console.log(dbRes.stdout.trim());
+}
+
+// 3. Static parity & path checks across root index.html and all games/<slug>/
+validateHtmlPaths(path.join(rootDir, 'index.html'));
+
+const legacyLocalStorageAllowlist = new Set(['plane-game', 'dino-game']);
+const legacyNonIifeAllowlist = new Set([
+    'astro-math',
+    'dino-game',
+    'fraction-dash',
+    'life-math',
+    'plane-game',
+    'science-explorer',
+    'word-quest'
+]);
+
+for (const dir of gameDirs) {
+    const slug = path.basename(dir);
+    const htmlFile = path.join(dir, 'index.html');
+    const cssFile = path.join(dir, 'style.css');
+    const jsFile = path.join(dir, 'game.js');
+
+    if (!fs.existsSync(htmlFile)) fail(`games/${slug}: missing index.html`);
+    if (!fs.existsSync(cssFile)) fail(`games/${slug}: missing style.css`);
+    if (!fs.existsSync(jsFile)) {
+        fail(`games/${slug}: missing game.js`);
+        continue;
+    }
+
+    const code = fs.readFileSync(jsFile, 'utf8');
+
+    // IIFE encapsulation check (enforced on all new games; allowlist existing legacy scripts)
+    if (!legacyNonIifeAllowlist.has(slug) && !/^\s*(?:\/\/[^\n]*\n|\s*\/\*[\s\S]*?\*\/\s*)*(?:['"]use strict['"];\s*)?\(\s*(?:function\s*\(|\(\s*\)\s*=>)/m.test(code)) {
+        fail(`games/${slug}/game.js: missing IIFE wrapper`);
+    }
+
+    // TTS cleanup parity check
+    if (!code.includes('stopSpeech')) {
+        fail(`games/${slug}/game.js: missing stopSpeech() cleanup`);
+    }
+
+    // Direct localStorage guard (no new bypasses outside legacy allowlist)
+    if (!legacyLocalStorageAllowlist.has(slug) && /\blocalStorage\b/.test(code)) {
+        fail(`games/${slug}/game.js: direct localStorage usage found (route through shared/profile.js)`);
+    }
+
+    validateJsPaths(jsFile);
+
+    if (fs.existsSync(cssFile)) {
+        validateCssPaths(cssFile);
+    }
+
+    if (fs.existsSync(htmlFile)) {
+        const html = fs.readFileSync(htmlFile, 'utf8');
+        if (!/MAIN MENU/i.test(html)) {
+            fail(`games/${slug}/index.html: missing MAIN MENU control`);
+        }
+        validateHtmlPaths(htmlFile);
+    }
+}
+
+if (failures > 0) {
+    console.error(`\ncheck-all FAILED (${failures} issue${failures === 1 ? '' : 's'})`);
+    process.exit(1);
+}
+
+console.log(`check-all OK: ${jsFiles.length} JS files syntax-checked, ${gameDirs.length} games passed parity & path checks.`);

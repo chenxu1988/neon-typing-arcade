@@ -19,8 +19,8 @@ Structure medium and large features into three focused documents under `specs/<f
 
 ## Relationship to Trackers
 
-- **Linear (`FEN-*`)** and **`TASKS.md`** remain the high-level roadmap and status index.
-- Do not add new feature specs to monolithic `PLAN.md`. Instead, create `specs/<feature-slug>/` and link it from `TASKS.md` and the corresponding Linear ticket.
+- **Linear (`FEN-*`)** and root **`requirements.md` / `design.md` / `tasks.md`** own platform-level scope, architecture, and the top-level backlog.
+- Create per-feature specs under `specs/<feature-slug>/` for new games, cross-game systems, or refactors, and link them from root `tasks.md` and the corresponding Linear ticket.
 - Completed specs remain in git as frozen historical snapshots (`Status: Done`). Do not spend effort maintaining them as living documentation after shipping.
 
 ## Directory Layout
@@ -52,4 +52,4 @@ Templates live in `templates/` beside this `SKILL.md`.
 
 - **With `dev-loop`**: Pass `specs/<feature-slug>/requirements.md` and `specs/<feature-slug>/design.md` as `<task-spec>`. Instruct the Implementer to execute `specs/<feature-slug>/tasks.md` in order and check off `[x]` each completed item.
 - **With `code-reviewer`**: Provide `requirements.md` and `design.md` as `<task-spec>` so the reviewer audits every `REQ-N` and parity item directly against the diff.
-- **On Ship**: Update the spec header to `Status: Done`, ensure all `tasks.md` checkboxes are checked, and link the spec folder from `TASKS.md` (and Linear if tracked).
+- **On Ship**: Update the spec header to `Status: Done`, ensure all `tasks.md` checkboxes are checked, and link the spec folder from root `tasks.md` (and Linear if tracked).

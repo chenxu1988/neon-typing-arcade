@@ -1,9 +1,9 @@
 # LAUSD Grade 3+ Arcade — Task Tracker
 
-**Source of Truth:** [Linear — LAUSD Grade 3+ Arcade](https://linear.app/fengyan-studio/project/lausd-grade-3-arcade-69c47bf92ea8) (`FEN-*`)
+**Source of Truth:** [Linear — LAUSD Grade 3+ Arcade](https://linear.app/fengyan-studio/project/lausd-grade-3-arcade-69c47bf92ea8) (`FEN-*`) | Platform Spec: `./requirements.md` & `./design.md`
 **Status Legend:** `TODO` | `IN_PROGRESS` | `DONE` | `BLOCKED`
 **Priority Legend:** `P0` (Foundation / Critical) | `P1` (Core Feature) | `P2` (Polish / Nice-to-Have)
-**Workflow:** Pick Linear ticket -> Branch `feat/FEN-<id>-<slug>` off `master` -> Implement -> Verify (`node --check` / test) -> Mark `DONE` + merge to `master`.
+**Workflow:** Pick ticket -> Spec (`specs/<slug>/` for big features) -> Branch `feat/FEN-<id>-<slug>` off `master` -> Implement -> Verify (`node scripts/check-all.js`) -> Mark `DONE` + merge to `master`.
 
 ---
 
@@ -139,3 +139,17 @@
 | `T7.6` | `—` | `P1` | `TODO` | Expand `db/science-bank.js` to 10+ items per topic/grade and enable `interactive: true` SVG hotspots on 15+ Science questions | — |
 | `T7.7` | `—` | `P1` | `TODO` | Add 1-line Goal + Key-badge onboarding strip (`[1-4]`, `[Enter]`, `[Tab]`, `[Esc]`) to all 8 start screens + Grade Mastery Ranks (`Bronze`/`Silver`/`Gold` per game+grade) in `shared/profile.js` & `index.html` | — |
 | `T7.8` | `—` | `P2` | `TODO` | Upgrade subtle Star Shop cosmetics (`science`, `life`, `castle` visible badges/overlays) and keep AI Explorer portrait with badge overlay in `word-quest.js` instead of emoji swap | — |
+
+---
+
+## Future / Architecture Backlog
+
+*(Big features and architectural systems use the `spec-driven` skill under `specs/<feature-slug>/` alongside the root platform trio `requirements.md` / `design.md` / `tasks.md`.)*
+
+| ID | Linear | Priority | Status | Task | Spec / Commit |
+|----|--------|----------|--------|------|---------------|
+| `ARCH-1` | `—` | `P1` | `DONE` | Add `scripts/check-all.js` (syntax + DB validation + static parity checks) and `.agents/rules/architecture.md` | `done` |
+| `ARCH-2` | `—` | `P1` | `TODO` | Build `shared/game-shell.js` (explicit `MENU \| PLAYING \| PAUSED \| ENDED` state machine, managed timer pool, standard `Esc`/`MAIN MENU`/`stopSpeech()`/`?grade=`) — adopt on new games first, migrate existing games when touched | *use `spec-driven`* |
+| `ARCH-3` | `—` | `P2` | `TODO` | Migrate legacy direct `localStorage` calls in `games/plane-game/game.js`, `games/dino-game/game.js`, and `index.html` behind `shared/profile.js` facade | — |
+| `ARCH-4` | `—` | `P2` | `TODO` | Online Hosting & Paid Access — static deploy + lightweight auth/cloud profile sync (`shared/profile.js` adapter) + optional auth-gated `ArcadeDB` content API for multi-student online play | *use `spec-driven`* |
+| `ARCH-5` | `—` | `P1` | `DONE` | Platform reorg: move all 8 games into `games/<slug>/{index.html,style.css,game.js}`, replace `PLAN.md`/`TASKS.md` with root `requirements.md`/`design.md`/`tasks.md`, add relative path validation to `scripts/check-all.js` + CI | `specs/platform-reorg/` |

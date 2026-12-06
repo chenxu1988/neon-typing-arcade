@@ -202,7 +202,7 @@
 
     function appendKnight() {
         const img = document.createElement('img');
-        img.src = 'assets/castle-knight.jpg';
+        img.src = '../../assets/castle-knight.jpg';
         img.alt = 'Knight';
         img.className = 'unit-img';
         els.knightSquad.appendChild(img);
@@ -210,7 +210,7 @@
 
     function appendRaider() {
         const img = document.createElement('img');
-        img.src = 'assets/castle-raider.jpg';
+        img.src = '../../assets/castle-raider.jpg';
         img.alt = 'Raider';
         img.className = 'unit-img';
         els.raiderSquad.appendChild(img);

@@ -20,9 +20,9 @@ const STAGES = [
         cssClass: 'stage-1',
         track: 'stage1',
         enemies: {
-            scout: '<img src="assets/enemy-scout.png" class="enemy-ship scout-sprite" alt="">',
-            fighter: '<img src="assets/enemy-fighter.png" class="enemy-ship fighter-sprite" alt="">',
-            elite: '<img src="assets/enemy-elite.png" class="enemy-ship elite-sprite" alt="">'
+            scout: '<img src="../../assets/enemy-scout.png" class="enemy-ship scout-sprite" alt="">',
+            fighter: '<img src="../../assets/enemy-fighter.png" class="enemy-ship fighter-sprite" alt="">',
+            elite: '<img src="../../assets/enemy-elite.png" class="enemy-ship elite-sprite" alt="">'
         }
     },
     {
@@ -31,9 +31,9 @@ const STAGES = [
         cssClass: 'stage-2',
         track: 'stage2',
         enemies: {
-            scout: '<img src="assets/s2-scout.png" class="enemy-ship scout-sprite" alt="">',
-            fighter: '<img src="assets/s2-fighter.png" class="enemy-ship fighter-sprite" alt="">',
-            elite: '<img src="assets/s2-elite.png" class="enemy-ship elite-sprite" alt="">'
+            scout: '<img src="../../assets/s2-scout.png" class="enemy-ship scout-sprite" alt="">',
+            fighter: '<img src="../../assets/s2-fighter.png" class="enemy-ship fighter-sprite" alt="">',
+            elite: '<img src="../../assets/s2-elite.png" class="enemy-ship elite-sprite" alt="">'
         }
     },
     {
@@ -42,9 +42,9 @@ const STAGES = [
         cssClass: 'stage-3',
         track: 'stage3',
         enemies: {
-            scout: '<img src="assets/s3-scout.png" class="enemy-ship scout-sprite" alt="">',
-            fighter: '<img src="assets/s3-fighter.png" class="enemy-ship fighter-sprite" alt="">',
-            elite: '<img src="assets/s3-elite.png" class="enemy-ship elite-sprite" alt="">'
+            scout: '<img src="../../assets/s3-scout.png" class="enemy-ship scout-sprite" alt="">',
+            fighter: '<img src="../../assets/s3-fighter.png" class="enemy-ship fighter-sprite" alt="">',
+            elite: '<img src="../../assets/s3-elite.png" class="enemy-ship elite-sprite" alt="">'
         }
     }
 ];
@@ -1466,7 +1466,7 @@ function spawnBossShieldBreaker() {
     element.style.left = `${xPercent}%`;
     element.style.top = `${yPx}px`;
 
-    let innerHTML = '<img src="assets/plasma-bomb.png" class="enemy-ship bomb-sprite" alt="">';
+    let innerHTML = '<img src="../../assets/plasma-bomb.png" class="enemy-ship bomb-sprite" alt="">';
     innerHTML += '<span class="powerup-icon">🔓 </span>';
     innerHTML += '<div class="word-text-wrapper">';
     wordText.split('').forEach(char => {
@@ -1576,7 +1576,7 @@ function spawnBossSalvo() {
         element.style.left = `${xPercent}%`;
         element.style.top = `${yPx}px`;
 
-        let innerHTML = '<img src="assets/plasma-bomb.png" class="enemy-ship bomb-sprite" alt="">';
+        let innerHTML = '<img src="../../assets/plasma-bomb.png" class="enemy-ship bomb-sprite" alt="">';
         innerHTML += '<div class="word-text-wrapper">';
         wordText.split('').forEach(char => {
             innerHTML += `<span class="untyped">${char}</span>`;

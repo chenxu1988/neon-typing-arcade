@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Science Explorer — LAUSD Grade 3+ STEM</title>
-    <link rel="stylesheet" href="shared/ui.css">
-    <link rel="stylesheet" href="science-explorer.css">
+    <link rel="stylesheet" href="../../shared/ui.css">
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <div id="game-container">
@@ -20,7 +20,7 @@
                 <button id="bgm-toggle" class="control-btn active" type="button">🎵 Music: On</button>
                 <button id="sound-toggle" class="control-btn active" type="button">🔊 Sound: On</button>
                 <button id="hud-pause-btn" class="control-btn" type="button" title="Pause (ESC)">⏸️</button>
-                <a href="index.html" class="control-btn" style="text-decoration: none;" title="Arcade Hub">🏠 Hub</a>
+                <a href="../../index.html" class="control-btn" style="text-decoration: none;" title="Arcade Hub">🏠 Hub</a>
             </div>
         </header>
 
@@ -28,7 +28,7 @@
             <!-- Rover Expedition Track -->
             <div class="rover-track-box">
                 <div class="lab-goal" title="Base Lab">🛰️</div>
-                <div id="rover" class="rover"><img src="assets/science-rover.jpg" style="width:46px;height:36px;border-radius:8px;object-fit:cover;border:2px solid #00e5ff;" alt="Science Rover"></div>
+                <div id="rover" class="rover"><img src="../../assets/science-rover.jpg" style="width:46px;height:36px;border-radius:8px;object-fit:cover;border:2px solid #00e5ff;" alt="Science Rover"></div>
                 <div id="trail-nodes" class="trail-nodes"></div>
             </div>
 
@@ -76,7 +76,7 @@
                 <input type="checkbox" id="timed-mode-toggle"> ⏱️ Timed Mode (120s Challenge)
             </label>
             <button id="start-btn" class="sci-btn" type="button">LAUNCH ROVER</button>
-            <a href="index.html" class="arcade-link">🏠 Back to Arcade Hub</a>
+            <a href="../../index.html" class="arcade-link">🏠 Back to Arcade Hub</a>
         </div>
 
         <!-- Pause Modal -->
@@ -104,9 +104,9 @@
         </div>
     </div>
 
-    <script src="shared/audio.js"></script>
-    <script src="shared/profile.js"></script>
-    <script src="db/science-bank.js"></script>
-    <script src="science-explorer.js"></script>
+    <script src="../../shared/audio.js"></script>
+    <script src="../../shared/profile.js"></script>
+    <script src="../../db/science-bank.js"></script>
+    <script src="game.js"></script>
 </body>
 </html>

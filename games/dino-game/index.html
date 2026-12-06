@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dinosaur Adventure Typing</title>
-    <link rel="stylesheet" href="dino-style.css">
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <div id="game-container">
@@ -19,7 +19,7 @@
                 <button id="bgm-toggle" class="control-btn active" title="Toggle Music">🎵 Music: On</button>
                 <button id="sound-toggle" class="control-btn active" title="Toggle Sound">🔊 Sound: On</button>
                 <button id="hud-pause-btn" class="control-btn" type="button" title="Pause (ESC)">⏸️</button>
-                <a href="index.html" class="control-btn" style="text-decoration: none;" title="Arcade Hub">🏠 Hub</a>
+                <a href="../../index.html" class="control-btn" style="text-decoration: none;" title="Arcade Hub">🏠 Hub</a>
             </div>
         </header>
 
@@ -35,7 +35,7 @@
                 <!-- Cute Cartoony Dinosaur Sprite -->
                 <div id="dino-sprite" class="dino-idle">
                     <div id="dino-hat" class="dino-hat"></div>
-                    <img src="assets/dino-rex.png" class="dino-img" alt="Rex the Dinosaur">
+                    <img src="../../assets/dino-rex.png" class="dino-img" alt="Rex the Dinosaur">
                 </div>
 
                 <!-- Goal Item -->
@@ -51,7 +51,7 @@
         </main>
 
         <footer id="input-area">
-            <p class="hint">Type each letter carefully! Click the sentence box anytime to hear it read aloud. &nbsp;|&nbsp; <a href="index.html" class="nav-link">🏠 Arcade Hub</a> &nbsp;|&nbsp; <a href="plane-game.html" class="nav-link">🚀 Neon Plane Typing</a></p>
+            <p class="hint">Type each letter carefully! Click the sentence box anytime to hear it read aloud. &nbsp;|&nbsp; <a href="../../index.html" class="nav-link">🏠 Arcade Hub</a> &nbsp;|&nbsp; <a href="../plane-game/index.html" class="nav-link">🚀 Neon Plane Typing</a></p>
         </footer>
 
         <!-- Start Modal -->
@@ -99,9 +99,9 @@
             </div>
         </div>
     </div>
-    <script src="shared/audio.js"></script>
-    <script src="shared/profile.js"></script>
-    <script src="db/dino-sentences.js"></script>
-    <script src="dino-game.js"></script>
+    <script src="../../shared/audio.js"></script>
+    <script src="../../shared/profile.js"></script>
+    <script src="../../db/dino-sentences.js"></script>
+    <script src="game.js"></script>
 </body>
 </html>

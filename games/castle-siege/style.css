@@ -79,7 +79,7 @@ body {
     grid-template-columns: 180px 1fr 180px;
     gap: 12px;
     align-items: center;
-    background: linear-gradient(rgba(10, 14, 30, 0.32), rgba(10, 14, 30, 0.48)), url('assets/castle-bg.jpg') center/cover no-repeat;
+    background: linear-gradient(rgba(10, 14, 30, 0.32), rgba(10, 14, 30, 0.48)), url('../../assets/castle-bg.jpg') center/cover no-repeat;
     border: 2px solid rgba(251, 191, 36, 0.55);
     border-radius: 14px;
     padding: 16px 14px;

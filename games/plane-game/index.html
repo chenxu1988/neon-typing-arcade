@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Neon Plane Typing Adventure</title>
-    <link rel="stylesheet" href="plane-style.css">
+    <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
@@ -29,7 +29,7 @@
                 <button id="bgm-toggle" class="control-btn active" title="Toggle Music">🎵 Music: On</button>
                 <button id="sound-toggle" class="control-btn active" title="Toggle Sound">🔊 Sound: On</button>
                 <button id="hud-pause-btn" class="control-btn" type="button" title="Pause (ESC)">⏸️</button>
-                <a href="index.html" class="control-btn" style="text-decoration: none;" title="Arcade Hub">🏠 Hub</a>
+                <a href="../../index.html" class="control-btn" style="text-decoration: none;" title="Arcade Hub">🏠 Hub</a>
             </div>
         </header>
 
@@ -47,7 +47,7 @@
             <div id="enemy-boss">
                 <div class="boss-shield-dome"></div>
                 <div class="boss-ship">
-                    <img src="assets/boss-mothership.png" class="boss-sprite" alt="Boss Mothership">
+                    <img src="../../assets/boss-mothership.png" class="boss-sprite" alt="Boss Mothership">
                 </div>
                 <div id="boss-name-label" class="boss-name-label"></div>
                 <div id="boss-health-container">
@@ -62,7 +62,7 @@
             <div id="player-plane">
                 <div id="player-shield"></div>
                 <div class="thruster-glow"></div>
-                <img src="assets/player-plane.png" class="player-sprite" alt="Player Plane">
+                <img src="../../assets/player-plane.png" class="player-sprite" alt="Player Plane">
             </div>
         </main>
 
@@ -103,7 +103,7 @@
             <div id="sector-best-banner" class="sector-best-banner">BEST: 0 PTS | 0 WPM | 0% ACC</div>
 
             <button id="start-btn" class="action-btn">LAUNCH MISSION</button>
-            <a href="index.html" class="arcade-link">🏠 Back to Arcade Hub</a>
+            <a href="../../index.html" class="arcade-link">🏠 Back to Arcade Hub</a>
         </div>
 
         <!-- Game Over Screen -->
@@ -143,10 +143,10 @@
             </div>
         </div>
     </div>
-    <script src="shared/audio.js"></script>
-    <script src="shared/profile.js"></script>
-    <script src="db/ela-words.js"></script>
-    <script src="plane-game.js"></script>
+    <script src="../../shared/audio.js"></script>
+    <script src="../../shared/profile.js"></script>
+    <script src="../../db/ela-words.js"></script>
+    <script src="game.js"></script>
 </body>
 
 </html>

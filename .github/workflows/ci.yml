@@ -15,9 +15,5 @@ jobs:
         with:
           node-version: 20
 
-      - name: Check JavaScript syntax
-        run: |
-          find . -name '*.js' -not -path '*/node_modules/*' -print0 | xargs -0 -n1 node --check
-
-      - name: Validate game databases
-        run: node scripts/validate-db.js
+      - name: Run full verification (syntax, DB, parity, paths)
+        run: node scripts/check-all.js

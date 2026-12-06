@@ -111,21 +111,21 @@ body {
 #game-area {
     flex: 1;
     position: relative;
-    background: #03010b url('assets/space-nebula-bg.png') center/cover no-repeat;
+    background: #03010b url('../../assets/space-nebula-bg.png') center/cover no-repeat;
     overflow: hidden;
     transition: background 1.2s ease, box-shadow 0.5s ease;
 }
 
 #game-area.stage-1 {
-    background: #03010b url('assets/space-nebula-bg.png') center/cover no-repeat;
+    background: #03010b url('../../assets/space-nebula-bg.png') center/cover no-repeat;
 }
 
 #game-area.stage-2 {
-    background: #040814 url('assets/stage2-asteroid-bg.png') center/cover no-repeat;
+    background: #040814 url('../../assets/stage2-asteroid-bg.png') center/cover no-repeat;
 }
 
 #game-area.stage-3 {
-    background: #08020f url('assets/stage3-void-bg.png') center/cover no-repeat;
+    background: #08020f url('../../assets/stage3-void-bg.png') center/cover no-repeat;
 }
 
 .stage-banner {

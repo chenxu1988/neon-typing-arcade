@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Word Quest — LAUSD Grade 3+ ELA</title>
-    <link rel="stylesheet" href="shared/ui.css">
-    <link rel="stylesheet" href="word-quest.css">
+    <link rel="stylesheet" href="../../shared/ui.css">
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <div id="game-container">
@@ -20,7 +20,7 @@
                 <button id="bgm-toggle" class="control-btn active" type="button">🎵 Music: On</button>
                 <button id="sound-toggle" class="control-btn active" type="button">🔊 Sound: On</button>
                 <button id="hud-pause-btn" class="control-btn" type="button" title="Pause (ESC)">⏸️</button>
-                <a href="index.html" class="control-btn" style="text-decoration: none;" title="Arcade Hub">🏠 Hub</a>
+                <a href="../../index.html" class="control-btn" style="text-decoration: none;" title="Arcade Hub">🏠 Hub</a>
             </div>
         </header>
 
@@ -72,7 +72,7 @@
                 <input type="checkbox" id="timed-mode-toggle"> ⏱️ Timed Mode (120s Challenge)
             </label>
             <button id="start-btn" class="quest-btn" type="button">BEGIN QUEST</button>
-            <a href="index.html" class="arcade-link">🏠 Back to Arcade Hub</a>
+            <a href="../../index.html" class="arcade-link">🏠 Back to Arcade Hub</a>
         </div>
 
         <!-- Pause Modal -->
@@ -100,9 +100,9 @@
         </div>
     </div>
 
-    <script src="shared/audio.js"></script>
-    <script src="shared/profile.js"></script>
-    <script src="db/word-quest-bank.js"></script>
-    <script src="word-quest.js"></script>
+    <script src="../../shared/audio.js"></script>
+    <script src="../../shared/profile.js"></script>
+    <script src="../../db/word-quest-bank.js"></script>
+    <script src="game.js"></script>
 </body>
 </html>
