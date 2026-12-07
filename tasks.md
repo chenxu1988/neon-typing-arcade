@@ -7,18 +7,6 @@
 
 ---
 
-## P0 — Bug Fixes & Integrity (v1.0.1)
-
-| ID | Linear | Priority | Status | Task | Spec |
-|----|--------|----------|--------|------|------|
-| `BUG-1` | `—` | `P0` | `TODO` | Fix boss pause soft-locks (`plane-game`, `astro-math`), mid-boss meteor respawn (`astro-math`), pause timer leaks (`fraction-dash`, `life-math`, `word-quest`, `science-explorer`), and untracked `setTimeout` restart races (`castle-siege`) | — |
-| `BUG-2` | `—` | `P0` | `TODO` | Fix `dino-game` 420ms sentence-transition fast-typist crash & start-roar TTS overlap; fix `plane-game` Stage 3 Victory showing `MISSION FAILED` and `endlessAccepted` reset on Redeploy | — |
-| `BUG-3` | `—` | `P0` | `TODO` | Fix `life-math` Make Change answer spoiler, add 60 minute tick marks to analog clock SVG, fix `Enter` key on `area_build`, and guard `CLEAR` buttons while locked/paused (`life-math`, `fraction-dash`) | — |
-| `BUG-4` | `—` | `P0` | `TODO` | Fix 0-attempt / defeat 3-star & `sharp_shooter` exploit (`shared/profile.js` + `astro-math`, `life-math`, `word-quest`, `science-explorer`, `castle-siege`); fix Timed Mode loss showing Victory (`dino-game`, `word-quest`, `science-explorer`); include `streak_3` in `newlyUnlocked`; sanitize `renderReportModal` keys in `index.html` | — |
-| `ARCH-3` | `—` | `P0` | `TODO` | Migrate legacy global `localStorage` keys in `games/plane-game/game.js`, `games/dino-game/game.js`, and `index.html` behind `shared/profile.js` so multi-user stats & Reset Progress stay isolated per player | — |
-
----
-
 ## Next Up (v1.1.0 — Content Depth, Replayability & Mastery)
 
 | ID | Linear | Priority | Status | Task | Spec |

@@ -4,6 +4,16 @@ All notable releases and completed milestones for **LAUSD Grade 3+ Educational A
 
 ---
 
+## v1.0.1 — Bug Fixes & Integrity
+
+- **`BUG-1` (Pause, Boss & Timer Integrity):** Fixed boss pause soft-locks (`games/plane-game/game.js`, `games/astro-math/game.js`), prevented mid-boss wave meteor respawn (`games/astro-math/game.js`), paused/resumed transition timers cleanly on `togglePause()` (`games/fraction-dash/game.js`, `games/life-math/game.js`, `games/word-quest/game.js`, `games/science-explorer/game.js`), and routed `games/castle-siege/game.js` `setTimeout`s through a `runToken`-guarded step scheduler.
+- **`BUG-2` (Typing & Victory Flow Fixes):** Guarded `games/dino-game/game.js` 420ms sentence-transition window against fast-typist crashes and routed `speakSentence()` through `BaseSoundManager.speak()` so start-roar SFX no longer overlaps initial TTS (`shared/audio.js`); fixed `games/plane-game/game.js` Stage 3 Victory modal rendering `🏆 MISSION ACCOMPLISHED!` instead of `MISSION FAILED` and reset `endlessAccepted` on Redeploy.
+- **`BUG-3` (UI & Manipulative Fixes):** Removed Make Change answer spoiler, added 60 minute tick marks to the analog clock SVG, and fixed `Enter` key submission on `area_build` (`games/life-math/game.js`); guarded `CLEAR` and interactive controls when locked or paused (`games/life-math/game.js`, `games/fraction-dash/game.js`).
+- **`BUG-4` (Scoring, Timed Mode & Report Integrity):** Gated `recordSession()` and `computeMasteryStars()` on `completed` and `attempts > 0` to block 0-attempt/defeat 3-star and `sharp_shooter` exploits (`shared/profile.js` + `astro-math`, `life-math`, `word-quest`, `science-explorer`, `castle-siege`, `dino-game`, `plane-game`, `fraction-dash`), updated Timed Mode expiry screens to render `⏱️ TIME'S UP!` (`dino-game`, `life-math`, `word-quest`, `science-explorer`), included `streak_3` in `newlyUnlocked`, and replaced `innerHTML` key interpolation in `renderReportModal()` with safe DOM text nodes (`index.html`).
+- **`ARCH-3` (Per-Player Storage Isolation):** Added `gameData` (`getGameData`/`setGameData`) and one-time legacy global key migration (`neonPlaneTypingStats`, `neonPlaneCustomWords`, `dinoTypingStats`) into `Guest` in `shared/profile.js`, removed all direct `localStorage` calls from `index.html`, `games/plane-game/game.js`, and `games/dino-game/game.js`, and enforced zero direct `localStorage` usage in `scripts/check-all.js`.
+
+---
+
 ## v1.0.0 — 8-Game Platform Foundation & Reorganization
 
 **Milestone:** Zero-build LAUSD Grade 3–5 educational arcade with 8 playable games, shared audio/profile/UI architecture, Star Shop cosmetics, multi-student profiles, `games/<slug>/` folder layout, and automated verification (`scripts/check-all.js`).
