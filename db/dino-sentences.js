@@ -130,7 +130,17 @@ const GRADE_SENTENCES = {
             "Solar energy warms our oceans and land every day.",
             "Birds build sturdy nests high in leafy branches.",
             "Rocks slowly break down into sand and rich soil.",
-            "Clean water helps every living creature survive."
+            "Clean water helps every living creature survive.",
+            "Worms dig tunnels that keep garden soil loose.",
+            "Warm air rises high above cool mountain valleys.",
+            "Sharks use sharp senses to find prey in dark water.",
+            "Leaves change color when autumn days grow shorter.",
+            "Lightning flashes across the sky before thunder booms.",
+            "Crystals form neat shapes inside cool underground rocks.",
+            "Bees dance inside the hive to share flower locations.",
+            "Wind pushes sailboats smoothly across the open bay.",
+            "Moss grows thick on the shady side of fallen logs.",
+            "Tides rise and fall along the sandy shore each day."
         ],
         2: [
             "Producers, consumers, and decomposers form an ecosystem.",
@@ -142,7 +152,17 @@ const GRADE_SENTENCES = {
             "Rainforests shelter thousands of unique plant species.",
             "Decomposers recycle fallen leaves into healthy soil.",
             "Rivers carry fresh water from mountains to the sea.",
-            "Electric switches open and close a circuit loop."
+            "Electric switches open and close a circuit loop.",
+            "Igneous rocks cool from hot, glowing volcanic lava.",
+            "Hummingbirds beat their tiny wings at amazing speeds.",
+            "Barometers measure air pressure to predict stormy weather.",
+            "Beavers build wooden dams that create calm forest ponds.",
+            "Static electricity makes balloons cling to woolly sweaters.",
+            "Food webs connect predators, prey, and green plants.",
+            "Sedimentary rocks form in neat layers over long periods.",
+            "Dolphins use echoes to locate fish beneath dark waves.",
+            "Droughts happen when regions receive very little rainfall.",
+            "Kinetic energy increases whenever a rolling ball speeds up."
         ],
         3: [
             "Metamorphic rocks change deep underground from heat and pressure.",
@@ -154,7 +174,17 @@ const GRADE_SENTENCES = {
             "Glaciers carve wide valleys as they slide slowly downhill.",
             "Nocturnal owls hunt quietly under the dark night sky.",
             "Copper wires conduct electricity safely inside plastic coats.",
-            "Volcanoes release melted rock called magma from deep below."
+            "Volcanoes release melted rock called magma from deep below.",
+            "Monarch butterflies migrate south before freezing winter winds arrive.",
+            "Minerals like quartz and feldspar give granite its speckled pattern.",
+            "Bats navigate dark caves by listening to bouncing sound echoes.",
+            "Hydroelectric dams use rushing river water to spin giant turbines.",
+            "Tornadoes form inside powerful storm clouds with spinning updrafts.",
+            "Omnivores survive by eating berries, nuts, insects, and small prey.",
+            "Thermal energy flows naturally from warm objects toward cooler ones.",
+            "Mangrove roots anchor coastal soil and shelter young ocean fish.",
+            "Geologists test mineral hardness by scratching samples with steel.",
+            "Hibernating bears slow their heartbeats to save energy all winter."
         ],
         4: [
             "Adaptations allow desert cactuses to store water for dry months.",
@@ -166,7 +196,17 @@ const GRADE_SENTENCES = {
             "Ocean currents move warm water around our entire planet.",
             "Tree rings reveal how wet or dry each past year was.",
             "Seed pods travel by wind, water, or helpful animals.",
-            "Thermometers measure how fast tiny particles are moving."
+            "Thermometers measure how fast tiny particles are moving.",
+            "Photosynthetic algae produce much of the oxygen in Earth's atmosphere.",
+            "Seismographs record tiny ground vibrations during distant earthquakes.",
+            "Bioluminescent jellyfish glow brightly in the pitch-black ocean depths.",
+            "Insulators like rubber and wool slow down the transfer of heat.",
+            "Estuaries mix salty ocean tides with fresh water from inland rivers.",
+            "Geothermal power plants tap underground steam to generate clean energy.",
+            "Chameleons shift their skin pigments to signal moods or hide safely.",
+            "Hurricanes gather enormous strength while spinning over warm tropical seas.",
+            "Petrified wood forms when minerals slowly replace buried tree trunks.",
+            "Symbiosis occurs when two different species help each other survive."
         ],
         5: [
             "Biologists classify living things by their shared traits and behaviors.",
@@ -178,7 +218,17 @@ const GRADE_SENTENCES = {
             "Astronauts study how plants grow aboard the space station.",
             "Coral reefs protect coastlines and shelter colorful sea life.",
             "Conserving electricity reduces pollution and saves natural resources.",
-            "Curious scientists test hypotheses with careful experiments."
+            "Curious scientists test hypotheses with careful experiments.",
+            "Meteorologists analyze radar maps, wind speeds, and satellite data daily.",
+            "Endangered species recover faster when communities protect their wild habitats.",
+            "Refraction bends sunlight through raindrops to paint a colorful rainbow.",
+            "Tectonic plates collide slowly, pushing up towering mountain ranges over time.",
+            "Decomposing fungi break down dead logs and return nutrients to the forest.",
+            "Permafrost keeps arctic soil frozen solid throughout the short northern summer.",
+            "Conservationists track sea turtles with tiny tags to study ocean migrations.",
+            "Potential energy stored in a stretched bow launches an arrow forward!",
+            "Polluted runoff harms freshwater streams, so planting riverside buffers helps.",
+            "Earth's magnetic field shields living organisms from harmful solar radiation."
         ]
     },
     grade5: {
@@ -192,7 +242,17 @@ const GRADE_SENTENCES = {
             "Early settlers built towns near rivers for fresh water.",
             "Earth completes one full rotation every twenty-four hours.",
             "Latitude and longitude help us locate any spot on Earth.",
-            "Historians ask questions about how communities changed."
+            "Historians ask questions about how communities changed.",
+            "The sun is a medium-sized star at our system's center.",
+            "Ancient Egyptians built stone pyramids along the Nile River.",
+            "Lunar eclipses happen when Earth blocks sunlight to the moon.",
+            "Early inventors built water wheels to grind grain faster.",
+            "Voyagers charted unknown coastlines using ink and parchment maps.",
+            "Neptune is a cold, windy planet with a deep blue color.",
+            "Roman engineers constructed stone aqueducts to carry fresh water.",
+            "Constellations are star patterns named after myths and animals.",
+            "Citizens pay taxes to support public schools, roads, and parks.",
+            "The Wright brothers flew the first powered airplane in 1903."
         ],
         2: [
             "The Constitution divides government into three equal branches.",
@@ -204,7 +264,17 @@ const GRADE_SENTENCES = {
             "The executive branch carries out and enforces national laws.",
             "Saturn's bright rings contain billions of icy particles.",
             "Town halls gave colonists a voice in local decisions.",
-            "Gravity pulls objects toward the center of large planets."
+            "Gravity pulls objects toward the center of large planets.",
+            "Uranus rotates on its side as it orbits the distant sun.",
+            "The Silk Road linked ancient China with Mediterranean markets.",
+            "Local mayors and city councils manage neighborhood public services.",
+            "Galileo aimed an early telescope at Jupiter's four largest moons.",
+            "Steamships carried passengers and cargo across oceans much faster.",
+            "Meteoroids burn brightly as shooting stars in Earth's upper air.",
+            "The judicial branch settles disputes and upholds constitutional rights.",
+            "Ancient Greek city-states experimented with early forms of voting.",
+            "Light bulbs invented by Thomas Edison brightened homes after sunset.",
+            "Mars rovers roll across rocky craters to collect soil samples."
         ],
         3: [
             "The Bill of Rights protects freedom of speech and assembly.",
@@ -216,7 +286,17 @@ const GRADE_SENTENCES = {
             "Roots and stems transport water to every leaf on a tree.",
             "Transcontinental railroads linked eastern and western states.",
             "Balanced ecosystems depend on clean air, soil, and water.",
-            "Checks and balances keep any one branch from having too much power."
+            "Checks and balances keep any one branch from having too much power.",
+            "Apollo 11 astronauts landed safely on the moon in July 1969.",
+            "The Magna Carta limited royal power and inspired later constitutions.",
+            "Solar eclipses occur when the moon passes directly before the sun.",
+            "Alexander Graham Bell patented the first practical voice telephone.",
+            "The Louisiana Purchase doubled the territory of the United States.",
+            "Dwarf planets like Pluto orbit far beyond Neptune's icy path.",
+            "Harriet Tubman guided dozens of people to freedom along secret routes.",
+            "Juries listen carefully to evidence before reaching a fair verdict.",
+            "The Panama Canal shortened sea voyages between two giant oceans.",
+            "Asteroids mostly orbit in a wide rocky belt between Mars and Jupiter."
         ],
         4: [
             "The Declaration of Independence stated that all people have equal rights.",
@@ -228,7 +308,17 @@ const GRADE_SENTENCES = {
             "Inventors tested new telegraph wires to send messages across miles.",
             "Matter is conserved even when ice melts or water boils away.",
             "National parks preserve scenic canyons, forests, and wildlife.",
-            "Astronomers measure vast space distances in light-years."
+            "Astronomers measure vast space distances in light-years.",
+            "The Milky Way galaxy contains hundreds of billions of shining stars.",
+            "Benjamin Franklin designed lightning rods, bifocals, and a lending library.",
+            "The Underground Railroad relied on brave conductors and hidden safe houses.",
+            "Hubble's space telescope revealed galaxies billions of light-years away.",
+            "Women won the nationwide right to vote under the Nineteenth Amendment.",
+            "Ancient Mesopotamians invented cuneiform writing on soft clay tablets.",
+            "International space crews conduct weightless experiments aboard orbiting labs.",
+            "The Lewis and Clark expedition mapped western rivers, plants, and peaks.",
+            "Exoplanets orbit distant stars far outside our own solar neighborhood.",
+            "Public libraries, newspapers, and debates help informed citizens make choices."
         ],
         5: [
             "Checking multiple credible sources helps historians verify important facts.",
@@ -240,7 +330,17 @@ const GRADE_SENTENCES = {
             "Electromagnets power electric motors, doorbells, and recycling cranes.",
             "Civic volunteers strengthen neighborhoods by solving shared problems.",
             "Telescopes in orbit capture clear images of newborn stars.",
-            "Every generation builds on the knowledge of those who came before."
+            "Every generation builds on the knowledge of those who came before.",
+            "The James Webb Space Telescope peers through cosmic dust to spot early galaxies.",
+            "Delegates at the Constitutional Convention debated compromises for a new republic.",
+            "Voyager probes crossed into interstellar space after photographing giant outer planets.",
+            "Marie Curie's pioneering research on radioactivity earned two historic Nobel Prizes.",
+            "Freedom of the press allows journalists to investigate and report public issues.",
+            "Supernovas scatter heavy elements like iron and gold across newborn star clouds.",
+            "The Civil Rights Movement used peaceful marches and legal challenges to end segregation.",
+            "Cartographers improved global navigation by combining compasses, chronometers, and star charts.",
+            "Black holes possess gravity so intense that not even light can escape!",
+            "Studying diverse historical perspectives helps citizens build a fairer, stronger future."
         ]
     }
 };

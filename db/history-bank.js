@@ -1210,6 +1210,510 @@
             choices: ['An account written later by someone who studied the event, like a textbook', 'A letter written during a battle', 'An ancient pottery bowl', 'An eyewitness photograph'],
             answer: 'An account written later by someone who studied the event, like a textbook',
             explain: 'Secondary sources summarize or explain history using primary sources as evidence.'
+        },
+
+        // --- EXPANDED GRADE 4 BANK (35 more -> 60 total: 20 geo, 20 civics, 20 history) ---
+        // Grade 4 Geo (+11)
+        {
+            grade: 4, topic: 'geo',
+            prompt: 'What are the four major geographic regions of California?',
+            choices: ['Coast, Central Valley, Mountains, and Desert', 'Tundra, Rainforest, Plains, and Islands', 'Appalachians, Piedmont, Coast, and Delta', 'Bayou, Prairie, Canyon, and Glacier'],
+            answer: 'Coast, Central Valley, Mountains, and Desert',
+            explain: 'California’s diverse landscape is divided into four main regions: Coast, Central Valley, Mountains, and Desert.'
+        },
+        {
+            grade: 4, topic: 'geo',
+            prompt: 'Which two major rivers flow through California’s Central Valley and meet at the Delta?',
+            choices: ['Sacramento and San Joaquin Rivers', 'Colorado and Rio Grande Rivers', 'Hudson and Potomac Rivers', 'Columbia and Snake Rivers'],
+            answer: 'Sacramento and San Joaquin Rivers',
+            explain: 'The Sacramento River flows south and the San Joaquin River flows north, meeting in the Delta.'
+        },
+        {
+            grade: 4, topic: 'geo',
+            prompt: 'Which peak in California’s Sierra Nevada is the highest mountain in the contiguous United States?',
+            choices: ['Mount Whitney', 'Mount Shasta', 'Half Dome', 'Mount Wilson'],
+            answer: 'Mount Whitney',
+            explain: 'Mount Whitney rises 14,505 feet above sea level in eastern California.'
+        },
+        {
+            grade: 4, topic: 'geo',
+            prompt: 'Which large alpine lake sits high in the Sierra Nevada on the border between California and Nevada?',
+            choices: ['Lake Tahoe', 'Salton Sea', 'Mono Lake', 'Clear Lake'],
+            answer: 'Lake Tahoe',
+            explain: 'Lake Tahoe is North America’s largest alpine lake and is famous for its deep blue water.'
+        },
+        {
+            grade: 4, topic: 'geo',
+            prompt: 'Which volcanic mountain range in far Northern California includes Mount Shasta and Lassen Peak?',
+            choices: ['Cascade Range', 'Coast Ranges', 'San Bernardino Mountains', 'Rocky Mountains'],
+            answer: 'Cascade Range',
+            explain: 'The Cascade Range stretches from Northern California up through Oregon and Washington.'
+        },
+        {
+            grade: 4, topic: 'geo',
+            prompt: 'Which natural deep-water bay in Northern California connects to the Pacific Ocean through the Golden Gate?',
+            choices: ['San Francisco Bay', 'Monterey Bay', 'San Diego Bay', 'Santa Monica Bay'],
+            answer: 'San Francisco Bay',
+            explain: 'San Francisco Bay is a major natural harbor ringed by San Francisco, Oakland, and San Jose.'
+        },
+        {
+            grade: 4, topic: 'geo',
+            prompt: 'What group of eight islands lies off the coast of Southern California?',
+            choices: ['Channel Islands', 'Hawaiian Islands', 'Florida Keys', 'Aleutian Islands'],
+            answer: 'Channel Islands',
+            explain: 'The Channel Islands include Catalina Island and five islands protected as a national park.'
+        },
+        {
+            grade: 4, topic: 'geo',
+            prompt: 'Why are California’s deserts dry on the eastern side of the Sierra Nevada?',
+            choices: ['Tall mountains block moist ocean air, creating a rain shadow', 'Ocean tides wash away all the rain', 'Deserts sit closer to the North Pole', 'Rivers flow uphill away from deserts'],
+            answer: 'Tall mountains block moist ocean air, creating a rain shadow',
+            explain: 'Moist Pacific air drops rain and snow on the western slopes, leaving dry air on the eastern side.'
+        },
+        {
+            grade: 4, topic: 'geo',
+            prompt: 'Which low mountain ranges run parallel to the Pacific Ocean along western California?',
+            choices: ['Coast Ranges', 'Sierra Nevada', 'Appalachian Mountains', 'Andes Mountains'],
+            answer: 'Coast Ranges',
+            explain: 'The Coast Ranges stretch along California’s western edge between the Pacific and the Central Valley.'
+        },
+        {
+            grade: 4, topic: 'geo',
+            prompt: 'Which desert covers much of southeastern California and is home to Joshua Tree National Park?',
+            choices: ['Mojave Desert', 'Sonoran Plains', 'Gobi Desert', 'Atacama Desert'],
+            answer: 'Mojave Desert',
+            explain: 'The Mojave Desert spans southeastern California and features iconic Joshua trees and rocky peaks.'
+        },
+        {
+            grade: 4, topic: 'geo',
+            prompt: 'What type of climate with warm, dry summers and mild, wet winters is common along California’s coast?',
+            choices: ['Mediterranean climate', 'Arctic tundra climate', 'Tropical rainforest climate', 'Subarctic climate'],
+            answer: 'Mediterranean climate',
+            explain: 'California’s coastal Mediterranean climate supports diverse wildlife, orchards, and vineyards.'
+        },
+
+        // Grade 4 History (+10)
+        {
+            grade: 4, topic: 'history',
+            prompt: 'Which Spanish priest led the founding of the first California missions starting in San Diego in 1769?',
+            choices: ['Junípero Serra', 'Hernán Cortés', 'Juan Rodríguez Cabrillo', 'Gaspar de Portolá'],
+            answer: 'Junípero Serra',
+            explain: 'Father Junípero Serra helped establish the first nine of California’s 21 Spanish missions.'
+        },
+        {
+            grade: 4, topic: 'history',
+            prompt: 'What was the name of the historic 600-mile trail linking California’s 21 Spanish missions?',
+            choices: ['El Camino Real', 'The Oregon Trail', 'Route 66', 'The Santa Fe Trail'],
+            answer: 'El Camino Real',
+            explain: 'El Camino Real, meaning "The Royal Road," connected the missions from San Diego to Sonoma.'
+        },
+        {
+            grade: 4, topic: 'history',
+            prompt: 'What were the fortified military forts built by Spain to protect California’s missions and harbors called?',
+            choices: ['Presidios', 'Pueblos', 'Ranchos', 'Missions'],
+            answer: 'Presidios',
+            explain: 'Spain built four main presidios at San Diego, Santa Barbara, Monterey, and San Francisco.'
+        },
+        {
+            grade: 4, topic: 'history',
+            prompt: 'Which Indigenous people of Northern California are renowned for their intricate feathered basketry?',
+            choices: ['Pomo', 'Cherokee', 'Navajo', 'Mohawk'],
+            answer: 'Pomo',
+            explain: 'Pomo basket weavers used sedge roots, willow, shells, and feathers to craft watertight baskets.'
+        },
+        {
+            grade: 4, topic: 'history',
+            prompt: 'What were the two main cattle products traded by Mexican-era California ranchos with visiting ships?',
+            choices: ['Hides and tallow', 'Silk and tea', 'Coal and iron', 'Cotton and rice'],
+            answer: 'Hides and tallow',
+            explain: 'Ranchos traded cowhides for leather goods and tallow (melted fat) for making candles and soap.'
+        },
+        {
+            grade: 4, topic: 'history',
+            prompt: 'Which 1846 uprising in Sonoma raised a grizzly bear flag and briefly declared California an independent republic?',
+            choices: ['Bear Flag Revolt', 'Boston Tea Party', 'Gold Rush Riot', 'Mission Rebellion'],
+            answer: 'Bear Flag Revolt',
+            explain: 'American settlers in Sonoma created the Bear Flag during the 1846 Bear Flag Revolt.'
+        },
+        {
+            grade: 4, topic: 'history',
+            prompt: 'Which 1848 treaty ended the Mexican-American War and transferred California to the United States?',
+            choices: ['Treaty of Guadalupe Hidalgo', 'Treaty of Paris', 'Mayflower Compact', 'Louisiana Purchase'],
+            answer: 'Treaty of Guadalupe Hidalgo',
+            explain: 'Signed in February 1848, the Treaty of Guadalupe Hidalgo ceded California and the Southwest to the U.S.'
+        },
+        {
+            grade: 4, topic: 'history',
+            prompt: 'Which California city boomed from a small port into a major metropolis almost overnight during the Gold Rush?',
+            choices: ['San Francisco', 'San Diego', 'Bakersfield', 'Santa Barbara'],
+            answer: 'San Francisco',
+            explain: 'Ships from around the world poured into San Francisco Bay, rapidly growing the city’s population.'
+        },
+        {
+            grade: 4, topic: 'history',
+            prompt: 'Where did the Central Pacific and Union Pacific railroads meet in 1869 to finish the Transcontinental Railroad?',
+            choices: ['Promontory Summit, Utah', 'Sacramento, California', 'Denver, Colorado', 'St. Louis, Missouri'],
+            answer: 'Promontory Summit, Utah',
+            explain: 'A ceremonial golden spike was driven at Promontory Summit, Utah on May 10, 1869.'
+        },
+        {
+            grade: 4, topic: 'history',
+            prompt: 'Which African American pioneer won her freedom in California and became a generous Los Angeles community leader?',
+            choices: ['Biddy Mason', 'Harriet Tubman', 'Rosa Parks', 'Dolores Huerta'],
+            answer: 'Biddy Mason',
+            explain: 'Biddy Mason gained her freedom in 1856, bought land in Los Angeles, and helped found First AME Church.'
+        },
+
+        // Grade 4 Civics (+14)
+        {
+            grade: 4, topic: 'civics',
+            prompt: 'What document serves as the supreme law of California’s state government?',
+            choices: ['California Constitution', 'Declaration of Independence', 'City Charter', 'Bear Flag Proclamation'],
+            answer: 'California Constitution',
+            explain: 'First written in 1849, the California Constitution sets up the state’s government and protects residents’ rights.'
+        },
+        {
+            grade: 4, topic: 'civics',
+            prompt: 'How long is one term in office for the Governor of California?',
+            choices: ['4 years', '2 years', '6 years', '10 years'],
+            answer: '4 years',
+            explain: 'California voters elect a Governor every four years, with a limit of two terms.'
+        },
+        {
+            grade: 4, topic: 'civics',
+            prompt: 'What are the three branches of California’s state government?',
+            choices: ['Executive, Legislative, and Judicial', 'City, County, and District', 'Coastal, Valley, and Mountain', 'Army, Navy, and Air Force'],
+            answer: 'Executive, Legislative, and Judicial',
+            explain: 'Like the U.S. government, California divides power among Executive, Legislative, and Judicial branches.'
+        },
+        {
+            grade: 4, topic: 'civics',
+            prompt: 'Who steps in to lead California if the Governor cannot finish their term?',
+            choices: ['Lieutenant Governor', 'Chief Justice', 'Mayor of Sacramento', 'Secretary of Education'],
+            answer: 'Lieutenant Governor',
+            explain: 'The Lieutenant Governor is second in command of California’s executive branch.'
+        },
+        {
+            grade: 4, topic: 'civics',
+            prompt: 'Which elected California official serves as the state’s chief lawyer to enforce state laws?',
+            choices: ['Attorney General', 'State Treasurer', 'County Sheriff', 'City Clerk'],
+            answer: 'Attorney General',
+            explain: 'The California Attorney General heads the state Department of Justice and represents the state in court.'
+        },
+        {
+            grade: 4, topic: 'civics',
+            prompt: 'Which elected California official oversees statewide elections and keeps official state records?',
+            choices: ['Secretary of State', 'Lieutenant Governor', 'Assembly Speaker', 'Park Commissioner'],
+            answer: 'Secretary of State',
+            explain: 'California’s Secretary of State manages voter registration, election results, and state archives.'
+        },
+        {
+            grade: 4, topic: 'civics',
+            prompt: 'What process lets California voters gather signatures to put a new proposed state law directly on the ballot?',
+            choices: ['Initiative', 'Veto', 'Pardon', 'Treaty'],
+            answer: 'Initiative',
+            explain: 'Through the ballot initiative process, California citizens can propose and vote directly on propositions.'
+        },
+        {
+            grade: 4, topic: 'civics',
+            prompt: 'What process allows California voters to vote to remove an elected state official before their term ends?',
+            choices: ['Recall', 'Census', 'Audit', 'Charter'],
+            answer: 'Recall',
+            explain: 'A recall election gives California voters the power to decide whether to remove a sitting official.'
+        },
+        {
+            grade: 4, topic: 'civics',
+            prompt: 'Which level of government in California runs city police, local parks, and neighborhood street repairs?',
+            choices: ['Local government', 'Federal government', 'California Supreme Court', 'State Senate'],
+            answer: 'Local government',
+            explain: 'City and county governments handle local services such as police, fire protection, and city parks.'
+        },
+        {
+            grade: 4, topic: 'civics',
+            prompt: 'Which level of government in California manages state parks, public universities, and driver’s licenses?',
+            choices: ['State government', 'City council', 'Neighborhood association', 'School PTA'],
+            answer: 'State government',
+            explain: 'California’s state government oversees state highways, the DMV, state parks, and public university systems.'
+        },
+        {
+            grade: 4, topic: 'civics',
+            prompt: 'What is the official state flower of California?',
+            choices: ['California poppy', 'Rose', 'Sunflower', 'Bluebonnet'],
+            answer: 'California poppy',
+            explain: 'The bright golden-orange California poppy became the official state flower in 1903.'
+        },
+        {
+            grade: 4, topic: 'civics',
+            prompt: 'What is the official state bird of California?',
+            choices: ['California quail', 'Bald eagle', 'Western bluebird', 'Pelican'],
+            answer: 'California quail',
+            explain: 'Recognized by the curved plume on its head, the California quail was named the state bird in 1931.'
+        },
+        {
+            grade: 4, topic: 'civics',
+            prompt: 'How does a bill normally become a law in California?',
+            choices: ['Both houses of the Legislature pass it and the Governor signs it', 'A mayor writes it on a poster', 'A single judge announces it', 'One city council votes on it'],
+            answer: 'Both houses of the Legislature pass it and the Governor signs it',
+            explain: 'Both the State Assembly and State Senate must approve a bill before sending it to the Governor to sign.'
+        },
+        {
+            grade: 4, topic: 'civics',
+            prompt: 'What can the California Legislature do if the Governor vetoes a bill?',
+            choices: ['Override the veto with a two-thirds vote in both houses', 'Ask the mayor to sign it instead', 'Cancel all future elections', 'Send it to another state'],
+            answer: 'Override the veto with a two-thirds vote in both houses',
+            explain: 'Checks and balances let the Assembly and Senate override a Governor’s veto with a two-thirds majority.'
+        },
+
+        // --- EXPANDED GRADE 5 BANK (35 more -> 60 total: 20 geo, 20 civics, 20 history) ---
+        // Grade 5 Geo (+12)
+        {
+            grade: 5, topic: 'geo',
+            prompt: 'Which rugged mountain range stretches from Canada through the western United States down to New Mexico?',
+            choices: ['Rocky Mountains', 'Appalachian Mountains', 'Sierra Nevada', 'Ozark Mountains'],
+            answer: 'Rocky Mountains',
+            explain: 'The Rocky Mountains are the largest mountain system in North America.'
+        },
+        {
+            grade: 5, topic: 'geo',
+            prompt: 'What were the three geographic regions of the original 13 American colonies?',
+            choices: ['New England, Middle, and Southern Colonies', 'Pacific, Mountain, and Desert Colonies', 'Northern, Western, and Island Colonies', 'Atlantic, Plains, and Arctic Colonies'],
+            answer: 'New England, Middle, and Southern Colonies',
+            explain: 'Each colonial region developed a distinct economy based on its climate and geography.'
+        },
+        {
+            grade: 5, topic: 'geo',
+            prompt: 'Which colonial region had rocky soil, cold winters, and an economy focused on fishing and shipbuilding?',
+            choices: ['New England Colonies', 'Southern Colonies', 'Middle Colonies', 'Pacific Colonies'],
+            answer: 'New England Colonies',
+            explain: 'Thick forests and deep coastal harbors helped New England become a hub for shipbuilding and trade.'
+        },
+        {
+            grade: 5, topic: 'geo',
+            prompt: 'Which colonial region was nicknamed the "Breadbasket Colonies" for its fertile soil and wheat farms?',
+            choices: ['Middle Colonies', 'New England Colonies', 'Southern Colonies', 'Western Territories'],
+            answer: 'Middle Colonies',
+            explain: 'Pennsylvania, New York, New Jersey, and Delaware grew abundant grain crops like wheat and barley.'
+        },
+        {
+            grade: 5, topic: 'geo',
+            prompt: 'Which colonial region had a warm climate, long growing seasons, and large plantations growing tobacco and rice?',
+            choices: ['Southern Colonies', 'New England Colonies', 'Middle Colonies', 'Great Lakes Colonies'],
+            answer: 'Southern Colonies',
+            explain: 'Warm weather and rich coastal plains shaped the plantation economy of the Southern Colonies.'
+        },
+        {
+            grade: 5, topic: 'geo',
+            prompt: 'What vast, flat grassland region stretches across the central United States east of the Rocky Mountains?',
+            choices: ['Great Plains', 'Atlantic Coastal Plain', 'Mojave Basin', 'Everglades'],
+            answer: 'Great Plains',
+            explain: 'The Great Plains extend from Texas to Canada and are known for wide prairies and grain farming.'
+        },
+        {
+            grade: 5, topic: 'geo',
+            prompt: 'Which major river in the American Southwest carved the Grand Canyon over millions of years?',
+            choices: ['Colorado River', 'Mississippi River', 'Hudson River', 'Ohio River'],
+            answer: 'Colorado River',
+            explain: 'The Colorado River eroded deep layers of rock in Arizona to form the Grand Canyon.'
+        },
+        {
+            grade: 5, topic: 'geo',
+            prompt: 'Which large body of water borders the southern coast of the United States from Texas to Florida?',
+            choices: ['Gulf of Mexico', 'Hudson Bay', 'Puget Sound', 'Chesapeake Bay'],
+            answer: 'Gulf of Mexico',
+            explain: 'The Mississippi River empties into the Gulf of Mexico near New Orleans, Louisiana.'
+        },
+        {
+            grade: 5, topic: 'geo',
+            prompt: 'Which U.S. region includes states like Illinois, Ohio, and Michigan and is known for farming and Great Lakes cities?',
+            choices: ['Midwest', 'Southwest', 'Northeast', 'Southeast'],
+            answer: 'Midwest',
+            explain: 'The Midwest sits in the north-central United States and is a major center of agriculture and industry.'
+        },
+        {
+            grade: 5, topic: 'geo',
+            prompt: 'What is the capital city of Texas?',
+            choices: ['Austin', 'Houston', 'Dallas', 'San Antonio'],
+            answer: 'Austin',
+            explain: 'Austin is the state capital of Texas, located in the central part of the state.'
+        },
+        {
+            grade: 5, topic: 'geo',
+            prompt: 'What is the capital city of New York?',
+            choices: ['Albany', 'New York City', 'Buffalo', 'Syracuse'],
+            answer: 'Albany',
+            explain: 'Albany, located along the Hudson River, has been New York’s state capital since 1797.'
+        },
+        {
+            grade: 5, topic: 'geo',
+            prompt: 'What ridge along the Rocky Mountains divides rivers flowing east toward the Atlantic from rivers flowing west toward the Pacific?',
+            choices: ['Continental Divide', 'Prime Meridian', 'Mason-Dixon Line', 'Tropic of Cancer'],
+            answer: 'Continental Divide',
+            explain: 'Water falling on the western side of the Continental Divide drains toward the Pacific Ocean.'
+        },
+
+        // Grade 5 History (+11)
+        {
+            grade: 5, topic: 'history',
+            prompt: 'Which confederacy of Native American nations in the Northeast inspired early ideas of representative government?',
+            choices: ['Haudenosaunee (Iroquois Confederacy)', 'Mayan Empire', 'Inca Empire', 'Roman Senate'],
+            answer: 'Haudenosaunee (Iroquois Confederacy)',
+            explain: 'The Haudenosaunee united multiple nations under a Great Law of Peace with a council of representatives.'
+        },
+        {
+            grade: 5, topic: 'history',
+            prompt: 'How did Native American nations of the Great Plains, such as the Lakota, adapt to following migrating bison herds?',
+            choices: ['They lived in portable tipis made of poles and hides', 'They built brick castles', 'They carved ocean plank canoes', 'They lived only in cliff caves'],
+            answer: 'They lived in portable tipis made of poles and hides',
+            explain: 'Tipis could be quickly packed and moved as Plains communities followed bison across the grasslands.'
+        },
+        {
+            grade: 5, topic: 'history',
+            prompt: 'What was the first permanent English settlement in North America, founded in Virginia in 1607?',
+            choices: ['Jamestown', 'Plymouth', 'Boston', 'Philadelphia'],
+            answer: 'Jamestown',
+            explain: 'English colonists established Jamestown in 1607 along the James River in Virginia.'
+        },
+        {
+            grade: 5, topic: 'history',
+            prompt: 'What was the widespread exchange of plants, animals, ideas, and diseases between Europe, Africa, and the Americas after 1492 called?',
+            choices: ['Columbian Exchange', 'Silk Road', 'Oregon Trail', 'Pony Express'],
+            answer: 'Columbian Exchange',
+            explain: 'The Columbian Exchange reshaped diets and societies across the globe, bringing crops like corn and potatoes to Europe and horses to the Americas.'
+        },
+        {
+            grade: 5, topic: 'history',
+            prompt: 'Which 1777 American victory in New York convinced France to ally with the United States in the Revolutionary War?',
+            choices: ['Battle of Saratoga', 'Battle of Bunker Hill', 'Battle of Gettysburg', 'Battle of New Orleans'],
+            answer: 'Battle of Saratoga',
+            explain: 'Saratoga was a major turning point that brought crucial French troops, ships, and supplies to the Patriot cause.'
+        },
+        {
+            grade: 5, topic: 'history',
+            prompt: 'Which harsh 1777–1778 winter camp in Pennsylvania tested George Washington’s Continental Army before they emerged better trained?',
+            choices: ['Valley Forge', 'Fort Ticonderoga', 'Jamestown Fort', 'Alamo'],
+            answer: 'Valley Forge',
+            explain: 'Despite freezing cold and scarce supplies at Valley Forge, the Continental Army trained hard and grew more disciplined.'
+        },
+        {
+            grade: 5, topic: 'history',
+            prompt: 'Which 1783 agreement officially ended the American Revolutionary War and recognized U.S. independence?',
+            choices: ['Treaty of Paris', 'Treaty of Guadalupe Hidalgo', 'Mayflower Compact', 'Bill of Rights'],
+            answer: 'Treaty of Paris',
+            explain: 'In the 1783 Treaty of Paris, Great Britain recognized the United States as an independent nation.'
+        },
+        {
+            grade: 5, topic: 'history',
+            prompt: 'Who led the 1804–1806 expedition to explore the Louisiana Territory all the way to the Pacific Ocean?',
+            choices: ['Meriwether Lewis and William Clark', 'Orville and Wilbur Wright', 'John Adams and Thomas Paine', 'Daniel Boone and Davy Crockett'],
+            answer: 'Meriwether Lewis and William Clark',
+            explain: 'President Thomas Jefferson sent Lewis and Clark’s Corps of Discovery to map the West and study its plants, animals, and peoples.'
+        },
+        {
+            grade: 5, topic: 'history',
+            prompt: 'Which Shoshone woman served as a vital interpreter and guide for the Lewis and Clark expedition?',
+            choices: ['Sacagawea', 'Pocahontas', 'Harriet Tubman', 'Betsy Ross'],
+            answer: 'Sacagawea',
+            explain: 'Sacagawea helped the expedition communicate with Indigenous nations and navigate rugged western terrain.'
+        },
+        {
+            grade: 5, topic: 'history',
+            prompt: 'What 2,000-mile wagon route carried thousands of pioneers from Missouri to the Pacific Northwest in the 1840s?',
+            choices: ['Oregon Trail', 'Appalachian Trail', 'El Camino Real', 'Erie Canal'],
+            answer: 'Oregon Trail',
+            explain: 'Pioneer families traveled in covered wagons along the Oregon Trail seeking farmland and new opportunities.'
+        },
+        {
+            grade: 5, topic: 'history',
+            prompt: 'What 1787 meeting in Philadelphia replaced the weak Articles of Confederation with the U.S. Constitution?',
+            choices: ['Constitutional Convention', 'First Continental Congress', 'Boston Town Meeting', 'Seneca Falls Convention'],
+            answer: 'Constitutional Convention',
+            explain: 'Delegates from twelve states gathered in Philadelphia in 1787 to write a stronger framework for the nation.'
+        },
+
+        // Grade 5 Civics (+12)
+        {
+            grade: 5, topic: 'civics',
+            prompt: 'What is the opening paragraph of the U.S. Constitution that begins with "We the People" called?',
+            choices: ['The Preamble', 'The Bill of Rights', 'The Epilogue', 'The Index'],
+            answer: 'The Preamble',
+            explain: 'The Preamble states the purposes of the Constitution and shows that government power comes from the people.'
+        },
+        {
+            grade: 5, topic: 'civics',
+            prompt: 'What system of government divides power between the national government and the state governments?',
+            choices: ['Federalism', 'Monarchy', 'Dictatorship', 'Feudalism'],
+            answer: 'Federalism',
+            explain: 'Under federalism, the federal government handles national issues while states manage local and regional matters.'
+        },
+        {
+            grade: 5, topic: 'civics',
+            prompt: 'How is the number of seats each state receives in the U.S. House of Representatives decided?',
+            choices: ['By each state’s population', 'By each state’s land area', 'Every state gets exactly two', 'By the order states joined'],
+            answer: 'By each state’s population',
+            explain: 'More populous states like California have more U.S. Representatives than smaller states.'
+        },
+        {
+            grade: 5, topic: 'civics',
+            prompt: 'How many total voting members serve in the U.S. House of Representatives?',
+            choices: ['435', '100', '50', '200'],
+            answer: '435',
+            explain: 'The House of Representatives has 435 voting members elected every two years.'
+        },
+        {
+            grade: 5, topic: 'civics',
+            prompt: 'How many justices serve on the United States Supreme Court?',
+            choices: ['9', '5', '12', '50'],
+            answer: '9',
+            explain: 'The U.S. Supreme Court consists of one Chief Justice and eight Associate Justices.'
+        },
+        {
+            grade: 5, topic: 'civics',
+            prompt: 'Which amendment in the Bill of Rights protects freedom of speech, religion, press, assembly, and petition?',
+            choices: ['First Amendment', 'Second Amendment', 'Fifth Amendment', 'Tenth Amendment'],
+            answer: 'First Amendment',
+            explain: 'The First Amendment safeguards five core freedoms essential to American democracy.'
+        },
+        {
+            grade: 5, topic: 'civics',
+            prompt: 'What is a formal change or addition to the U.S. Constitution called?',
+            choices: ['An amendment', 'A veto', 'A treaty', 'A proclamation'],
+            answer: 'An amendment',
+            explain: 'The Constitution has been amended 27 times since it was ratified.'
+        },
+        {
+            grade: 5, topic: 'civics',
+            prompt: 'Which branch of the U.S. government has the constitutional power to declare war and approve federal budgets?',
+            choices: ['Legislative Branch (Congress)', 'Judicial Branch', 'State Governors', 'Supreme Court'],
+            answer: 'Legislative Branch (Congress)',
+            explain: 'The Constitution grants Congress the power to tax, spend federal money, and declare war.'
+        },
+        {
+            grade: 5, topic: 'civics',
+            prompt: 'How can the Judicial Branch check the power of Congress and the President?',
+            choices: ['By declaring laws or actions unconstitutional', 'By vetoing state budgets', 'By commanding the army', 'By writing new tax laws'],
+            answer: 'By declaring laws or actions unconstitutional',
+            explain: 'Through judicial review, courts can strike down laws or executive actions that violate the Constitution.'
+        },
+        {
+            grade: 5, topic: 'civics',
+            prompt: 'What does "separation of powers" mean in the U.S. Constitution?',
+            choices: ['Dividing government authority among three distinct branches', 'Separating each state with high walls', 'Giving all power to one leader', 'Ending all state governments'],
+            answer: 'Dividing government authority among three distinct branches',
+            explain: 'Separation of powers splits lawmaking, law enforcement, and judging across three branches.'
+        },
+        {
+            grade: 5, topic: 'civics',
+            prompt: 'What 1787 agreement created a two-house Congress with equal Senate representation and population-based House representation?',
+            choices: ['The Great Compromise', 'The Stamp Act', 'The Mayflower Compact', 'The Monroe Doctrine'],
+            answer: 'The Great Compromise',
+            explain: 'The Great Compromise balanced the interests of both large and small states at the Constitutional Convention.'
+        },
+        {
+            grade: 5, topic: 'civics',
+            prompt: 'What is the main constitutional purpose of the U.S. Census taken every 10 years?',
+            choices: ['To count the population and apportion seats in the House of Representatives', 'To elect a new Supreme Court', 'To rewrite the Bill of Rights', 'To choose new state capitals'],
+            answer: 'To count the population and apportion seats in the House of Representatives',
+            explain: 'Every decade, the U.S. Census counts residents so House seats and federal funds are distributed fairly.'
         }
     ];
 })(window);
