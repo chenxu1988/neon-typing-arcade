@@ -4,6 +4,15 @@ All notable releases and completed milestones for **LAUSD Grade 3+ Educational A
 
 ---
 
+## v1.2.0 — Grade 3 Content Depth & Procedural Fractions
+
+- **`T7.5` (Procedural Fraction Generator & Kitchen Rush):** Upgraded `games/fraction-dash/game.js`, `games/fraction-dash/index.html`, and `db/fraction-bank.js` to procedural fraction generation across Grades 3–5 with distinct Grade 3 (`2,3,4,6,8`), Grade 4 (`+ 5,10,12`), and Grade 5 (`+ improper/mixed numbers & simplification`) rules, multi-pizza SVG rendering for improper fractions, optional 90s Kitchen Rush endless mode, and `gradeConfig` validation in `scripts/validate-db.js`.
+- **`T7.6a` (Science Explorer Grade 3 Expansion):** Expanded `db/science-bank.js` Grade 3 pool from 20 to **150** items (30 per topic across Solar System, Food Chains, Water Cycle, States of Matter, and Circuits; 186 total), including 27 `interactive: true` SVG hotspot questions.
+- **`T7.10a` (Word Quest & Castle Siege Grade 3 Expansion):** Expanded `db/word-quest-bank.js` Grade 3 pool from 37 to **120** items (30 per mode across Context Clues, Synonyms/Antonyms, Parts of Speech, and Prefixes/Suffixes; 192 total) and `db/history-bank.js` Grade 3 pool from 25 to **120** items (40 per topic across Geography, Civics, and History; 170 total).
+- **`T7.16` (Dino Grade 3 Sentences & ELA Definitions):** Expanded `db/dino-sentences.js` Grade 3 pool from 50 to **100** unique progressive sentences (20 per biome across all 5 biomes) and added 1-line kid-friendly definitions for all 259 Grade 3 words in `db/ela-words.js` (`T7.9a`). Added 4-unique-choices enforcement to `scripts/validate-db.js`.
+
+---
+
 ## v1.1.0 — Visual & Asset Polish
 
 - **`T7.13` (Transparent Sprite Upgrade & Border Cleanup):** Replaced all 8 opaque `.jpg` sprites (`castle-knight` [regenerated crisp high-res], `castle-player`, `castle-enemy`, `castle-raider`, `astro-boss`, `astro-meteor`, `quest-explorer`, `science-rover`) with right-sized 32-bit transparent `.png` cutouts (`~256px`); removed artificial CSS/inline borders and circular/box frames in `games/castle-siege/style.css`, `games/astro-math/{index.html,game.js}`, `games/word-quest/game.js`, and `games/science-explorer/index.html`, and switched all Hub previews in `index.html` to transparent PNGs.

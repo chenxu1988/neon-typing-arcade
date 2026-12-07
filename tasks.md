@@ -7,19 +7,18 @@
 
 ---
 
-## v1.2.0 — Curriculum Depth & Pedagogy *(Next Up)*
+## v1.3.0 — Grade 4–5 Depth & Pedagogy Review Loop *(Next Up)*
 
 | ID | Linear | Priority | Status | Task | Spec |
 |----|--------|----------|--------|------|------|
-| `T7.5` | `—` | `P1` | `TODO` | Upgrade `fraction-dash` to procedural fraction generation across Grades 3–5 (distinct G4 vs G5, denominators 5/10/12, mixed/improper for G5, optional endless/rush mode) and update `scripts/validate-db.js` | — |
-| `T7.6` | `—` | `P1` | `TODO` | Expand `db/science-bank.js` to 12+ items per topic/grade (currently 3–4) and enable `interactive: true` SVG hotspots across matching Science questions | — |
-| `T7.9` | `—` | `P1` | `TODO` | Complete `db/ela-words.js` Grade 4 (`E–Z`) and Grade 5 (`D–Z`) word lists and add 1-line definitions for all words (currently only ~7% defined) | — |
-| `T7.10` | `—` | `P1` | `TODO` | Expand `db/word-quest-bank.js` to 15+ items per mode/grade (fixing 9-plank shrink & duplicate keys) and `db/history-bank.js` to 12+ per topic/grade so single-topic sieges don't loop 3–5× | — |
+| `T7.6b` | `—` | `P1` | `TODO` | Expand `db/science-bank.js` Grade 4 & Grade 5 pools (15–30 items per topic/grade) with matching `interactive: true` SVG hotspots | — |
+| `T7.9b` | `—` | `P1` | `TODO` | Complete `db/ela-words.js` Grade 4 (`E–Z`) and Grade 5 (`D–Z`) word lists and add 1-line definitions for all Grade 4–5 words | — |
+| `T7.10b` | `—` | `P1` | `TODO` | Expand Grade 4 & Grade 5 pools in `db/word-quest-bank.js` (15–30 per mode/grade), `db/history-bank.js` (15–30 per topic/grade), and `db/dino-sentences.js` (20 per biome/grade) | — |
 | `T7.11` | `—` | `P1` | `TODO` | Pedagogy & Review upgrade: hold wrong-answer explanations (`Next`/`Space` or 4s+) in `word-quest`, `science-explorer`, `life-math`, `fraction-dash`; show `term — answer/definition` on all Game Over missed pills; feed `profile.missedLog` back into games + add Hub "Practice Missed Items" launcher | *use `spec-driven`* |
 
 ---
 
-## v1.3.0 — Onboarding, Mastery & Gameplay Juice
+## v1.4.0 — Onboarding, Mastery & Gameplay Juice
 
 | ID | Linear | Priority | Status | Task | Spec |
 |----|--------|----------|--------|------|------|
