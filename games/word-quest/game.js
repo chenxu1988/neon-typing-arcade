@@ -81,6 +81,8 @@ let missedKeys = new Set();
 const startScreen = document.getElementById('start-screen');
 const pauseScreen = document.getElementById('pause-screen');
 const endScreen = document.getElementById('end-screen');
+const endTitle = document.getElementById('end-title');
+const endSubtitle = document.getElementById('end-subtitle');
 const modeSelect = document.getElementById('mode-select');
 const gradeSelect = document.getElementById('grade-select');
 const bridgeTrack = document.getElementById('bridge-track');
@@ -135,7 +137,7 @@ function updateQuestBanner() {
 }
 
 function loadNextQuestion() {
-    if (!gameActive) return;
+    if (!gameActive || gamePaused) return;
     if (builtPlanks >= totalPlanks || questQueue.length === 0) {
         finishQuest();
         return;
@@ -188,7 +190,7 @@ function handleChoice(btn, choice) {
         renderBridge();
         updateQuestHUD();
         clearTimeout(nextQuestionTimer);
-        nextQuestionTimer = setTimeout(loadNextQuestion, 1100);
+        scheduleNextQuestion(1100);
     } else {
         btn.classList.add('wrong');
         buttons.forEach(b => {
@@ -206,8 +208,7 @@ function handleChoice(btn, choice) {
             const insertAt = Math.min(2, questQueue.length);
             questQueue.splice(insertAt, 0, { ...currentQuestion, retried: true });
         }
-        clearTimeout(nextQuestionTimer);
-        nextQuestionTimer = setTimeout(loadNextQuestion, 1750);
+        scheduleNextQuestion(1750);
     }
 }
 
@@ -226,10 +227,39 @@ function applyExplorerAvatar() {
 }
 
 let nextQuestionTimer = null;
+let pendingNextQuestion = false;
+let pendingNextQuestionRemainingMs = 0;
+let pendingNextQuestionStartedAt = 0;
+
+function clearNextQuestionTimer() {
+    if (nextQuestionTimer) {
+        clearTimeout(nextQuestionTimer);
+        nextQuestionTimer = null;
+    }
+    pendingNextQuestion = false;
+    pendingNextQuestionRemainingMs = 0;
+    pendingNextQuestionStartedAt = 0;
+}
+
+function scheduleNextQuestion(delayMs) {
+    if (nextQuestionTimer) {
+        clearTimeout(nextQuestionTimer);
+        nextQuestionTimer = null;
+    }
+    pendingNextQuestion = true;
+    pendingNextQuestionRemainingMs = delayMs;
+    pendingNextQuestionStartedAt = Date.now();
+    nextQuestionTimer = setTimeout(() => {
+        nextQuestionTimer = null;
+        if (!gameActive || gamePaused) return;
+        pendingNextQuestion = false;
+        pendingNextQuestionRemainingMs = 0;
+        loadNextQuestion();
+    }, delayMs);
+}
 
 function startGame() {
-    clearTimeout(nextQuestionTimer);
-    nextQuestionTimer = null;
+    clearNextQuestionTimer();
     sounds.init();
     if (sounds.playGameStart) sounds.playGameStart('quest');
     applyExplorerAvatar();
@@ -290,39 +320,67 @@ function togglePause() {
     if (!gameActive) return;
     gamePaused = !gamePaused;
     if (gamePaused) {
+        if (nextQuestionTimer) {
+            clearTimeout(nextQuestionTimer);
+            nextQuestionTimer = null;
+            pendingNextQuestionRemainingMs = Math.max(150, pendingNextQuestionRemainingMs - (Date.now() - pendingNextQuestionStartedAt));
+        }
         sounds.stopSpeech();
         sounds.bgmController.stop();
         pauseScreen.classList.add('active');
     } else {
         pauseScreen.classList.remove('active');
         if (sounds.bgmEnabled) sounds.bgmController.start();
+        if (pendingNextQuestion) {
+            scheduleNextQuestion(pendingNextQuestionRemainingMs || 150);
+        }
     }
 }
 
 function finishQuest(completed = true) {
     gameActive = false;
+    gamePaused = false;
+    clearNextQuestionTimer();
     stopTimedRun();
     sounds.stopSpeech();
     sounds.bgmController.stop();
-    sounds.playFanfare([523.25, 659.25, 783.99, 1046.5]);
+    if (completed) {
+        sounds.playFanfare([523.25, 659.25, 783.99, 1046.5]);
+    } else {
+        sounds.playError();
+    }
 
     if (completed && timedMode && timeLeft > 0) score += timeLeft * 2;
-    const acc = totalAttempts === 0 ? 100 : Math.max(0, Math.round(((totalAttempts - wrongAttempts) / totalAttempts) * 100));
-    let stars = window.ArcadeProfile ? window.ArcadeProfile.computeMasteryStars(acc, true) : 3;
+    const acc = totalAttempts === 0 ? 0 : Math.max(0, Math.round(((totalAttempts - wrongAttempts) / totalAttempts) * 100));
+    let stars = window.ArcadeProfile ? window.ArcadeProfile.computeMasteryStars(acc, completed, totalAttempts) : (completed && totalAttempts > 0 ? 3 : 0);
     let isNewBest = false;
     if (window.ArcadeProfile) {
         const prev = window.ArcadeProfile.loadProfile().games.word_quest;
-        isNewBest = score > (prev ? prev.bestScore : 0) && score > 0;
+        isNewBest = completed && totalAttempts > 0 && score > (prev ? prev.bestScore : 0) && score > 0;
         const res = window.ArcadeProfile.recordSession({
             gameId: 'word_quest',
             accuracy: acc,
             score,
             wpm: 0,
             missedItems: Array.from(missedKeys),
-            badgeId: completed ? 'word_wizard' : null
+            badgeId: completed ? 'word_wizard' : null,
+            completed,
+            attempts: totalAttempts
         });
         if (res && typeof res.starsEarned === 'number') {
             stars = res.starsEarned;
+        }
+    }
+
+    if (endTitle && endSubtitle) {
+        if (completed) {
+            endTitle.innerText = '🏆 TEMPLE REACHED!';
+            endTitle.style.color = '';
+            endSubtitle.innerText = 'You built the sky-bridge and mastered the ELA challenges!';
+        } else {
+            endTitle.innerText = "⏱️ TIME'S UP!";
+            endTitle.style.color = '#ff7043';
+            endSubtitle.innerText = 'The 120s timer ran out before reaching the temple. Try again!';
         }
     }
 
@@ -336,7 +394,9 @@ function finishQuest(completed = true) {
     const review = document.getElementById('missed-review');
     review.innerHTML = '';
     if (missedKeys.size === 0) {
-        review.innerHTML = '<span class="missed-pill" style="border-color:#4caf50;background:rgba(76,175,80,0.2)">✨ Flawless Quest!</span>';
+        review.innerHTML = (completed && totalAttempts > 0)
+            ? '<span class="missed-pill" style="border-color:#4caf50;background:rgba(76,175,80,0.2)">✨ Flawless Quest!</span>'
+            : '<span class="missed-pill">⏱️ Cross the full bridge before time runs out!</span>';
     } else {
         Array.from(missedKeys).slice(0, 8).forEach(k => {
             const pill = document.createElement('span');
@@ -352,8 +412,7 @@ function finishQuest(completed = true) {
 function returnToMenu() {
     gameActive = false;
     gamePaused = false;
-    clearTimeout(nextQuestionTimer);
-    nextQuestionTimer = null;
+    clearNextQuestionTimer();
     stopTimedRun();
     sounds.stopSpeech();
     sounds.bgmController.stop();

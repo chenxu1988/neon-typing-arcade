@@ -84,6 +84,8 @@ const gradeSelect = document.getElementById('grade-select');
 const startScreen = document.getElementById('start-screen');
 const pauseScreen = document.getElementById('pause-screen');
 const endScreen = document.getElementById('end-screen');
+const endTitle = document.getElementById('end-title');
+const endSubtitle = document.getElementById('end-subtitle');
 const modeTag = document.getElementById('mode-tag');
 const challengePrompt = document.getElementById('challenge-prompt');
 const visualWorkspace = document.getElementById('visual-workspace');
@@ -109,24 +111,38 @@ function formatCents(c) {
 function renderClockSVG(hour, minute) {
     const minAngle = minute * 6 - 90;
     const hrAngle = ((hour % 12) + minute / 60) * 30 - 90;
-    const mx = Math.cos(minAngle * Math.PI / 180) * 68;
-    const my = Math.sin(minAngle * Math.PI / 180) * 68;
-    const hx = Math.cos(hrAngle * Math.PI / 180) * 46;
-    const hy = Math.sin(hrAngle * Math.PI / 180) * 46;
+    const mx = Math.cos(minAngle * Math.PI / 180) * 78;
+    const my = Math.sin(minAngle * Math.PI / 180) * 78;
+    const hx = Math.cos(hrAngle * Math.PI / 180) * 45;
+    const hy = Math.sin(hrAngle * Math.PI / 180) * 45;
+
+    let ticks = '';
+    for (let m = 0; m < 60; m++) {
+        const a = (m * 6 - 90) * Math.PI / 180;
+        const isHour = m % 5 === 0;
+        const rOuter = 90;
+        const rInner = isHour ? 80 : 84;
+        const x1 = Math.cos(a) * rInner;
+        const y1 = Math.sin(a) * rInner;
+        const x2 = Math.cos(a) * rOuter;
+        const y2 = Math.sin(a) * rOuter;
+        ticks += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${isHour ? '#1b5e20' : '#607d8b'}" stroke-width="${isHour ? '2.5' : '1.2'}" stroke-linecap="round"/>`;
+    }
 
     let nums = '';
     for (let n = 1; n <= 12; n++) {
         const a = (n * 30 - 90) * Math.PI / 180;
-        const nx = Math.cos(a) * 76;
-        const ny = Math.sin(a) * 76 + 5;
-        nums += `<text x="${nx.toFixed(1)}" y="${ny.toFixed(1)}" fill="#1b5e20" font-size="14" font-weight="bold" text-anchor="middle">${n}</text>`;
+        const nx = Math.cos(a) * 68;
+        const ny = Math.sin(a) * 68 + 4.5;
+        nums += `<text x="${nx.toFixed(1)}" y="${ny.toFixed(1)}" fill="#1b5e20" font-size="13" font-weight="bold" text-anchor="middle">${n}</text>`;
     }
 
     return `<svg class="clock-svg" viewBox="-100 -100 200 200">
         <circle cx="0" cy="0" r="94" fill="#ffffff" stroke="#00e676" stroke-width="6"/>
+        ${ticks}
         ${nums}
         <line x1="0" y1="0" x2="${hx.toFixed(1)}" y2="${hy.toFixed(1)}" stroke="#102a24" stroke-width="6" stroke-linecap="round"/>
-        <line x1="0" y1="0" x2="${mx.toFixed(1)}" y2="${my.toFixed(1)}" stroke="#d32f2f" stroke-width="4" stroke-linecap="round"/>
+        <line x1="0" y1="0" x2="${mx.toFixed(1)}" y2="${my.toFixed(1)}" stroke="#d32f2f" stroke-width="3.5" stroke-linecap="round"/>
         <circle cx="0" cy="0" r="5" fill="#102a24"/>
     </svg>`;
 }
@@ -175,7 +191,7 @@ function generateChallenge() {
                 type: 'money',
                 tag: 'MAKE CHANGE',
                 label: `Change for $1 - ${price}¢`,
-                prompt: `Item costs ${price}¢. Customer pays $1.00. Build the change (${formatCents(target)})!`,
+                prompt: `Item costs ${price}¢. Customer pays $1.00. Build the change!`,
                 targetCents: target
             };
         }
@@ -246,7 +262,7 @@ function renderMoneyWorkspace() {
         chip.title = 'Click to remove this coin';
         chip.innerText = c >= 100 ? '$1 ✕' : `${c}¢ ✕`;
         chip.addEventListener('click', () => {
-            if (roundLocked) return;
+            if (!gameActive || gamePaused || roundLocked) return;
             selectedCoins.splice(idx, 1);
             builtCents = Math.max(0, builtCents - c);
             sounds.playClick();
@@ -316,7 +332,7 @@ function renderAreaWorkspace() {
 }
 
 function loadNextChallenge() {
-    if (!gameActive) return;
+    if (!gameActive || gamePaused) return;
     if (roundIdx >= TOTAL_ROUNDS) {
         finishDash();
         return;
@@ -362,7 +378,7 @@ function loadNextChallenge() {
             btn.dataset.choice = choice;
             btn.innerText = currentChallenge.type === 'perim_calc' ? `${idx + 1}. ${choice} units` : `${idx + 1}. ${choice}`;
             btn.addEventListener('click', () => {
-                if (roundLocked) return;
+                if (!gameActive || gamePaused || roundLocked) return;
                 roundLocked = true;
                 const ok = choice === currentChallenge.answer;
                 btn.classList.add(ok ? 'correct' : 'wrong');
@@ -395,7 +411,7 @@ function loadNextChallenge() {
             b.className = 'coin-btn';
             b.innerText = c.label;
             b.addEventListener('click', () => {
-                if (roundLocked) return;
+                if (!gameActive || gamePaused || roundLocked) return;
                 builtCents += c.val;
                 selectedCoins.push(c.val);
                 if (sounds.playAction) sounds.playAction('coin');
@@ -412,6 +428,7 @@ function loadNextChallenge() {
         clearBtn.className = 'dash-btn secondary';
         clearBtn.innerText = 'CLEAR';
         clearBtn.addEventListener('click', () => {
+            if (!gameActive || gamePaused || roundLocked) return;
             builtCents = 0;
             selectedCoins = [];
             renderMoneyWorkspace();
@@ -421,7 +438,7 @@ function loadNextChallenge() {
         subBtn.className = 'dash-btn';
         subBtn.innerText = 'SUBMIT COINS';
         subBtn.addEventListener('click', () => {
-            if (roundLocked) return;
+            if (!gameActive || gamePaused || roundLocked) return;
             roundLocked = true;
             finishRound(builtCents === currentChallenge.targetCents, `Needed ${formatCents(currentChallenge.targetCents)}.`);
         });
@@ -439,6 +456,7 @@ function loadNextChallenge() {
         clearBtn.className = 'dash-btn secondary';
         clearBtn.innerText = 'CLEAR';
         clearBtn.addEventListener('click', () => {
+            if (!gameActive || gamePaused || roundLocked) return;
             selectedCells = new Set();
             renderAreaWorkspace();
         });
@@ -447,7 +465,7 @@ function loadNextChallenge() {
         subBtn.className = 'dash-btn';
         subBtn.innerText = 'CHECK AREA';
         subBtn.addEventListener('click', () => {
-            if (roundLocked) return;
+            if (!gameActive || gamePaused || roundLocked) return;
             if (selectedCells.size === currentChallenge.targetArea && !isContiguous(selectedCells)) {
                 sounds.playError();
                 feedbackBar.innerText = '⚠️ Connect all tiles edge-to-edge into one shape!';
@@ -478,15 +496,43 @@ function finishRound(isCorrect, hint) {
     }
     updateHUD();
     roundIdx++;
-    clearTimeout(nextChallengeTimer);
-    nextChallengeTimer = setTimeout(loadNextChallenge, 1150);
+    scheduleNextChallenge(1150);
 }
 
 let nextChallengeTimer = null;
+let pendingNextChallenge = false;
+let pendingNextChallengeRemainingMs = 0;
+let pendingNextChallengeStartedAt = 0;
+
+function clearNextChallengeTimer() {
+    if (nextChallengeTimer) {
+        clearTimeout(nextChallengeTimer);
+        nextChallengeTimer = null;
+    }
+    pendingNextChallenge = false;
+    pendingNextChallengeRemainingMs = 0;
+    pendingNextChallengeStartedAt = 0;
+}
+
+function scheduleNextChallenge(delayMs) {
+    if (nextChallengeTimer) {
+        clearTimeout(nextChallengeTimer);
+        nextChallengeTimer = null;
+    }
+    pendingNextChallenge = true;
+    pendingNextChallengeRemainingMs = delayMs;
+    pendingNextChallengeStartedAt = Date.now();
+    nextChallengeTimer = setTimeout(() => {
+        nextChallengeTimer = null;
+        if (!gameActive || gamePaused) return;
+        pendingNextChallenge = false;
+        pendingNextChallengeRemainingMs = 0;
+        loadNextChallenge();
+    }, delayMs);
+}
 
 function startGame() {
-    clearTimeout(nextChallengeTimer);
-    nextChallengeTimer = null;
+    clearNextChallengeTimer();
     sounds.init();
     if (sounds.playGameStart) sounds.playGameStart('chime');
     if (window.ArcadeProfile && visualWorkspace) {
@@ -549,28 +595,48 @@ function startTimedRun() {
 
 function finishDash(completed = true) {
     gameActive = false;
+    gamePaused = false;
+    clearNextChallengeTimer();
     stopTimedRun();
     sounds.stopSpeech();
     sounds.bgmController.stop();
-    sounds.playFanfare([523.25, 659.25, 783.99, 1046.5]);
+    if (completed) {
+        sounds.playFanfare([523.25, 659.25, 783.99, 1046.5]);
+    } else {
+        sounds.playError();
+    }
 
     if (completed && timedMode && timeLeft > 0) score += timeLeft * 2;
-    const acc = totalAttempts === 0 ? 100 : Math.max(0, Math.round(((totalAttempts - wrongAttempts) / totalAttempts) * 100));
-    let stars = window.ArcadeProfile ? window.ArcadeProfile.computeMasteryStars(acc, true) : 3;
+    const acc = totalAttempts === 0 ? 0 : Math.max(0, Math.round(((totalAttempts - wrongAttempts) / totalAttempts) * 100));
+    let stars = window.ArcadeProfile ? window.ArcadeProfile.computeMasteryStars(acc, completed, totalAttempts) : (completed && totalAttempts > 0 ? 3 : 0);
     let isNewBest = false;
     if (window.ArcadeProfile) {
         const prev = window.ArcadeProfile.loadProfile().games.life_math;
-        isNewBest = score > (prev ? prev.bestScore : 0) && score > 0;
+        isNewBest = completed && totalAttempts > 0 && score > (prev ? prev.bestScore : 0) && score > 0;
         const res = window.ArcadeProfile.recordSession({
             gameId: 'life_math',
             accuracy: acc,
             score,
             wpm: 0,
             missedItems: Array.from(missedItems),
-            badgeId: completed ? 'time_master' : null
+            badgeId: completed ? 'time_master' : null,
+            completed,
+            attempts: totalAttempts
         });
         if (res && typeof res.starsEarned === 'number') {
             stars = res.starsEarned;
+        }
+    }
+
+    if (endTitle && endSubtitle) {
+        if (completed) {
+            endTitle.innerText = '🏆 DASH COMPLETE!';
+            endTitle.style.color = '';
+            endSubtitle.innerText = 'Awesome real-world math skills!';
+        } else {
+            endTitle.innerText = "⏱️ TIME'S UP!";
+            endTitle.style.color = '#ff7043';
+            endSubtitle.innerText = 'The 120s timer ran out before finishing all 10 rounds. Try again!';
         }
     }
 
@@ -583,7 +649,9 @@ function finishDash(completed = true) {
     const rev = document.getElementById('missed-review');
     rev.innerHTML = '';
     if (missedItems.size === 0) {
-        rev.innerHTML = '<span class="missed-pill" style="border-color:#00e676;background:rgba(0,230,118,0.18)">✨ Flawless!</span>';
+        rev.innerHTML = (completed && totalAttempts > 0)
+            ? '<span class="missed-pill" style="border-color:#00e676;background:rgba(0,230,118,0.18)">✨ Flawless!</span>'
+            : '<span class="missed-pill">⏱️ Finish all 10 rounds before time runs out!</span>';
     } else {
         Array.from(missedItems).slice(0, 8).forEach(k => {
             const p = document.createElement('span');
@@ -599,19 +667,27 @@ function togglePause() {
     if (!gameActive) return;
     gamePaused = !gamePaused;
     if (gamePaused) {
+        if (nextChallengeTimer) {
+            clearTimeout(nextChallengeTimer);
+            nextChallengeTimer = null;
+            pendingNextChallengeRemainingMs = Math.max(150, pendingNextChallengeRemainingMs - (Date.now() - pendingNextChallengeStartedAt));
+        }
+        sounds.stopSpeech();
         sounds.bgmController.stop();
         pauseScreen.classList.add('active');
     } else {
         pauseScreen.classList.remove('active');
         if (sounds.bgmEnabled) sounds.bgmController.start();
+        if (pendingNextChallenge) {
+            scheduleNextChallenge(pendingNextChallengeRemainingMs || 150);
+        }
     }
 }
 
 function returnToMenu() {
     gameActive = false;
     gamePaused = false;
-    clearTimeout(nextChallengeTimer);
-    nextChallengeTimer = null;
+    clearNextChallengeTimer();
     stopTimedRun();
     sounds.stopSpeech();
     sounds.bgmController.stop();
@@ -633,7 +709,7 @@ window.addEventListener('keydown', e => {
         const btns = inputWorkspace.querySelectorAll('.choice-btn');
         const idx = Number(e.key) - 1;
         if (btns[idx]) btns[idx].click();
-    } else if (e.key === 'Enter' && currentChallenge && (currentChallenge.type === 'money' || currentChallenge.type === 'area')) {
+    } else if (e.key === 'Enter' && currentChallenge && (currentChallenge.type === 'money' || currentChallenge.type === 'area_build')) {
         e.preventDefault();
         const submitBtn = inputWorkspace.querySelector('.dash-btn:not(.secondary)');
         if (submitBtn) submitBtn.click();

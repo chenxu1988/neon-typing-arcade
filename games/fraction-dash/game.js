@@ -130,6 +130,7 @@ function renderPizzaSVG(denom, selectedSet, interactive = true) {
         if (interactive) {
             whole.setAttribute('class', 'pizza-slice');
             whole.addEventListener('click', () => {
+                if (!gameActive || gamePaused || orderLocked) return;
                 feedbackBar.innerText = '🔪 Pick how many SLICES to cut first!';
                 sounds.playClick();
             });
@@ -285,7 +286,7 @@ function startOrderTimer() {
 }
 
 function loadNextOrder() {
-    if (!gameActive) return;
+    if (!gameActive || gamePaused) return;
     if (orderIndex >= TOTAL_ORDERS) {
         finishShift();
         return;
@@ -388,8 +389,7 @@ function handleOrderResult(isCorrect, hintText) {
     }
     updateHUD();
     orderIndex++;
-    clearTimeout(nextOrderTimer);
-    nextOrderTimer = setTimeout(loadNextOrder, delayMs);
+    scheduleNextOrder(delayMs);
 }
 
 function servePizzaOrder() {
@@ -424,10 +424,39 @@ function updatePizzaBanner() {
 }
 
 let nextOrderTimer = null;
+let pendingNextOrder = false;
+let pendingNextOrderRemainingMs = 0;
+let pendingNextOrderStartedAt = 0;
+
+function clearNextOrderTimer() {
+    if (nextOrderTimer) {
+        clearTimeout(nextOrderTimer);
+        nextOrderTimer = null;
+    }
+    pendingNextOrder = false;
+    pendingNextOrderRemainingMs = 0;
+    pendingNextOrderStartedAt = 0;
+}
+
+function scheduleNextOrder(delayMs) {
+    if (nextOrderTimer) {
+        clearTimeout(nextOrderTimer);
+        nextOrderTimer = null;
+    }
+    pendingNextOrder = true;
+    pendingNextOrderRemainingMs = delayMs;
+    pendingNextOrderStartedAt = Date.now();
+    nextOrderTimer = setTimeout(() => {
+        nextOrderTimer = null;
+        if (!gameActive || gamePaused) return;
+        pendingNextOrder = false;
+        pendingNextOrderRemainingMs = 0;
+        loadNextOrder();
+    }, delayMs);
+}
 
 function startGame() {
-    clearTimeout(nextOrderTimer);
-    nextOrderTimer = null;
+    clearNextOrderTimer();
     sounds.init();
     if (sounds.playGameStart) sounds.playGameStart('bell');
     score = 0;
@@ -448,14 +477,14 @@ function startGame() {
 
 function finishShift() {
     gameActive = false;
-    clearTimeout(nextOrderTimer);
-    nextOrderTimer = null;
+    gamePaused = false;
+    clearNextOrderTimer();
     clearInterval(timerInterval);
     sounds.stopSpeech();
     sounds.bgmController.stop();
     sounds.playFanfare([523.25, 659.25, 783.99, 1046.5]);
 
-    const acc = totalAttempts === 0 ? 100 : Math.max(0, Math.round(((totalAttempts - wrongAttempts) / totalAttempts) * 100));
+    const acc = totalAttempts === 0 ? 0 : Math.max(0, Math.round(((totalAttempts - wrongAttempts) / totalAttempts) * 100));
     let isNewBest = false;
     if (window.ArcadeProfile) {
         const prev = window.ArcadeProfile.loadProfile().games.fraction_dash;
@@ -466,7 +495,9 @@ function finishShift() {
             score,
             wpm: 0,
             missedItems: Array.from(missedOrders),
-            badgeId: 'fraction_chef'
+            badgeId: 'fraction_chef',
+            completed: totalAttempts > 0,
+            attempts: totalAttempts
         });
     }
 
@@ -493,20 +524,27 @@ function togglePause() {
     if (!gameActive) return;
     gamePaused = !gamePaused;
     if (gamePaused) {
+        if (nextOrderTimer) {
+            clearTimeout(nextOrderTimer);
+            nextOrderTimer = null;
+            pendingNextOrderRemainingMs = Math.max(150, pendingNextOrderRemainingMs - (Date.now() - pendingNextOrderStartedAt));
+        }
         sounds.stopSpeech();
         sounds.bgmController.stop();
         pauseScreen.classList.add('active');
     } else {
         pauseScreen.classList.remove('active');
         if (sounds.bgmEnabled) sounds.bgmController.start();
+        if (pendingNextOrder) {
+            scheduleNextOrder(pendingNextOrderRemainingMs || 150);
+        }
     }
 }
 
 function returnToMenu() {
     gameActive = false;
     gamePaused = false;
-    clearTimeout(nextOrderTimer);
-    nextOrderTimer = null;
+    clearNextOrderTimer();
     clearInterval(timerInterval);
     sounds.stopSpeech();
     sounds.bgmController.stop();
@@ -547,6 +585,7 @@ document.querySelectorAll('#compare-controls .compare-btn').forEach(btn => {
     btn.addEventListener('click', () => submitCompare(btn.dataset.op));
 });
 document.getElementById('clear-pizza-btn').addEventListener('click', () => {
+    if (!gameActive || gamePaused || orderLocked) return;
     selectedSlices = new Set();
     renderPizzaSVG(totalSlices, selectedSlices, true);
 });

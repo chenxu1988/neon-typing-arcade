@@ -11,7 +11,6 @@ const GRADE_SENTENCES = window.ArcadeDB.dinoSentences;
 const SENTENCES_POOL = GRADE_SENTENCES.grade3;
 
 const SENTENCES_PER_LEVEL = 4;
-const DINO_STORAGE_KEY = 'dinoTypingStats';
 
 let currentLevel = 1;
 let currentSentenceIndex = 0;
@@ -43,6 +42,8 @@ const confettiContainer = document.getElementById('confetti-container');
 const startScreen = document.getElementById('start-screen');
 const pauseScreen = document.getElementById('pause-screen');
 const victoryScreen = document.getElementById('victory-screen');
+const victoryTitle = document.getElementById('victory-title');
+const victorySubtitle = document.getElementById('victory-subtitle');
 const gradeSelect = document.getElementById('grade-select');
 const bestStatsBanner = document.getElementById('best-stats-banner');
 const dinoPracticeContainer = document.getElementById('dino-practice-container');
@@ -115,12 +116,7 @@ class SoundManager extends window.ArcadeAudio.BaseSoundManager {
     }
 
     speakSentence(text, force = false) {
-        window.ArcadeAudio.speakText(text, {
-            enabled: this.voiceEnabled,
-            force,
-            rate: 0.92,
-            pitch: 1.05
-        });
+        this.speak(text, force, { rate: 0.92, pitch: 1.05 });
     }
 
     playType() {
@@ -132,26 +128,9 @@ const sounds = new SoundManager();
 
 // --- Persistence ---
 function loadBestStats() {
-    try {
-        return JSON.parse(localStorage.getItem(DINO_STORAGE_KEY)) || { bestWpm: 0, bestAcc: 0 };
-    } catch {
-        return { bestWpm: 0, bestAcc: 0 };
-    }
-}
-
-function saveBestStats(wpm, acc) {
-    const prev = loadBestStats();
-    const isNewBest = wpm > prev.bestWpm && wpm > 0;
-    const next = {
-        bestWpm: Math.max(prev.bestWpm, wpm),
-        bestAcc: Math.max(prev.bestAcc, acc)
-    };
-    try {
-        localStorage.setItem(DINO_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-        // Ignore storage errors
-    }
-    return isNewBest;
+    if (!window.ArcadeProfile) return { bestWpm: 0, bestAcc: 0 };
+    const stats = window.ArcadeProfile.loadProfile().games.dino;
+    return stats ? { bestWpm: stats.bestWpm || 0, bestAcc: stats.bestAcc || 0 } : { bestWpm: 0, bestAcc: 0 };
 }
 
 function updateBestBanner() {
@@ -236,12 +215,47 @@ function applyDinoHat() {
 }
 
 let pendingTransitionTimer = null;
+let sentenceTransitioning = false;
+let pendingTransitionTarget = null;
+let pendingTransitionRemainingMs = 0;
+let pendingTransitionStartedAt = 0;
+
+function clearTransitionTimer() {
+    if (pendingTransitionTimer) {
+        clearTimeout(pendingTransitionTimer);
+        pendingTransitionTimer = null;
+    }
+    sentenceTransitioning = false;
+    pendingTransitionTarget = null;
+    pendingTransitionRemainingMs = 0;
+    pendingTransitionStartedAt = 0;
+}
+
+function scheduleTransition(target, delayMs) {
+    if (pendingTransitionTimer) {
+        clearTimeout(pendingTransitionTimer);
+        pendingTransitionTimer = null;
+    }
+    sentenceTransitioning = true;
+    pendingTransitionTarget = target;
+    pendingTransitionRemainingMs = delayMs;
+    pendingTransitionStartedAt = Date.now();
+    pendingTransitionTimer = setTimeout(() => {
+        pendingTransitionTimer = null;
+        if (!gameActive || gamePaused) return;
+        const nextTarget = pendingTransitionTarget;
+        sentenceTransitioning = false;
+        pendingTransitionTarget = null;
+        pendingTransitionRemainingMs = 0;
+        if (nextTarget === 'nextLevel') nextLevel();
+        else loadSentence();
+    }, delayMs);
+}
 
 function startGame(drillWords = null) {
     clearTimeout(walkingTimeout);
     walkingTimeout = null;
-    clearTimeout(pendingTransitionTimer);
-    pendingTransitionTimer = null;
+    clearTransitionTimer();
     sounds.init();
     if (sounds.playGameStart) sounds.playGameStart('roar');
     applyDinoHat();
@@ -342,6 +356,8 @@ function updateKeyCue() {
 }
 
 function loadSentence() {
+    if (!gameActive || gamePaused) return;
+    sentenceTransitioning = false;
     const sentence = activeLevelSentences[currentSentenceIndex];
     stepVal.innerText = `${currentSentenceIndex + 1}`;
     sentenceDisplay.innerHTML = '';
@@ -365,6 +381,11 @@ function togglePause() {
 
     if (gamePaused) {
         pausedAt = Date.now();
+        if (pendingTransitionTimer) {
+            clearTimeout(pendingTransitionTimer);
+            pendingTransitionTimer = null;
+            pendingTransitionRemainingMs = Math.max(80, pendingTransitionRemainingMs - (Date.now() - pendingTransitionStartedAt));
+        }
         sounds.stopSpeech();
         sounds.bgmController.stop();
         pauseScreen.classList.add('active');
@@ -377,6 +398,9 @@ function togglePause() {
         if (sounds.bgmEnabled) {
             sounds.bgmController.start();
         }
+        if (pendingTransitionTarget) {
+            scheduleTransition(pendingTransitionTarget, pendingTransitionRemainingMs || 150);
+        }
     }
 }
 
@@ -384,8 +408,7 @@ function returnToMenu() {
     stopTimedRun();
     clearTimeout(walkingTimeout);
     walkingTimeout = null;
-    clearTimeout(pendingTransitionTimer);
-    pendingTransitionTimer = null;
+    clearTransitionTimer();
     gameActive = false;
     gamePaused = false;
     sounds.stopSpeech();
@@ -403,10 +426,13 @@ function handleKeyPress(e) {
         togglePause();
         return;
     }
-    if (gamePaused) return;
+    if (gamePaused || sentenceTransitioning) return;
     if (Date.now() < mashLockUntil) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key.length !== 1) return;
+
+    const targetSentence = activeLevelSentences[currentSentenceIndex];
+    if (!targetSentence || charIndex >= targetSentence.length) return;
 
     sounds.init();
 
@@ -416,7 +442,6 @@ function handleKeyPress(e) {
 
     if (!startTime) startTime = Date.now();
 
-    const targetSentence = activeLevelSentences[currentSentenceIndex];
     const spans = sentenceDisplay.querySelectorAll('span');
     const targetChar = targetSentence[charIndex];
     const pressedChar = e.key;
@@ -489,12 +514,7 @@ function finishSentence() {
     dinoSprite.classList.add('dino-jump');
 
     currentSentenceIndex++;
-    clearTimeout(pendingTransitionTimer);
-    if (currentSentenceIndex >= activeLevelSentences.length) {
-        pendingTransitionTimer = setTimeout(nextLevel, 420);
-    } else {
-        pendingTransitionTimer = setTimeout(loadSentence, 420);
-    }
+    scheduleTransition(currentSentenceIndex >= activeLevelSentences.length ? 'nextLevel' : 'loadSentence', 420);
 }
 
 function nextLevel() {
@@ -525,7 +545,7 @@ function recordMissedWordAt(sentence, idx) {
     }
 }
 
-function renderPracticeSummary() {
+function renderPracticeSummary(completed = true) {
     dinoPracticeContainer.innerHTML = '';
     const title = document.createElement('div');
     title.className = 'dino-practice-title';
@@ -536,7 +556,9 @@ function renderPracticeSummary() {
         title.innerText = 'TYPING REPORT:';
         const pill = document.createElement('span');
         pill.className = 'dino-practice-pill flawless';
-        pill.innerText = '✨ FLAWLESS! NO MISSED WORDS';
+        pill.innerText = (completed && totalTyped > 0)
+            ? '✨ FLAWLESS! NO MISSED WORDS'
+            : '⏱️ Keep typing to reach Level 5 before time runs out!';
         pills.appendChild(pill);
     } else {
         title.innerText = 'WORDS TO PRACTICE (CLICK TO HEAR):';
@@ -556,17 +578,25 @@ function renderPracticeSummary() {
 
 function showVictory(completed = true) {
     gameActive = false;
+    gamePaused = false;
+    clearTransitionTimer();
+    clearTimeout(walkingTimeout);
+    walkingTimeout = null;
     stopTimedRun();
     sounds.bgmController.stop();
     sounds.stopSpeech();
-    sounds.playFanfare([523.25, 659.25, 783.99, 1046.5]);
+    if (completed) {
+        sounds.playFanfare([523.25, 659.25, 783.99, 1046.5]);
+    } else {
+        sounds.playError();
+    }
 
     const finalWpm = getWpm();
-    const finalAcc = getAccuracy();
-    let stars = window.ArcadeProfile ? window.ArcadeProfile.computeMasteryStars(finalAcc, true) : 3;
-    const isNewBest = practiceDrillMode ? false : saveBestStats(finalWpm, finalAcc);
-    updateBestBanner();
+    const finalAcc = totalTyped === 0 ? 0 : getAccuracy();
+    const prevStats = loadBestStats();
+    const isNewBest = !practiceDrillMode && completed && totalTyped > 0 && finalWpm > prevStats.bestWpm && finalWpm > 0;
 
+    let stars = window.ArcadeProfile ? window.ArcadeProfile.computeMasteryStars(finalAcc, completed, totalTyped) : (completed && totalTyped > 0 ? 3 : 0);
     lastMissedWords = Array.from(missedWords);
     practiceMissedBtn.style.display = lastMissedWords.length > 0 ? 'inline-block' : 'none';
 
@@ -577,10 +607,29 @@ function showVictory(completed = true) {
             score: finalWpm * 10,
             wpm: finalWpm,
             missedItems: lastMissedWords,
-            badgeId: completed ? 'dino_explorer' : null
+            badgeId: completed ? 'dino_explorer' : null,
+            completed,
+            attempts: totalTyped
         });
         if (res && typeof res.starsEarned === 'number') {
             stars = res.starsEarned;
+        }
+    }
+    updateBestBanner();
+
+    if (victoryTitle && victorySubtitle) {
+        if (completed) {
+            victoryTitle.innerText = '🏆 PREHISTORIC MASTER!';
+            victoryTitle.classList.add('victory');
+            victoryTitle.style.color = '';
+            victorySubtitle.innerText = practiceDrillMode
+                ? 'Practice drill complete! Great job mastering those tricky words.'
+                : 'Rex explored all 5 biomes and collected every treat!';
+        } else {
+            victoryTitle.innerText = "⏱️ TIME'S UP!";
+            victoryTitle.classList.remove('victory');
+            victoryTitle.style.color = '#ff7043';
+            victorySubtitle.innerText = `The 120s timer ran out on Level ${currentLevel}. Try again!`;
         }
     }
 
@@ -589,7 +638,7 @@ function showVictory(completed = true) {
     finalWpmVal.innerText = finalWpm;
     finalAccVal.innerText = finalAcc;
     newRecordBadge.style.display = isNewBest ? 'block' : 'none';
-    renderPracticeSummary();
+    renderPracticeSummary(completed);
     victoryScreen.classList.add('active');
 }
 

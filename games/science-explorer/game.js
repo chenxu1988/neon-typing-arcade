@@ -158,6 +158,8 @@ const gradeSelect = document.getElementById('grade-select');
 const startScreen = document.getElementById('start-screen');
 const pauseScreen = document.getElementById('pause-screen');
 const endScreen = document.getElementById('end-screen');
+const endTitle = document.getElementById('end-title');
+const endSubtitle = document.getElementById('end-subtitle');
 const trailNodes = document.getElementById('trail-nodes');
 const rover = document.getElementById('rover');
 const diagramBox = document.getElementById('diagram-box');
@@ -211,7 +213,7 @@ function updateSciBanner() {
 }
 
 function loadNextQuestion() {
-    if (!gameActive) return;
+    if (!gameActive || gamePaused) return;
     if (stopsDone >= totalStops || queue.length === 0) {
         finishExpedition();
         return;
@@ -238,7 +240,7 @@ function loadNextQuestion() {
     if (currentQ.interactive) {
         diagramBox.querySelectorAll('.svg-hotspot').forEach(el => {
             el.addEventListener('click', () => {
-                if (qLocked) return;
+                if (!gameActive || gamePaused || qLocked) return;
                 const picked = el.getAttribute('data-choice');
                 const matchBtn = Array.from(qChoices.querySelectorAll('.choice-btn')).find(b => b.dataset.choice === picked);
                 if (matchBtn) handleAnswer(matchBtn, picked);
@@ -274,8 +276,7 @@ function handleAnswer(btn, choice) {
         qFeedback.innerText = `✅ ${currentQ.explain}${note}`;
         renderTrail();
         updateHUD();
-        clearTimeout(nextQuestionTimer);
-        nextQuestionTimer = setTimeout(loadNextQuestion, 1150);
+        scheduleNextQuestion(1150);
     } else {
         btn.classList.add('wrong');
         btns.forEach(b => {
@@ -291,16 +292,44 @@ function handleAnswer(btn, choice) {
         if (!currentQ.retried) {
             queue.splice(Math.min(2, queue.length), 0, { ...currentQ, retried: true });
         }
-        clearTimeout(nextQuestionTimer);
-        nextQuestionTimer = setTimeout(loadNextQuestion, 1750);
+        scheduleNextQuestion(1750);
     }
 }
 
 let nextQuestionTimer = null;
+let pendingNextQuestion = false;
+let pendingNextQuestionRemainingMs = 0;
+let pendingNextQuestionStartedAt = 0;
+
+function clearNextQuestionTimer() {
+    if (nextQuestionTimer) {
+        clearTimeout(nextQuestionTimer);
+        nextQuestionTimer = null;
+    }
+    pendingNextQuestion = false;
+    pendingNextQuestionRemainingMs = 0;
+    pendingNextQuestionStartedAt = 0;
+}
+
+function scheduleNextQuestion(delayMs) {
+    if (nextQuestionTimer) {
+        clearTimeout(nextQuestionTimer);
+        nextQuestionTimer = null;
+    }
+    pendingNextQuestion = true;
+    pendingNextQuestionRemainingMs = delayMs;
+    pendingNextQuestionStartedAt = Date.now();
+    nextQuestionTimer = setTimeout(() => {
+        nextQuestionTimer = null;
+        if (!gameActive || gamePaused) return;
+        pendingNextQuestion = false;
+        pendingNextQuestionRemainingMs = 0;
+        loadNextQuestion();
+    }, delayMs);
+}
 
 function startGame() {
-    clearTimeout(nextQuestionTimer);
-    nextQuestionTimer = null;
+    clearNextQuestionTimer();
     sounds.init();
     if (sounds.playGameStart) sounds.playGameStart('sonar');
     if (window.ArcadeProfile && rover) {
@@ -368,39 +397,67 @@ function togglePause() {
     if (!gameActive) return;
     gamePaused = !gamePaused;
     if (gamePaused) {
+        if (nextQuestionTimer) {
+            clearTimeout(nextQuestionTimer);
+            nextQuestionTimer = null;
+            pendingNextQuestionRemainingMs = Math.max(150, pendingNextQuestionRemainingMs - (Date.now() - pendingNextQuestionStartedAt));
+        }
         sounds.stopSpeech();
         sounds.bgmController.stop();
         pauseScreen.classList.add('active');
     } else {
         pauseScreen.classList.remove('active');
         if (sounds.bgmEnabled) sounds.bgmController.start();
+        if (pendingNextQuestion) {
+            scheduleNextQuestion(pendingNextQuestionRemainingMs || 150);
+        }
     }
 }
 
 function finishExpedition(completed = true) {
     gameActive = false;
+    gamePaused = false;
+    clearNextQuestionTimer();
     stopTimedRun();
     sounds.stopSpeech();
     sounds.bgmController.stop();
-    sounds.playFanfare([523.25, 659.25, 783.99, 1046.5]);
+    if (completed) {
+        sounds.playFanfare([523.25, 659.25, 783.99, 1046.5]);
+    } else {
+        sounds.playError();
+    }
 
     if (completed && timedMode && timeLeft > 0) score += timeLeft * 2;
-    const acc = totalAttempts === 0 ? 100 : Math.max(0, Math.round(((totalAttempts - wrongAttempts) / totalAttempts) * 100));
-    let stars = window.ArcadeProfile ? window.ArcadeProfile.computeMasteryStars(acc, true) : 3;
+    const acc = totalAttempts === 0 ? 0 : Math.max(0, Math.round(((totalAttempts - wrongAttempts) / totalAttempts) * 100));
+    let stars = window.ArcadeProfile ? window.ArcadeProfile.computeMasteryStars(acc, completed, totalAttempts) : (completed && totalAttempts > 0 ? 3 : 0);
     let isNewBest = false;
     if (window.ArcadeProfile) {
         const prev = window.ArcadeProfile.loadProfile().games.science_explorer;
-        isNewBest = score > (prev ? prev.bestScore : 0) && score > 0;
+        isNewBest = completed && totalAttempts > 0 && score > (prev ? prev.bestScore : 0) && score > 0;
         const res = window.ArcadeProfile.recordSession({
             gameId: 'science_explorer',
             accuracy: acc,
             score,
             wpm: 0,
             missedItems: Array.from(missedConcepts),
-            badgeId: completed ? 'science_whiz' : null
+            badgeId: completed ? 'science_whiz' : null,
+            completed,
+            attempts: totalAttempts
         });
         if (res && typeof res.starsEarned === 'number') {
             stars = res.starsEarned;
+        }
+    }
+
+    if (endTitle && endSubtitle) {
+        if (completed) {
+            endTitle.innerText = '🏆 MISSION COMPLETE!';
+            endTitle.style.color = '';
+            endSubtitle.innerText = 'Your Science Rover reached the Base Lab with new discoveries!';
+        } else {
+            endTitle.innerText = "⏱️ TIME'S UP!";
+            endTitle.style.color = '#ff7043';
+            endSubtitle.innerText = 'The 120s expedition clock ran out before reaching Base Lab. Try again!';
         }
     }
 
@@ -414,7 +471,9 @@ function finishExpedition(completed = true) {
     const rev = document.getElementById('missed-review');
     rev.innerHTML = '';
     if (missedConcepts.size === 0) {
-        rev.innerHTML = '<span class="missed-pill" style="border-color:#76ff03;background:rgba(118,255,3,0.18)">✨ Flawless Scientist!</span>';
+        rev.innerHTML = (completed && totalAttempts > 0)
+            ? '<span class="missed-pill" style="border-color:#76ff03;background:rgba(118,255,3,0.18)">✨ Flawless Scientist!</span>'
+            : '<span class="missed-pill">⏱️ Reach Base Lab before time runs out!</span>';
     } else {
         Array.from(missedConcepts).slice(0, 8).forEach(k => {
             const p = document.createElement('span');
@@ -430,8 +489,7 @@ function finishExpedition(completed = true) {
 function returnToMenu() {
     gameActive = false;
     gamePaused = false;
-    clearTimeout(nextQuestionTimer);
-    nextQuestionTimer = null;
+    clearNextQuestionTimer();
     stopTimedRun();
     sounds.stopSpeech();
     sounds.bgmController.stop();

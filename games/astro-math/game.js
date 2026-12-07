@@ -153,6 +153,7 @@ let nextBossScore = 500;
 let bossDefeatedThisRun = false;
 let spawnTimer = null;
 let bossTimer = null;
+let bossPendingSpawn = false;
 let animFrameId = null;
 let lastFrameTime = 0;
 let hintTimeout = null;
@@ -362,28 +363,51 @@ function spawnBossProblem() {
     }
 }
 
+function clearBossTimer() {
+    if (bossTimer) {
+        clearTimeout(bossTimer);
+        bossTimer = null;
+    }
+    bossPendingSpawn = false;
+}
+
+function scheduleBossProblem(delayMs = 1100) {
+    if (bossTimer) {
+        clearTimeout(bossTimer);
+        bossTimer = null;
+    }
+    bossPendingSpawn = true;
+    bossTimer = setTimeout(() => {
+        bossTimer = null;
+        if (!gameActive || gamePaused || !bossActive || bossHp <= 0) return;
+        bossPendingSpawn = false;
+        spawnBossProblem();
+    }, delayMs);
+}
+
 function triggerBoss() {
     bossActive = true;
     bossMaxHp = 5;
     bossHp = bossMaxHp;
     clearInterval(spawnTimer);
+    spawnTimer = null;
     mathBoss.classList.add('active');
     bossHealthBar.style.width = '100%';
     showHint('⚠️ CALCULATOR MOTHERSHIP INCOMING!');
-    if (bossTimer) clearTimeout(bossTimer);
-    bossTimer = setTimeout(spawnBossProblem, 1200);
+    scheduleBossProblem(1200);
 }
 
 function defeatBoss() {
     bossActive = false;
     bossDefeatedThisRun = true;
-    if (bossTimer) clearTimeout(bossTimer);
+    clearBossTimer();
     mathBoss.classList.remove('active');
     score += 200;
     nextBossScore = score + 600;
     sounds.playSuccess();
     spawnFloatingText(gameArea.clientWidth / 2, 70, 'BOSS DEFEATED +200');
     updateStatsUI();
+    clearInterval(spawnTimer);
     spawnTimer = setInterval(spawnMeteor, spawnDelay);
 }
 
@@ -418,8 +442,8 @@ function gameLoop(timestamp) {
                 endGame();
                 return;
             }
-            if (wasBoss && bossActive && bossHp > 0) {
-                bossTimer = setTimeout(spawnBossProblem, 1200);
+            if (wasBoss && bossActive && bossHp > 0 && !meteors.some(item => item.isBossProblem)) {
+                scheduleBossProblem(1200);
             }
         }
     }
@@ -474,11 +498,11 @@ function submitAnswer() {
             if (bossHp <= 0) {
                 defeatBoss();
             } else if (!meteors.some(m => m.isBossProblem)) {
-                bossTimer = setTimeout(spawnBossProblem, 1100);
+                scheduleBossProblem(1100);
             }
         } else if (score >= nextBossScore && !bossActive) {
             triggerBoss();
-        } else if (score >= nextWaveScore) {
+        } else if (!bossActive && score >= nextWaveScore) {
             wave++;
             nextWaveScore += 200 + wave * 50;
             baseSpeed += activeDifficulty.speedStep;
@@ -513,7 +537,7 @@ function startGame() {
     bossActive = false;
     bossDefeatedThisRun = false;
     nextBossScore = 500;
-    if (bossTimer) clearTimeout(bossTimer);
+    clearBossTimer();
     mathBoss.classList.remove('active');
     lives = 3;
     combo = 0;
@@ -553,6 +577,11 @@ function togglePause() {
     gamePaused = !gamePaused;
     if (gamePaused) {
         clearInterval(spawnTimer);
+        spawnTimer = null;
+        if (bossTimer) {
+            clearTimeout(bossTimer);
+            bossTimer = null;
+        }
         sounds.stopSpeech();
         sounds.bgmController.stop();
         pauseScreen.classList.add('active');
@@ -560,7 +589,10 @@ function togglePause() {
         pauseScreen.classList.remove('active');
         if (sounds.bgmEnabled) sounds.bgmController.start();
         if (!bossActive) {
+            clearInterval(spawnTimer);
             spawnTimer = setInterval(spawnMeteor, spawnDelay);
+        } else if (bossHp > 0 && (bossPendingSpawn || !meteors.some(m => m.isBossProblem))) {
+            scheduleBossProblem(600);
         }
         lastFrameTime = performance.now();
         animFrameId = requestAnimationFrame(gameLoop);
@@ -569,15 +601,17 @@ function togglePause() {
 
 function endGame() {
     gameActive = false;
+    gamePaused = false;
     bossActive = false;
     clearInterval(spawnTimer);
-    if (bossTimer) clearTimeout(bossTimer);
+    spawnTimer = null;
+    clearBossTimer();
     cancelAnimationFrame(animFrameId);
     mathBoss.classList.remove('active');
     sounds.stopSpeech();
     sounds.bgmController.stop();
 
-    const acc = totalAttempts === 0 ? 100 : Math.max(0, Math.round(((totalAttempts - wrongAttempts) / totalAttempts) * 100));
+    const acc = totalAttempts === 0 ? 0 : Math.max(0, Math.round(((totalAttempts - wrongAttempts) / totalAttempts) * 100));
     const missedList = Array.from(missedFacts.keys());
 
     let isNewBest = false;
@@ -591,7 +625,9 @@ function endGame() {
             wpm: 0,
             missedItems: missedList,
             bossDefeated: bossDefeatedThisRun,
-            badgeId: 'math_whiz'
+            badgeId: 'math_whiz',
+            completed: totalAttempts > 0 && score > 0,
+            attempts: totalAttempts
         });
     }
 
@@ -624,7 +660,8 @@ function returnToMenu() {
     gamePaused = false;
     bossActive = false;
     clearInterval(spawnTimer);
-    if (bossTimer) clearTimeout(bossTimer);
+    spawnTimer = null;
+    clearBossTimer();
     cancelAnimationFrame(animFrameId);
     mathBoss.classList.remove('active');
     sounds.stopSpeech();

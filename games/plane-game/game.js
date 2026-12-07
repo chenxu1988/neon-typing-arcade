@@ -88,9 +88,6 @@ const BOSS_CONFIGS = [
     }
 ];
 
-const STORAGE_KEY = 'neonPlaneTypingStats';
-const CUSTOM_WORDS_KEY = 'neonPlaneCustomWords';
-
 // Current active word pool
 let activeDictionary = [];
 let activeSector = 'scifi';
@@ -149,6 +146,7 @@ let nextBossScore = 1000;
 let bossClearInterval = null;
 let bossBombTimeout = null;
 let bossEscortInterval = null;
+let pendingBossAction = null;
 
 // Pause State
 let gamePaused = false;
@@ -199,6 +197,8 @@ const restartBtn = document.getElementById('restart-btn');
 const practiceMissedBtn = document.getElementById('practice-missed-btn');
 const gameoverMenuBtn = document.getElementById('gameover-menu-btn');
 const pauseMenuBtn = document.getElementById('pause-menu-btn');
+const gameoverTitle = document.getElementById('gameover-title');
+const gameoverSubtitle = document.getElementById('gameover-subtitle');
 const victoryChoiceScreen = document.getElementById('victory-choice-screen');
 let endlessAccepted = false;
 const resumeBtn = document.getElementById('resume-btn');
@@ -211,12 +211,15 @@ const newRecordBadge = document.getElementById('new-record-badge');
 const practiceWordsContainer = document.getElementById('practice-words-container');
 
 // --- Persistence Helpers ---
+function getPlaneData() {
+    if (!window.ArcadeProfile || !window.ArcadeProfile.getGameData) return {};
+    const data = window.ArcadeProfile.getGameData('plane', {});
+    return (data && typeof data === 'object') ? data : {};
+}
+
 function loadAllStats() {
-    try {
-        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
-    } catch {
-        return {};
-    }
+    const data = getPlaneData();
+    return (data.sectors && typeof data.sectors === 'object') ? data.sectors : {};
 }
 
 function getSectorStats(sector) {
@@ -225,7 +228,8 @@ function getSectorStats(sector) {
 }
 
 function saveSectorStats(sector, runScore, runWpm, runAcc) {
-    const all = loadAllStats();
+    const data = getPlaneData();
+    const all = { ...((data.sectors && typeof data.sectors === 'object') ? data.sectors : {}) };
     const prev = all[sector] || { highScore: 0, bestWpm: 0, bestAcc: 0 };
     const isNewRecord = runScore > prev.highScore && runScore > 0;
 
@@ -235,10 +239,8 @@ function saveSectorStats(sector, runScore, runWpm, runAcc) {
         bestAcc: Math.max(prev.bestAcc, runAcc)
     };
 
-    try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
-    } catch {
-        // Ignore storage quota errors
+    if (window.ArcadeProfile && window.ArcadeProfile.setGameData) {
+        window.ArcadeProfile.setGameData('plane', { ...data, sectors: all });
     }
     return isNewRecord;
 }
@@ -574,6 +576,22 @@ function clearBossTimers() {
         clearInterval(bossEscortInterval);
         bossEscortInterval = null;
     }
+    pendingBossAction = null;
+}
+
+function scheduleBossAction(kind, delayMs) {
+    if (bossBombTimeout) {
+        clearTimeout(bossBombTimeout);
+        bossBombTimeout = null;
+    }
+    pendingBossAction = kind;
+    bossBombTimeout = setTimeout(() => {
+        bossBombTimeout = null;
+        if (!gameActive || gamePaused || !bossActive || bossHp <= 0) return;
+        pendingBossAction = null;
+        if (kind === 'shieldBreaker') spawnBossShieldBreaker();
+        else spawnBossSalvo();
+    }, delayMs);
 }
 
 function clearEmpTimer() {
@@ -591,10 +609,9 @@ function getCustomWordList() {
         .filter(w => w.length >= 2);
     const unique = Array.from(new Set(parsed));
     if (unique.length > 0) {
-        try {
-            localStorage.setItem(CUSTOM_WORDS_KEY, unique.join(', '));
-        } catch {
-            // Ignore storage errors
+        if (window.ArcadeProfile && window.ArcadeProfile.setGameData) {
+            const data = getPlaneData();
+            window.ArcadeProfile.setGameData('plane', { ...data, customWords: unique.join(', ') });
         }
         return unique;
     }
@@ -602,12 +619,8 @@ function getCustomWordList() {
 }
 
 function loadCustomWordsUI() {
-    try {
-        const saved = localStorage.getItem(CUSTOM_WORDS_KEY);
-        if (saved) customWordsInput.value = saved;
-    } catch {
-        // Ignore storage errors
-    }
+    const saved = getPlaneData().customWords;
+    if (saved) customWordsInput.value = saved;
 }
 
 function updateCustomPanelVisibility() {
@@ -737,7 +750,9 @@ function startGame(drillWords = null) {
     explosionsContainer.innerHTML = '';
 
     // Hide screens
+    endlessAccepted = false;
     startScreen.classList.remove('active');
+    if (victoryChoiceScreen) victoryChoiceScreen.classList.remove('active');
     gameOverScreen.classList.remove('active');
 
     // Align plane & apply Star Shop cosmetic skin
@@ -935,6 +950,7 @@ function gameLoop(timestamp) {
                 shatterShield();
             } else {
                 playerTakeHit();
+                if (!gameActive) return;
             }
 
             if (targetedWord && targetedWord.id === w.id) {
@@ -943,9 +959,9 @@ function gameLoop(timestamp) {
             }
 
             if (wasShieldBreaker && bossActive && bossShielded && bossHp > 0) {
-                bossBombTimeout = setTimeout(spawnBossShieldBreaker, 1500);
+                scheduleBossAction('shieldBreaker', 1500);
             } else if (wasBossBomb && bossActive && !bossShielded && bossHp > 0 && words.filter(item => item.isBossBomb).length === 0) {
-                bossBombTimeout = setTimeout(spawnBossSalvo, 1500);
+                scheduleBossAction('salvo', 1500);
             }
         }
     }
@@ -1034,6 +1050,10 @@ function togglePause() {
         sounds.stopSpeech();
         pauseScreen.classList.add('active');
         clearInterval(spawnInterval);
+        if (bossBombTimeout) {
+            clearTimeout(bossBombTimeout);
+            bossBombTimeout = null;
+        }
         if (sounds.bgmEnabled) {
             sounds.bgmController.stop();
         }
@@ -1048,6 +1068,12 @@ function togglePause() {
         }
         if (!bossActive) {
             spawnInterval = setInterval(spawnWord, currentSpawnDelay);
+        } else if (bossBattleStarted && bossHp > 0) {
+            if (pendingBossAction === 'shieldBreaker' || (bossShielded && !words.some(w => w.isShieldBreaker))) {
+                scheduleBossAction('shieldBreaker', 600);
+            } else if (pendingBossAction === 'salvo' || (!bossShielded && !words.some(w => w.isBossBomb))) {
+                scheduleBossAction('salvo', 600);
+            }
         }
         lastFrameTime = performance.now();
         animationFrameId = requestAnimationFrame(gameLoop);
@@ -1269,7 +1295,7 @@ function destroyTarget() {
         sounds.playShieldDown();
         const bossPos = getBossCenter();
         spawnFloatingText(bossPos.x, bossPos.y + 45, '🔓 SHIELD BROKEN!', true);
-        bossBombTimeout = setTimeout(spawnBossSalvo, 1100);
+        scheduleBossAction('salvo', 1100);
     } else if (wasBossBomb && bossActive) {
         fireBossCoreLaser(x, y);
         bossCharge = 0;
@@ -1314,7 +1340,7 @@ function destroyTarget() {
                 sounds.playShieldUp();
                 spawnFloatingText(bossPos.x, bossPos.y + 72, '🛡️ BOSS SHIELD UP!', true);
                 if (bossBombTimeout) clearTimeout(bossBombTimeout);
-                bossBombTimeout = setTimeout(spawnBossShieldBreaker, 1300);
+                scheduleBossAction('shieldBreaker', 1300);
                 return;
             }
         }
@@ -1322,7 +1348,7 @@ function destroyTarget() {
         if (bossHp <= 0) {
             defeatBoss();
         } else if (!bossShielded && words.filter(w => w.isBossBomb).length === 0) {
-            bossBombTimeout = setTimeout(spawnBossSalvo, bossEnraged ? 1100 : 1400);
+            scheduleBossAction('salvo', bossEnraged ? 1100 : 1400);
         }
     } else if (!bossActive) {
         checkDifficultyProgression();
@@ -1538,7 +1564,7 @@ function triggerBossBattle() {
             clearInterval(bossClearInterval);
             bossClearInterval = null;
             bossBattleStarted = true;
-            bossBombTimeout = setTimeout(spawnBossSalvo, 1500);
+            scheduleBossAction('salvo', 1500);
             if (activeBossConfig.hasEscorts) {
                 bossEscortInterval = setInterval(spawnBossEscort, 5000);
             }
@@ -1814,7 +1840,7 @@ const victoryFinishBtn = document.getElementById('victory-finish-btn');
 if (victoryFinishBtn) {
     victoryFinishBtn.addEventListener('click', () => {
         if (victoryChoiceScreen) victoryChoiceScreen.classList.remove('active');
-        endGame();
+        endGame(true);
     });
 }
 
@@ -1899,8 +1925,10 @@ function renderPracticeWords() {
     practiceWordsContainer.appendChild(pills);
 }
 
-function endGame() {
+function endGame(isVictory = false) {
     gameActive = false;
+    gamePaused = false;
+    pausedAt = null;
     bossActive = false;
     bossBattleStarted = false;
     clearInterval(spawnInterval);
@@ -1911,8 +1939,23 @@ function endGame() {
     sounds.bgmController.stop();
     enemyBoss.classList.remove('active', 'bank-left', 'bank-right', 'boss-hit', 'boss-enraged', 'boss-shielded', 'boss-stage-1', 'boss-stage-2', 'boss-stage-3', 'boss-blink');
 
+    if (gameoverTitle && gameoverSubtitle) {
+        if (isVictory) {
+            gameoverTitle.innerText = '🏆 MISSION ACCOMPLISHED!';
+            gameoverTitle.classList.remove('error');
+            gameoverTitle.style.color = '#4ade80';
+            gameoverSubtitle.innerText = 'All 3 Boss fleets neutralized! Your flight telemetry is saved.';
+            sounds.playFanfare([523.25, 659.25, 783.99, 1046.5]);
+        } else {
+            gameoverTitle.innerText = 'MISSION FAILED';
+            gameoverTitle.classList.add('error');
+            gameoverTitle.style.color = '';
+            gameoverSubtitle.innerText = 'Your hulls collapsed from the kinetic impact of un-typed debris.';
+        }
+    }
+
     const runWpm = parseInt(wpmVal.innerText, 10) || 0;
-    const runAcc = getAccuracy();
+    const runAcc = totalTyped === 0 ? 0 : getAccuracy();
     const isNewRecord = practiceDrillMode ? false : saveSectorStats(activeSector, score, runWpm, runAcc);
     updateSectorBestBanner();
 
@@ -1927,7 +1970,9 @@ function endGame() {
             wpm: runWpm,
             missedItems: lastMissedWords,
             bossDefeated: bossDefeatedThisRun,
-            badgeId: 'first_flight'
+            badgeId: 'first_flight',
+            completed: isVictory || (totalTyped > 0 && score > 0),
+            attempts: totalTyped
         });
     }
 

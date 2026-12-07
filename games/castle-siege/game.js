@@ -84,8 +84,59 @@
         masteredPrompts: new Set(),
         currentQ: null,
         missed: [],
-        timerId: null
+        timerId: null,
+        runToken: 0
     };
+
+    const pendingSteps = new Map();
+
+    function scheduleStep(name, delayMs, fn) {
+        const existing = pendingSteps.get(name);
+        if (existing && existing.id) {
+            clearTimeout(existing.id);
+        }
+        const token = state.runToken;
+        const entry = {
+            delayMs,
+            remainingMs: delayMs,
+            startedAt: Date.now(),
+            fn,
+            id: null
+        };
+        entry.id = setTimeout(() => {
+            pendingSteps.delete(name);
+            if (token !== state.runToken || !state.running || state.paused) return;
+            fn();
+        }, delayMs);
+        pendingSteps.set(name, entry);
+    }
+
+    function clearAllSteps() {
+        pendingSteps.forEach(entry => {
+            if (entry.id) clearTimeout(entry.id);
+        });
+        pendingSteps.clear();
+    }
+
+    function pauseSteps() {
+        const now = Date.now();
+        pendingSteps.forEach(entry => {
+            if (entry.id) {
+                clearTimeout(entry.id);
+                entry.id = null;
+                entry.remainingMs = Math.max(80, entry.remainingMs - (now - entry.startedAt));
+            }
+        });
+    }
+
+    function resumeSteps() {
+        const entries = Array.from(pendingSteps.entries());
+        entries.forEach(([name, entry]) => {
+            if (!entry.id) {
+                scheduleStep(name, entry.remainingMs, entry.fn);
+            }
+        });
+    }
 
     function shuffle(arr) {
         const copy = arr.slice();
@@ -235,11 +286,11 @@
             else sound.playSuccess();
             updateHUD();
             setChoicesDisabled(true);
-            setTimeout(() => {
+            scheduleStep('advance', 350, () => {
                 if (state.running && !state.resolving) {
                     nextQuestion();
                 }
-            }, 350);
+            });
         } else {
             btnEl.classList.add('wrong');
             els.qFeedback.className = 'q-feedback err';
@@ -256,13 +307,13 @@
             state.cooldown = true;
             setChoicesDisabled(true);
             els.cooldownPill.classList.remove('hidden');
-            setTimeout(() => {
+            scheduleStep('cooldown', WRONG_COOLDOWN_MS, () => {
                 state.cooldown = false;
                 els.cooldownPill.classList.add('hidden');
                 if (state.running && !state.resolving) {
                     nextQuestion();
                 }
-            }, WRONG_COOLDOWN_MS);
+            });
         }
     }
 
@@ -297,7 +348,7 @@
         els.knightSquad.classList.add('marching');
         els.raiderSquad.classList.add('marching');
 
-        setTimeout(() => {
+        scheduleStep('clash', 650, () => {
             if (!state.running) return;
             els.clashSpark.classList.add('active');
             if (sound.playAction) sound.playAction('clash');
@@ -326,7 +377,7 @@
 
             updateHUD();
 
-            setTimeout(() => {
+            scheduleStep('postClash', 1400, () => {
                 els.enemyCastle.classList.remove('hit');
                 els.playerCastle.classList.remove('hit');
                 els.clashSpark.classList.remove('active');
@@ -338,21 +389,32 @@
                     state.wave++;
                     startWave();
                 }
-            }, 1400);
-        }, 650);
+            });
+        });
     }
 
     function finishSiege(victory) {
         state.running = false;
+        state.paused = false;
+        state.runToken++;
+        clearAllSteps();
         clearInterval(state.timerId);
         state.timerId = null;
+        els.enemyCastle.classList.remove('hit');
+        els.playerCastle.classList.remove('hit');
+        els.clashSpark.classList.remove('active');
+        els.knightSquad.classList.remove('marching');
+        els.raiderSquad.classList.remove('marching');
+        els.cooldownPill.classList.add('hidden');
         if (sound.bgmController) sound.bgmController.stop();
         if (sound.stopSpeech) sound.stopSpeech();
 
-        const acc = state.attempts === 0 ? 100 : Math.round((state.correct / state.attempts) * 100);
+        const acc = state.attempts === 0 ? 0 : Math.round((state.correct / state.attempts) * 100);
         if (victory) {
             state.score += 300;
             sound.playFanfare([523.25, 659.25, 783.99, 1046.5], 0.11);
+        } else {
+            sound.playError();
         }
 
         let starsEarned = 0;
@@ -363,7 +425,9 @@
                 score: state.score,
                 missedItems: state.missed.map(m => m.answer),
                 bossDefeated: victory,
-                badgeId: victory ? 'castle_hero' : null
+                badgeId: victory ? 'castle_hero' : null,
+                completed: victory,
+                attempts: state.attempts
             });
             starsEarned = res.starsEarned || 0;
         }
@@ -421,6 +485,14 @@
                     : '';
         }
 
+        state.runToken++;
+        clearAllSteps();
+        els.enemyCastle.classList.remove('hit');
+        els.playerCastle.classList.remove('hit');
+        els.clashSpark.classList.remove('active');
+        els.knightSquad.classList.remove('marching');
+        els.raiderSquad.classList.remove('marching');
+        els.cooldownPill.classList.add('hidden');
         state.running = true;
         state.paused = false;
         state.wave = 1;
@@ -445,16 +517,29 @@
         if (!state.running) return;
         state.paused = !state.paused;
         els.pauseScreen.classList.toggle('active', state.paused);
-        if (state.paused && sound.stopSpeech) sound.stopSpeech();
-        if (state.paused && sound.bgmController) sound.bgmController.stop();
-        else if (!state.paused && sound.bgmEnabled && sound.bgmController) sound.bgmController.start();
+        if (state.paused) {
+            pauseSteps();
+            if (sound.stopSpeech) sound.stopSpeech();
+            if (sound.bgmController) sound.bgmController.stop();
+        } else {
+            resumeSteps();
+            if (sound.bgmEnabled && sound.bgmController) sound.bgmController.start();
+        }
     }
 
     function returnToMenu() {
         state.running = false;
         state.paused = false;
+        state.runToken++;
+        clearAllSteps();
         clearInterval(state.timerId);
         state.timerId = null;
+        els.enemyCastle.classList.remove('hit');
+        els.playerCastle.classList.remove('hit');
+        els.clashSpark.classList.remove('active');
+        els.knightSquad.classList.remove('marching');
+        els.raiderSquad.classList.remove('marching');
+        els.cooldownPill.classList.add('hidden');
         if (sound.bgmController) sound.bgmController.stop();
         if (sound.stopSpeech) sound.stopSpeech();
         els.pauseScreen.classList.remove('active');
@@ -473,7 +558,7 @@
     document.getElementById('resume-btn').addEventListener('click', togglePause);
     document.getElementById('pause-menu-btn').addEventListener('click', returnToMenu);
     document.getElementById('end-menu-btn').addEventListener('click', returnToMenu);
-    document.getElementById('hud-pause-btn').addEventListener('click', togglePause);
+    document.getElementById('hud-pause-btn').addEventListener('click', (e) => { togglePause(); e.currentTarget.blur(); });
     els.qPrompt.addEventListener('click', () => {
         if (state.currentQ && sound.speak) sound.speak(state.currentQ.prompt, true);
     });
