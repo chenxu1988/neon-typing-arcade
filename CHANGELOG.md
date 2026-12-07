@@ -4,6 +4,19 @@ All notable releases and completed milestones for **LAUSD Grade 3+ Educational A
 
 ---
 
+## v1.3.0 — Grade 4–5 Depth & Pedagogy Review Loop
+
+- **`T7.6b` (Science Explorer Grade 4–5 Expansion):** Expanded `db/science-bank.js` Grade 4 (100 items, 20/topic) and Grade 5 (100 items, 20/topic) pools with verified `interactive: true` SVG hotspots (350 total items across Grades 3–5).
+- **`T7.9b` (ELA Grade 4–5 A–Z Completion & Definitions):** Completed `db/ela-words.js` Grade 4 (`282` words, full A–Z) and Grade 5 (`258` words, full A–Z) with zero cross-grade overlaps and 100% 1-line definitions across all 799 Grade 3–5 words.
+- **`T7.10b` (Word Quest, Castle Siege & Dino Grade 4–5 Expansion):** Expanded `db/word-quest-bank.js` (280 total: 80 G4, 80 G5), `db/history-bank.js` (240 total: 60 G4, 60 G5), and `db/dino-sentences.js` (300 unique sentences: 100 G3, 100 G4, 100 G5).
+- **`T7.11` (Pedagogy & Review Loop — `specs/pedagogy-review-loop/`):**
+  - Added self-paced wrong-answer explanation hold (`Next → [Space]` button / `Space` / `Enter` + 5s pause-safe fallback) in `word-quest`, `science-explorer`, `life-math`, and `fraction-dash` (`shared/ui.css` `.next-explain-btn`).
+  - Upgraded Game Over missed-item pills across all 8 games to display `term — answer/definition`.
+  - Extended `shared/profile.js` with rich backward-compatible `missedLog` entries, `getMissedItems(gameId)`, `clearMissedItem(gameId, keyOrItem)`, and `getPracticeParam()`.
+  - Wired `?practice=missed` priority queues and clear-on-mastery into `plane-game`, `word-quest`, `science-explorer`, and `castle-siege`, plus added a Hub **🎯 Practice Missed Items** launcher banner and Parent Report Practice buttons in `index.html`.
+
+---
+
 ## v1.2.0 — Grade 3 Content Depth & Procedural Fractions
 
 - **`T7.5` (Procedural Fraction Generator & Kitchen Rush):** Upgraded `games/fraction-dash/game.js`, `games/fraction-dash/index.html`, and `db/fraction-bank.js` to procedural fraction generation across Grades 3–5 with distinct Grade 3 (`2,3,4,6,8`), Grade 4 (`+ 5,10,12`), and Grade 5 (`+ improper/mixed numbers & simplification`) rules, multi-pizza SVG rendering for improper fractions, optional 90s Kitchen Rush endless mode, and `gradeConfig` validation in `scripts/validate-db.js`.

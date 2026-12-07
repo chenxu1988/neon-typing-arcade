@@ -7,18 +7,7 @@
 
 ---
 
-## v1.3.0 — Grade 4–5 Depth & Pedagogy Review Loop *(Next Up)*
-
-| ID | Linear | Priority | Status | Task | Spec |
-|----|--------|----------|--------|------|------|
-| `T7.6b` | `—` | `P1` | `TODO` | Expand `db/science-bank.js` Grade 4 & Grade 5 pools (15–30 items per topic/grade) with matching `interactive: true` SVG hotspots | — |
-| `T7.9b` | `—` | `P1` | `TODO` | Complete `db/ela-words.js` Grade 4 (`E–Z`) and Grade 5 (`D–Z`) word lists and add 1-line definitions for all Grade 4–5 words | — |
-| `T7.10b` | `—` | `P1` | `TODO` | Expand Grade 4 & Grade 5 pools in `db/word-quest-bank.js` (15–30 per mode/grade), `db/history-bank.js` (15–30 per topic/grade), and `db/dino-sentences.js` (20 per biome/grade) | — |
-| `T7.11` | `—` | `P1` | `TODO` | Pedagogy & Review upgrade: hold wrong-answer explanations (`Next`/`Space` or 4s+) in `word-quest`, `science-explorer`, `life-math`, `fraction-dash`; show `term — answer/definition` on all Game Over missed pills; feed `profile.missedLog` back into games + add Hub "Practice Missed Items" launcher | *use `spec-driven`* |
-
----
-
-## v1.4.0 — Onboarding, Mastery & Gameplay Juice
+## v1.4.0 — Onboarding, Mastery & Gameplay Juice *(Next Up)*
 
 | ID | Linear | Priority | Status | Task | Spec |
 |----|--------|----------|--------|------|------|
@@ -34,4 +23,5 @@
 | `ARCH-2` | `—` | `P1` | `TODO` | Build `shared/game-shell.js` (explicit `MENU \| PLAYING \| PAUSED \| ENDED` state machine, managed timer pool, standard `Esc`/`MAIN MENU`/`stopSpeech()`/`?grade=`) — adopt on new games first, migrate existing games when touched | *use `spec-driven`* |
 | `TRIAGE-11` | `FEN-17` | `P2` | `TODO` | Future Game — **Reading Comprehension** (short Grade 3–5 passages with main idea, inference, and evidence) | *use `spec-driven`* |
 | `TRIAGE-12` | `FEN-18` | `P2` | `TODO` | Future Game — **Logic & Number Patterns** (sequences, input/output tables, shape reasoning) | *use `spec-driven`* |
+| `TRIAGE-13` | `—` | `P2` | `TODO` | Future Game — **Spelling Bee** (audio-recall spelling using `shared/audio.js` TTS + `db/ela-words.js` Grade 3–5 & custom spelling lists, hear-word / hear-definition / letter-slot hints, letter-by-letter diff feedback, and `missedLog` integration) | *use `spec-driven`* |
 | `ARCH-4` | `—` | `P2` | `TODO` | Online Hosting & Paid Access — static deploy + lightweight auth/cloud profile sync (`shared/profile.js` adapter) + optional auth-gated `ArcadeDB` content API for multi-student online play | *use `spec-driven`* |
