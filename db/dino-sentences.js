@@ -15,7 +15,17 @@ const SENTENCES_POOL = {
         "The bird sang a song.",
         "I can run up the hill.",
         "Look at the bright moon.",
-        "Ten fish swim in a pond."
+        "Ten fish swim in a pond.",
+        "A red fox ran past us.",
+        "The duck swims in the lake.",
+        "My pet cat drinks warm milk.",
+        "We love to read fun books.",
+        "A tiny ant climbed the log.",
+        "The cool wind blows the grass.",
+        "Two brown bears sat by rocks.",
+        "She picked a pink rose today.",
+        "Our boat floats on calm water.",
+        "A blue jay sits up high."
     ],
     2: [
         "Big dinosaurs eat green leaves.",
@@ -27,7 +37,17 @@ const SENTENCES_POOL = {
         "Colorful parrots fly above us.",
         "A turtle hides inside its shell.",
         "Bears sleep during cold winter.",
-        "Butterflies land on sweet flowers."
+        "Butterflies land on sweet flowers.",
+        "Green frogs leap across mossy stones.",
+        "Tall ferns shade the wet trail.",
+        "A spotted lizard climbs the bark.",
+        "Soft raindrops tap on wide leaves.",
+        "Little crabs walk sideways on wet sand.",
+        "Bright fireflies glow in the dark woods.",
+        "Hungry squirrels gather acorns for fall.",
+        "A playful otter slides down the bank.",
+        "Striped tigers creep through thick grass.",
+        "Young birds chirp loudly for their lunch."
     ],
     3: [
         "The blue bird flies in the sky.",
@@ -39,7 +59,17 @@ const SENTENCES_POOL = {
         "Stars shine bright at midnight.",
         "A gentle breeze cooled the camp.",
         "The explorer drew a helpful map.",
-        "Golden light filled the canyon."
+        "Golden light filled the canyon.",
+        "Tall cacti grow under the desert sun.",
+        "Our lantern glowed inside the cozy tent.",
+        "A sneaky coyote trotted past the ridge.",
+        "We followed footprints along the dusty trail.",
+        "Red cliffs towered above the winding river.",
+        "The compass needle pointed toward the north.",
+        "Warm campfires crackled under the clear sky.",
+        "An eagle glided silently over the mesa.",
+        "We spotted shiny quartz near the boulder.",
+        "Cool shadows stretched across the sandy valley."
     ],
     4: [
         "Elephants have long trunks and big ears.",
@@ -51,7 +81,17 @@ const SENTENCES_POOL = {
         "Our class visited the natural history museum.",
         "Mountains rise high above the quiet valley.",
         "Courageous explorers sailed across wide seas.",
-        "The library has stories about ancient worlds."
+        "The library has stories about ancient worlds.",
+        "Giant whales sing deep beneath the ocean surface.",
+        "Snowy peaks glistened brightly in the morning sunlight.",
+        "Careful researchers brushed dust off a dino bone.",
+        "Coral reefs shelter tiny seahorses and bright crabs.",
+        "A wooden bridge crossed the rushing mountain stream.",
+        "Students sketched dinosaur skeletons inside the grand hall.",
+        "Thick mist drifted slowly across the northern pines.",
+        "Curious hikers discovered sparkling crystals inside a cave.",
+        "Seagulls circled smoothly above the busy harbor boats.",
+        "Ancient sea turtles swim miles to sandy beaches."
     ],
     5: [
         "The friendly T-Rex is looking for his dinner.",
@@ -63,7 +103,17 @@ const SENTENCES_POOL = {
         "Stegosaurus carried bony plates along its strong back.",
         "Brachiosaurus stretched its long neck to reach leaves.",
         "Prehistoric forests echoed with thunderous dinosaur footsteps.",
-        "You have mastered every biome in the dinosaur world!"
+        "You have mastered every biome in the dinosaur world!",
+        "Ankylosaurus swung its heavy tail club to stay safe.",
+        "Glowing magma bubbled deep inside the towering volcano peak.",
+        "Spinosaurus hunted giant fish along the warm prehistoric riverbanks.",
+        "Billowing ash clouds drifted high above the rocky crater.",
+        "Brave paleontologists uncovered massive footprints preserved in ancient stone.",
+        "Diplodocus marched steadily through misty valleys with its giant herd.",
+        "Fiery sparks danced across the twilight sky near Volcano Peak.",
+        "Parasaurolophus honked through its curved crest to warn nearby friends.",
+        "Rushing lava cooled into dark stone along the steep slope.",
+        "Mighty dinosaurs ruled prehistoric valleys long before modern cities existed."
     ]
 };
 

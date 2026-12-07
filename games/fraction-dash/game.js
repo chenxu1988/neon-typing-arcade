@@ -65,12 +65,42 @@ const sounds = new PizzaSoundManager();
 const CUSTOMERS = ['🧑‍🚀', '🦕', '👩‍🔬', '🤖', '🦊', '🐼'];
 const TOTAL_ORDERS = 10;
 
-// Fraction sets loaded from db/fraction-bank.js
-const {
-    build: BUILD_FRACTIONS,
-    equiv: EQUIV_PROBLEMS,
-    compare: COMPARE_PROBLEMS
-} = window.ArcadeDB.fractionBank;
+// Fraction config loaded from db/fraction-bank.js
+const FRACTION_BANK = window.ArcadeDB.fractionBank || {};
+const GRADE_CONFIG = FRACTION_BANK.gradeConfig || {
+    3: { denoms: [2, 3, 4, 6, 8], allowImproper: false, allowReduce: false },
+    4: { denoms: [2, 3, 4, 5, 6, 8, 10, 12], allowImproper: false, allowReduce: false },
+    5: { denoms: [2, 3, 4, 5, 6, 8, 10, 12], allowImproper: true, allowReduce: true }
+};
+
+function gcd(a, b) {
+    let x = Math.abs(a), y = Math.abs(b);
+    while (y) { const t = y; y = x % y; x = t; }
+    return x || 1;
+}
+
+function formatFractionLabel(num, denom, preferMixed = false) {
+    if (preferMixed && num > denom && num % denom !== 0) {
+        const whole = Math.floor(num / denom);
+        const rem = num % denom;
+        return `${whole} ${rem}/${denom}`;
+    }
+    return `${num}/${denom}`;
+}
+
+function syncDenomButtonsForGrade(grade) {
+    document.querySelectorAll('.denom-btn[data-grade4plus="1"]').forEach(btn => {
+        btn.style.display = grade >= 4 ? '' : 'none';
+    });
+}
+
+let endlessRushMode = false;
+let rushRemainingSec = 90;
+let rushInterval = null;
+const endlessToggle = document.getElementById('endless-mode-toggle');
+const rushHud = document.getElementById('rush-hud');
+const rushVal = document.getElementById('rush-val');
+const orderTotalSuffix = document.getElementById('order-total-suffix');
 
 let gameActive = false;
 let gamePaused = false;
@@ -208,7 +238,8 @@ function setActiveDenominator(d) {
 
 function updateHUD() {
     document.getElementById('score-val').innerText = score;
-    document.getElementById('order-val').innerText = Math.min(orderIndex + 1, TOTAL_ORDERS);
+    document.getElementById('order-val').innerText = endlessRushMode ? (orderIndex + 1) : Math.min(orderIndex + 1, TOTAL_ORDERS);
+    if (orderTotalSuffix) orderTotalSuffix.style.display = endlessRushMode ? 'none' : '';
     const acc = totalAttempts === 0 ? 100 : Math.max(0, Math.round(((totalAttempts - wrongAttempts) / totalAttempts) * 100));
     document.getElementById('acc-val').innerText = `${acc}%`;
     document.getElementById('streak-val').innerText = streak;
@@ -217,16 +248,17 @@ function updateHUD() {
 function generateOrder() {
     const selectedMode = modeSelect.value;
     const grade = gradeSelect ? Number(gradeSelect.value) : 4;
+    const cfg = GRADE_CONFIG[grade] || GRADE_CONFIG[4];
+    const denoms = cfg.denoms;
     const modes = ['build', 'equiv', 'compare'];
 
-    for (let attempt = 0; attempt < 25; attempt++) {
+    for (let attempt = 0; attempt < 35; attempt++) {
         const type = selectedMode === 'mixed' ? modes[Math.floor(Math.random() * modes.length)] : selectedMode;
         let order = null;
 
         if (type === 'build') {
-            const pool = BUILD_FRACTIONS.filter(([, d]) => grade === 3 ? d <= 6 : grade === 4 ? d <= 8 : true);
-            const list = pool.length ? pool : BUILD_FRACTIONS;
-            const [num, denom] = list[Math.floor(Math.random() * list.length)];
+            const denom = denoms[Math.floor(Math.random() * denoms.length)];
+            const num = 1 + Math.floor(Math.random() * (denom - 1));
             order = {
                 type: 'build',
                 tag: 'BUILD FRACTION',
@@ -236,34 +268,83 @@ function generateOrder() {
                 denom
             };
         } else if (type === 'equiv') {
-            const pool = EQUIV_PROBLEMS.filter(eq => grade === 3 ? eq.targetDenom <= 6 : grade === 4 ? eq.targetDenom <= 8 : true);
-            const list = pool.length ? pool : EQUIV_PROBLEMS;
-            const eq = list[Math.floor(Math.random() * list.length)];
+            const pairs = [];
+            for (const d1 of denoms) {
+                for (const d2 of denoms) {
+                    if (d1 === d2) continue;
+                    if (!cfg.allowReduce && d2 < d1) continue;
+                    for (let n1 = 1; n1 < d1; n1++) {
+                        if ((n1 * d2) % d1 !== 0) continue;
+                        const n2 = (n1 * d2) / d1;
+                        if (n2 < 1 || n2 >= d2) continue;
+                        // Prefer simplified source when scaling up, or reducible source when reducing (G5)
+                        if (d2 > d1 && gcd(n1, d1) !== 1 && Math.random() < 0.7) continue;
+                        pairs.push({ num: n1, denom: d1, targetDenom: d2 });
+                    }
+                }
+            }
+            const eq = pairs[Math.floor(Math.random() * pairs.length)] || { num: 1, denom: 2, targetDenom: 4 };
+            const actionVerb = eq.targetDenom < eq.denom ? 'Simplify' : 'Build';
             order = {
                 type: 'equiv',
-                tag: 'EQUIVALENT FRACTION',
+                tag: eq.targetDenom < eq.denom ? 'SIMPLIFY FRACTION' : 'EQUIVALENT FRACTION',
                 label: `${eq.num}/${eq.denom} = ?/${eq.targetDenom}`,
-                prompt: `Build a pizza with ${eq.targetDenom} slices equal to ${eq.num}/${eq.denom}!`,
+                prompt: `${actionVerb} a pizza with ${eq.targetDenom} slices equal to ${eq.num}/${eq.denom}!`,
                 num: eq.num,
                 denom: eq.denom,
                 targetDenom: eq.targetDenom
             };
         } else {
-            const pool = COMPARE_PROBLEMS.filter(c => grade === 3 ? (c.a[1] <= 4 && c.b[1] <= 4) : grade === 4 ? (c.a[1] <= 8 && c.b[1] <= 8) : true);
-            const list = pool.length ? pool : COMPARE_PROBLEMS;
-            const cmp = list[Math.floor(Math.random() * list.length)];
+            let aDen = denoms[Math.floor(Math.random() * denoms.length)];
+            let bDen = denoms[Math.floor(Math.random() * denoms.length)];
+            let aNum = 1 + Math.floor(Math.random() * (aDen - 1));
+            let bNum = 1 + Math.floor(Math.random() * (bDen - 1));
+            let aMixed = false;
+            let bMixed = false;
+
+            if (grade === 3) {
+                // Grade 3: same denominator, same numerator, or benchmark against 1/2 / simple equivalents
+                const roll = Math.random();
+                if (roll < 0.35) {
+                    bDen = aDen;
+                    bNum = 1 + Math.floor(Math.random() * (bDen - 1));
+                    if (bNum === aNum) bNum = (aNum % (bDen - 1)) + 1;
+                } else if (roll < 0.7) {
+                    bNum = aNum;
+                    const validD = denoms.filter(d => d > bNum && d !== aDen);
+                    if (validD.length) bDen = validD[Math.floor(Math.random() * validD.length)];
+                }
+            } else if (cfg.allowImproper && Math.random() < 0.45) {
+                // Grade 5: include improper fractions & mixed numbers (> 1 whole, up to 2 wholes)
+                const smallDenoms = [2, 3, 4, 5, 6, 8];
+                aDen = smallDenoms[Math.floor(Math.random() * smallDenoms.length)];
+                bDen = smallDenoms[Math.floor(Math.random() * smallDenoms.length)];
+                aNum = aDen + 1 + Math.floor(Math.random() * (aDen - 1));
+                bNum = bDen + 1 + Math.floor(Math.random() * (bDen - 1));
+                aMixed = Math.random() < 0.5;
+                bMixed = !aMixed && Math.random() < 0.5;
+            }
+
+            if (aNum === bNum && aDen === bDen) continue;
+            const lv = aNum / aDen;
+            const rv = bNum / bDen;
+            const op = Math.abs(lv - rv) < 1e-6 ? '=' : (lv < rv ? '<' : '>');
+            const aText = formatFractionLabel(aNum, aDen, aMixed);
+            const bText = formatFractionLabel(bNum, bDen, bMixed);
             order = {
                 type: 'compare',
-                tag: 'COMPARE FRACTIONS',
-                label: `${cmp.a[0]}/${cmp.a[1]} ? ${cmp.b[0]}/${cmp.b[1]}`,
-                prompt: `Compare: ${cmp.a[0]}/${cmp.a[1]}  [ ? ]  ${cmp.b[0]}/${cmp.b[1]}`,
-                a: cmp.a,
-                b: cmp.b,
-                op: cmp.op
+                tag: (aNum > aDen || bNum > bDen) ? 'COMPARE MIXED & IMPROPER' : 'COMPARE FRACTIONS',
+                label: `${aText} ? ${bText}`,
+                prompt: `Compare: ${aText}  [ ? ]  ${bText}`,
+                a: [aNum, aDen],
+                b: [bNum, bDen],
+                aText,
+                bText,
+                op
             };
         }
 
-        if (!usedOrderLabels.has(order.label) || attempt === 24) {
+        if (!usedOrderLabels.has(order.label) || attempt === 34) {
             usedOrderLabels.add(order.label);
             return order;
         }
@@ -287,7 +368,7 @@ function startOrderTimer() {
 
 function loadNextOrder() {
     if (!gameActive || gamePaused) return;
-    if (orderIndex >= TOTAL_ORDERS) {
+    if (!endlessRushMode && orderIndex >= TOTAL_ORDERS) {
         finishShift();
         return;
     }
@@ -322,18 +403,20 @@ function loadNextOrder() {
             pizzaSvg.parentElement.insertBefore(cmpWrap, pizzaReadout);
         }
         cmpWrap.style.display = 'flex';
+        const aLbl = currentOrder.aText || `${currentOrder.a[0]}/${currentOrder.a[1]}`;
+        const bLbl = currentOrder.bText || `${currentOrder.b[0]}/${currentOrder.b[1]}`;
         cmpWrap.innerHTML = `
             <div style="text-align:center;">
-                <div style="width:110px;height:110px;margin:0 auto;">${buildMiniPizzaSVG(currentOrder.a[0], currentOrder.a[1])}</div>
-                <div style="font-weight:900;color:#ffe082;">${currentOrder.a[0]}/${currentOrder.a[1]}</div>
+                <div style="min-width:110px;height:110px;margin:0 auto;display:flex;align-items:center;justify-content:center;gap:4px;">${buildMiniPizzaSVG(currentOrder.a[0], currentOrder.a[1])}</div>
+                <div style="font-weight:900;color:#ffe082;">${aLbl}</div>
             </div>
             <div style="font-size:1.8rem;font-weight:900;color:#00e5ff;">?</div>
             <div style="text-align:center;">
-                <div style="width:110px;height:110px;margin:0 auto;">${buildMiniPizzaSVG(currentOrder.b[0], currentOrder.b[1])}</div>
-                <div style="font-weight:900;color:#ffe082;">${currentOrder.b[0]}/${currentOrder.b[1]}</div>
+                <div style="min-width:110px;height:110px;margin:0 auto;display:flex;align-items:center;justify-content:center;gap:4px;">${buildMiniPizzaSVG(currentOrder.b[0], currentOrder.b[1])}</div>
+                <div style="font-weight:900;color:#ffe082;">${bLbl}</div>
             </div>
         `;
-        pizzaReadout.innerText = `${currentOrder.a[0]}/${currentOrder.a[1]}  vs  ${currentOrder.b[0]}/${currentOrder.b[1]}`;
+        pizzaReadout.innerText = `${aLbl}  vs  ${bLbl}`;
     } else {
         const cmpWrap = document.getElementById('compare-pizzas-wrap');
         if (cmpWrap) cmpWrap.style.display = 'none';
@@ -344,7 +427,7 @@ function loadNextOrder() {
     }
 }
 
-function buildMiniPizzaSVG(num, denom) {
+function buildSingleMiniPizzaSVG(num, denom) {
     let slices = '';
     const r = 40;
     for (let i = 0; i < denom; i++) {
@@ -359,6 +442,16 @@ function buildMiniPizzaSVG(num, denom) {
         slices += `<path d="M 0 0 L ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(1)} ${y2.toFixed(1)} Z" fill="${fill}" stroke="#2b121d" stroke-width="2"/>`;
     }
     return `<svg class="mini-pizza-svg" viewBox="-46 -46 92 92"><circle cx="0" cy="0" r="44" fill="#e65100"/>${slices}</svg>`;
+}
+
+function buildMiniPizzaSVG(num, denom) {
+    if (num <= denom) return buildSingleMiniPizzaSVG(num, denom);
+    const wholes = Math.floor(num / denom);
+    const rem = num % denom;
+    let out = '';
+    for (let w = 0; w < wholes; w++) out += buildSingleMiniPizzaSVG(denom, denom);
+    if (rem > 0) out += buildSingleMiniPizzaSVG(rem, denom);
+    return out;
 }
 
 function handleOrderResult(isCorrect, hintText) {
@@ -464,8 +557,17 @@ function scheduleNextOrder(delayMs) {
 
 function startGame() {
     clearNextOrderTimer();
+    clearInterval(rushInterval);
+    rushInterval = null;
     sounds.init();
     if (sounds.playGameStart) sounds.playGameStart('bell');
+    const grade = gradeSelect ? Number(gradeSelect.value) : 4;
+    syncDenomButtonsForGrade(grade);
+    endlessRushMode = !!(endlessToggle && endlessToggle.checked);
+    rushRemainingSec = 90;
+    if (rushHud) rushHud.style.display = endlessRushMode ? '' : 'none';
+    if (rushVal) rushVal.innerText = rushRemainingSec;
+
     score = 0;
     orderIndex = 0;
     streak = 0;
@@ -479,17 +581,42 @@ function startGame() {
     pauseScreen.classList.remove('active');
     endScreen.classList.remove('active');
     loadNextOrder();
+    if (endlessRushMode) {
+        rushInterval = setInterval(() => {
+            if (!gameActive || gamePaused) return;
+            rushRemainingSec--;
+            if (rushVal) rushVal.innerText = Math.max(0, rushRemainingSec);
+            if (rushRemainingSec <= 0) {
+                clearInterval(rushInterval);
+                rushInterval = null;
+                finishShift(true);
+            }
+        }, 1000);
+    }
     if (sounds.bgmEnabled) sounds.bgmController.start();
 }
 
-function finishShift() {
+function finishShift(rushExpired = false) {
     gameActive = false;
     gamePaused = false;
     clearNextOrderTimer();
     clearInterval(timerInterval);
+    clearInterval(rushInterval);
+    rushInterval = null;
     sounds.stopSpeech();
     sounds.bgmController.stop();
-    sounds.playFanfare([523.25, 659.25, 783.99, 1046.5]);
+    if (rushExpired) {
+        sounds.playError();
+    } else {
+        sounds.playFanfare([523.25, 659.25, 783.99, 1046.5]);
+    }
+
+    const endTitle = endScreen.querySelector('.pizza-title');
+    const endSub = endScreen.querySelector('.subtitle');
+    if (endTitle) endTitle.innerText = rushExpired ? '⏱️ RUSH COMPLETE!' : '🏆 SHIFT COMPLETE!';
+    if (endSub) endSub.innerText = rushExpired
+        ? `You served ${orderIndex} orders during the 90s Kitchen Rush!`
+        : 'Every customer got their exact fraction order!';
 
     const acc = totalAttempts === 0 ? 0 : Math.max(0, Math.round(((totalAttempts - wrongAttempts) / totalAttempts) * 100));
     let isNewBest = false;
@@ -553,6 +680,9 @@ function returnToMenu() {
     gamePaused = false;
     clearNextOrderTimer();
     clearInterval(timerInterval);
+    clearInterval(rushInterval);
+    rushInterval = null;
+    if (rushHud) rushHud.style.display = 'none';
     sounds.stopSpeech();
     sounds.bgmController.stop();
     pauseScreen.classList.remove('active');

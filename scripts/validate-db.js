@@ -38,14 +38,24 @@ for (const [name, bank] of [['wordQuestBank', db.wordQuestBank], ['scienceBank',
     const seenPrompts = new Set();
     bank.forEach((q, idx) => {
         if (![3, 4, 5].includes(q.grade)) fail(`${name}[${idx}] invalid grade: ${q.grade}`);
-        if (!q.prompt || !Array.isArray(q.choices) || q.choices.length !== 4) fail(`${name}[${idx}] invalid choices`);
+        if (!q.prompt || !Array.isArray(q.choices) || q.choices.length !== 4 || new Set(q.choices).size !== 4) fail(`${name}[${idx}] invalid or duplicate choices`);
         if (!q.choices.includes(q.answer)) fail(`${name}[${idx}] answer not in choices: ${q.answer}`);
         if (seenPrompts.has(q.prompt)) fail(`${name}[${idx}] duplicate prompt: ${q.prompt}`);
         seenPrompts.add(q.prompt);
     });
 }
 
-// 3. Check Fraction Bank math validity
+// 3. Check Fraction Bank math validity & procedural gradeConfig
+if (!db.fractionBank.gradeConfig || !db.fractionBank.gradeConfig[3] || !db.fractionBank.gradeConfig[4] || !db.fractionBank.gradeConfig[5]) {
+    fail('fractionBank.gradeConfig missing grade 3/4/5 definitions');
+} else {
+    const g3d = db.fractionBank.gradeConfig[3].denoms;
+    const g4d = db.fractionBank.gradeConfig[4].denoms;
+    const g5cfg = db.fractionBank.gradeConfig[5];
+    if (!Array.isArray(g3d) || g3d.length < 4) fail('fractionBank G3 denoms too small');
+    if (!g4d.includes(5) || !g4d.includes(10) || !g4d.includes(12)) fail('fractionBank G4 denoms must include 5, 10, 12');
+    if (!g5cfg.allowImproper) fail('fractionBank G5 must enable improper/mixed fractions');
+}
 db.fractionBank.equiv.forEach((eq, idx) => {
     if ((eq.num * eq.targetDenom) % eq.denom !== 0) fail(`fractionBank.equiv[${idx}] non-integer target numerator`);
 });

@@ -538,6 +538,678 @@
             choices: ['Veto', 'Pardon', 'Audit', 'Census'],
             answer: 'Veto',
             explain: 'A presidential veto sends a bill back to Congress, which can override it with a 2/3 vote.'
+        },
+
+        // --- EXPANDED GRADE 3 BANK (95 more -> 120 total: 40 geo, 40 civics, 40 history) ---
+        // Grade 3 Geo (+32)
+        {
+            grade: 3, topic: 'geo',
+            prompt: 'How many oceans cover most of Earth?',
+            choices: ['5', '3', '7', '10'],
+            answer: '5',
+            explain: 'Earth has 5 named oceans: Pacific, Atlantic, Indian, Southern, and Arctic.'
+        },
+        {
+            grade: 3, topic: 'geo',
+            prompt: 'Which ocean is the largest and deepest on Earth?',
+            choices: ['Pacific Ocean', 'Atlantic Ocean', 'Indian Ocean', 'Southern Ocean'],
+            answer: 'Pacific Ocean',
+            explain: 'The Pacific Ocean covers about one-third of Earth’s surface and holds the Mariana Trench.'
+        },
+        {
+            grade: 3, topic: 'geo',
+            prompt: 'Which ocean lies along the east coast of the United States?',
+            choices: ['Atlantic Ocean', 'Pacific Ocean', 'Indian Ocean', 'Arctic Ocean'],
+            answer: 'Atlantic Ocean',
+            explain: 'The Atlantic Ocean separates North America from Europe and Africa.'
+        },
+        {
+            grade: 3, topic: 'geo',
+            prompt: 'Which ocean is the smallest and coldest, surrounding the North Pole?',
+            choices: ['Arctic Ocean', 'Indian Ocean', 'Atlantic Ocean', 'Pacific Ocean'],
+            answer: 'Arctic Ocean',
+            explain: 'The Arctic Ocean surrounds the North Pole and is covered with sea ice much of the year.'
+        },
+        {
+            grade: 3, topic: 'geo',
+            prompt: 'Which continent is the United States located on?',
+            choices: ['North America', 'South America', 'Europe', 'Asia'],
+            answer: 'North America',
+            explain: 'The United States, Canada, and Mexico are the largest countries in North America.'
+        },
+        {
+            grade: 3, topic: 'geo',
+            prompt: 'Which continent is famous for the Amazon Rainforest and Andes Mountains?',
+            choices: ['South America', 'Africa', 'Europe', 'Australia'],
+            answer: 'South America',
+            explain: 'South America holds the Amazon Rainforest and the long Andes mountain range.'
+        },
+        {
+            grade: 3, topic: 'geo',
+            prompt: 'Which continent is home to the Sahara Desert and the Nile River?',
+            choices: ['Africa', 'Asia', 'South America', 'North America'],
+            answer: 'Africa',
+            explain: 'Africa is the second-largest continent and includes the Sahara Desert and Nile River.'
+        },
+        {
+            grade: 3, topic: 'geo',
+            prompt: 'Which continent lies directly north of Africa across the Mediterranean Sea?',
+            choices: ['Europe', 'Antarctica', 'Australia', 'South America'],
+            answer: 'Europe',
+            explain: 'Europe sits just north of Africa and west of Asia.'
+        },
+        {
+            grade: 3, topic: 'geo',
+            prompt: 'What tool on a map helps you measure real distances between places?',
+            choices: ['Map scale', 'Compass rose', 'Map title', 'Equator'],
+            answer: 'Map scale',
+            explain: 'A map scale compares inches or centimeters on the map to real miles or kilometers.'
+        },
+        {
+            grade: 3, topic: 'geo',
+            prompt: 'Which imaginary line divides Earth into the Eastern and Western Hemispheres?',
+            choices: ['Prime Meridian', 'Equator', 'Coastline', 'State border'],
+            answer: 'Prime Meridian',
+            explain: 'The Prime Meridian runs from the North Pole to the South Pole at 0 degrees longitude.'
+        },
+        {
+            grade: 3, topic: 'geo',
+            prompt: 'What are the four intermediate directions on a compass rose?',
+            choices: ['Northeast, Southeast, Southwest, Northwest', 'Up, Down, Left, Right', 'North, South, East, West', 'Top, Bottom, Front, Back'],
+            answer: 'Northeast, Southeast, Southwest, Northwest',
+            explain: 'Intermediate directions sit halfway between the four cardinal directions.'
+        },
+        {
+            grade: 3, topic: 'geo',
+            prompt: 'What is a globe?',
+            choices: ['A round, 3D model of Earth', 'A flat paper street map', 'A weather thermometer', 'A telescope lens'],
+            answer: 'A round, 3D model of Earth',
+            explain: 'A globe shows Earth’s true round shape without stretching the continents.'
+        },
+        {
+            grade: 3, topic: 'geo',
+            prompt: 'Which two hemispheres is California located in?',
+            choices: ['Northern and Western Hemispheres', 'Southern and Eastern Hemispheres', 'Northern and Eastern Hemispheres', 'Southern and Western Hemispheres'],
+            answer: 'Northern and Western Hemispheres',
+            explain: 'California lies north of the Equator and west of the Prime Meridian.'
+        },
+        {
+            grade: 3, topic: 'geo',
+            prompt: 'What landform is a piece of land completely surrounded by water?',
+            choices: ['Island', 'Peninsula', 'Valley', 'Plateau'],
+            answer: 'Island',
+            explain: 'An island, such as Catalina Island off California, has water on all sides.'
+        },
+        {
+            grade: 3, topic: 'geo',
+            prompt: 'What landform is surrounded by water on three sides, like Florida or Baja California?',
+            choices: ['Peninsula', 'Island', 'Canyon', 'Desert'],
+            answer: 'Peninsula',
+            explain: 'A peninsula juts out into water while staying connected to the mainland on one side.'
+        },
+        {
+            grade: 3, topic: 'geo',
+            prompt: 'What do we call a low area of land between hills or mountains?',
+            choices: ['Valley', 'Plateau', 'Island', 'Peak'],
+            answer: 'Valley',
+            explain: 'Valleys are lower stretches of land often carved by rivers or glaciers.'
+        },
+        {
+            grade: 3, topic: 'geo',
+            prompt: 'What landform is a deep, narrow valley with steep rocky sides carved by a river?',
+            choices: ['Canyon', 'Plain', 'Peninsula', 'Delta'],
+            answer: 'Canyon',
+            explain: 'Rivers slowly erode rock over millions of years to carve steep canyons.'
+        },
+        {
+            grade: 3, topic: 'geo',
+            prompt: 'What is a dry region that gets very little rainfall each year?',
+            choices: ['Desert', 'Rainforest', 'Marsh', 'Glacier'],
+            answer: 'Desert',
+            explain: 'Deserts receive very little rain and have plants and animals adapted to dry weather.'
+        },
+        {
+            grade: 3, topic: 'geo',
+            prompt: 'What landform is a wide, mostly flat area of land with few hills?',
+            choices: ['Plain', 'Canyon', 'Volcano', 'Archipelago'],
+            answer: 'Plain',
+            explain: 'Plains are broad, flat lands often used for farming and grazing.'
+        },
+        {
+            grade: 3, topic: 'geo',
+            prompt: 'What landform is a high, flat-topped area of land that rises steeply above nearby land?',
+            choices: ['Plateau', 'Valley', 'Island', 'Bay'],
+            answer: 'Plateau',
+            explain: 'A plateau is elevated like a mountain but has a mostly flat top.'
+        },
+        {
+            grade: 3, topic: 'geo',
+            prompt: 'What is a body of water completely surrounded by land?',
+            choices: ['Lake', 'Ocean', 'Gulf', 'Strait'],
+            answer: 'Lake',
+            explain: 'Lakes like Lake Tahoe are inland bodies of water surrounded by land.'
+        },
+        {
+            grade: 3, topic: 'geo',
+            prompt: 'What is a large natural stream of water that flows toward an ocean or lake?',
+            choices: ['River', 'Plateau', 'Peninsula', 'Glacier'],
+            answer: 'River',
+            explain: 'Rivers carry fresh water downhill from mountains and springs toward larger bodies of water.'
+        },
+        {
+            grade: 3, topic: 'geo',
+            prompt: 'What is the area where land meets an ocean or sea called?',
+            choices: ['Coast', 'Canyon', 'Basin', 'Tundra'],
+            answer: 'Coast',
+            explain: 'California has more than 800 miles of Pacific coast.'
+        },
+        {
+            grade: 3, topic: 'geo',
+            prompt: 'In which direction does the sun appear to rise each morning?',
+            choices: ['East', 'West', 'North', 'South'],
+            answer: 'East',
+            explain: 'Because Earth spins eastward, the sun appears to rise in the east and set in the west.'
+        },
+        {
+            grade: 3, topic: 'geo',
+            prompt: 'Which two countries share a land border with the United States?',
+            choices: ['Canada and Mexico', 'Brazil and Spain', 'France and Japan', 'China and India'],
+            answer: 'Canada and Mexico',
+            explain: 'Canada borders the northern United States and Mexico borders the southern United States.'
+        },
+        {
+            grade: 3, topic: 'geo',
+            prompt: 'Which country lies directly south of California?',
+            choices: ['Mexico', 'Canada', 'Brazil', 'Peru'],
+            answer: 'Mexico',
+            explain: 'California shares its southern border with the Mexican state of Baja California.'
+        },
+        {
+            grade: 3, topic: 'geo',
+            prompt: 'Which U.S. state lies directly north of California?',
+            choices: ['Oregon', 'Texas', 'Florida', 'Colorado'],
+            answer: 'Oregon',
+            explain: 'Oregon borders California to the north, while Nevada and Arizona lie to the east.'
+        },
+        {
+            grade: 3, topic: 'geo',
+            prompt: 'Which city in Southern California has the largest population in the state?',
+            choices: ['Los Angeles', 'Sacramento', 'Fresno', 'Monterey'],
+            answer: 'Los Angeles',
+            explain: 'Los Angeles is the largest city in California and the second-largest city in the United States.'
+        },
+        {
+            grade: 3, topic: 'geo',
+            prompt: 'Which mountain range rises just north and east of Los Angeles?',
+            choices: ['San Gabriel Mountains', 'Appalachian Mountains', 'Rocky Mountains', 'Alps'],
+            answer: 'San Gabriel Mountains',
+            explain: 'The San Gabriel Mountains form the dramatic skyline behind Los Angeles.'
+        },
+        {
+            grade: 3, topic: 'geo',
+            prompt: 'Which desert region lies east of Los Angeles in Southern California?',
+            choices: ['Mojave Desert', 'Sahara Desert', 'Gobi Desert', 'Atacama Desert'],
+            answer: 'Mojave Desert',
+            explain: 'The Mojave Desert stretches across southeastern California and is home to Joshua trees.'
+        },
+        {
+            grade: 3, topic: 'geo',
+            prompt: 'What kind of map shows borders of countries, states, and cities?',
+            choices: ['Political map', 'Weather map', 'Star chart', 'Subway ticket'],
+            answer: 'Political map',
+            explain: 'Political maps highlight human-made boundaries, capitals, and major cities.'
+        },
+        {
+            grade: 3, topic: 'geo',
+            prompt: 'What kind of map shows natural landforms like mountains, rivers, and deserts?',
+            choices: ['Physical map', 'Political map', 'Road sign', 'Calendar'],
+            answer: 'Physical map',
+            explain: 'Physical maps use colors and shading to show elevation, mountains, valleys, and water.'
+        },
+
+        // Grade 3 Civics (+32)
+        {
+            grade: 3, topic: 'civics',
+            prompt: 'Who is the elected leader of the United States national government?',
+            choices: ['President', 'Mayor', 'Governor', 'Sheriff'],
+            answer: 'President',
+            explain: 'Citizens across the country vote every four years to elect the U.S. President.'
+        },
+        {
+            grade: 3, topic: 'civics',
+            prompt: 'Who is the elected leader of a state government like California?',
+            choices: ['Governor', 'Mayor', 'President', 'Judge'],
+            answer: 'Governor',
+            explain: 'Each of the 50 U.S. states elects a governor to lead its state government.'
+        },
+        {
+            grade: 3, topic: 'civics',
+            prompt: 'What group of elected local leaders helps a mayor make laws for a city?',
+            choices: ['City council', 'Supreme Court', 'Space agency', 'Sports league'],
+            answer: 'City council',
+            explain: 'City council members represent neighborhoods and vote on local laws and budgets.'
+        },
+        {
+            grade: 3, topic: 'civics',
+            prompt: 'How is a law different from a classroom rule?',
+            choices: ['Laws are made by government for everyone in a community', 'Laws only apply on weekends', 'Rules are written by the President', 'Laws are only for pets'],
+            answer: 'Laws are made by government for everyone in a community',
+            explain: 'Rules guide a home or school, while laws are official rules made by government for all citizens.'
+        },
+        {
+            grade: 3, topic: 'civics',
+            prompt: 'Which community worker enforces laws and helps keep neighborhoods safe?',
+            choices: ['Police officer', 'Baker', 'Painter', 'Musician'],
+            answer: 'Police officer',
+            explain: 'Police officers help protect people, direct traffic, and respond to emergencies.'
+        },
+        {
+            grade: 3, topic: 'civics',
+            prompt: 'Which community helper gives emergency medical care in an ambulance?',
+            choices: ['Paramedic', 'Librarian', 'Architect', 'Chef'],
+            answer: 'Paramedic',
+            explain: 'Paramedics and EMTs provide fast medical help and transport patients to hospitals.'
+        },
+        {
+            grade: 3, topic: 'civics',
+            prompt: 'Which public service delivers letters and packages to homes across the nation?',
+            choices: ['Postal service', 'Fire department', 'Park ranger service', 'Water district'],
+            answer: 'Postal service',
+            explain: 'The United States Postal Service delivers mail to every address in the country.'
+        },
+        {
+            grade: 3, topic: 'civics',
+            prompt: 'What is a citizen?',
+            choices: ['An official member of a country with rights and duties', 'Any visitor on vacation', 'Only a government mayor', 'Someone who lives on an island'],
+            answer: 'An official member of a country with rights and duties',
+            explain: 'Citizens belong to a nation, enjoy protected rights, and share civic responsibilities.'
+        },
+        {
+            grade: 3, topic: 'civics',
+            prompt: 'Which action is a responsibility of a good citizen?',
+            choices: ['Following laws and respecting others', 'Ignoring traffic signs', 'Littering in public parks', 'Refusing to share public spaces'],
+            answer: 'Following laws and respecting others',
+            explain: 'Good citizens obey laws, treat others fairly, and help care for their community.'
+        },
+        {
+            grade: 3, topic: 'civics',
+            prompt: 'Which of these is a basic right protected in the United States?',
+            choices: ['Freedom of speech', 'Free movie tickets', 'Skipping traffic lights', 'Never paying taxes'],
+            answer: 'Freedom of speech',
+            explain: 'The U.S. Constitution protects freedom of speech so people can share ideas peacefully.'
+        },
+        {
+            grade: 3, topic: 'civics',
+            prompt: 'What does freedom of religion mean?',
+            choices: ['People may practice any religion or no religion', 'Everyone must attend the same church', 'Only one holiday is allowed', 'Cities cannot have libraries'],
+            answer: 'People may practice any religion or no religion',
+            explain: 'Freedom of religion protects every person’s right to choose their own beliefs.'
+        },
+        {
+            grade: 3, topic: 'civics',
+            prompt: 'At what age can U.S. citizens vote in elections?',
+            choices: ['18 years old', '10 years old', '14 years old', '30 years old'],
+            answer: '18 years old',
+            explain: 'The 26th Amendment guarantees U.S. citizens the right to vote starting at age 18.'
+        },
+        {
+            grade: 3, topic: 'civics',
+            prompt: 'What is a ballot?',
+            choices: ['A form used to cast a vote in an election', 'A type of city bus pass', 'A wooden courtroom hammer', 'A map of a neighborhood'],
+            answer: 'A form used to cast a vote in an election',
+            explain: 'Voters mark their choices on a paper or electronic ballot during an election.'
+        },
+        {
+            grade: 3, topic: 'civics',
+            prompt: 'Why do voters use a secret ballot?',
+            choices: ['So people can vote freely without pressure', 'Because pens run out of ink', 'So leaders can guess the winner', 'To keep elections secret forever'],
+            answer: 'So people can vote freely without pressure',
+            explain: 'A secret ballot protects privacy so no one can bully or force someone’s vote.'
+        },
+        {
+            grade: 3, topic: 'civics',
+            prompt: 'What does "majority rule" mean in a community vote?',
+            choices: ['The choice with more than half the votes wins', 'Only the tallest person votes', 'The oldest leader picks the winner', 'Every tie goes to the mayor'],
+            answer: 'The choice with more than half the votes wins',
+            explain: 'Majority rule is a fair democratic way for groups to make decisions together.'
+        },
+        {
+            grade: 3, topic: 'civics',
+            prompt: 'What is a tax?',
+            choices: ['Money citizens pay to government to fund public services', 'A prize won in a contest', 'A fine for returning a book late', 'A gift from a neighbor'],
+            answer: 'Money citizens pay to government to fund public services',
+            explain: 'Taxes pool community money to pay for schools, roads, parks, and emergency services.'
+        },
+        {
+            grade: 3, topic: 'civics',
+            prompt: 'Which of these is a public service paid for by taxes?',
+            choices: ['Public parks and fire stations', 'Private toy stores', 'Video game arcades', 'Movie theaters'],
+            answer: 'Public parks and fire stations',
+            explain: 'Local taxes fund shared services like parks, libraries, police, and fire stations.'
+        },
+        {
+            grade: 3, topic: 'civics',
+            prompt: 'What group makes important policies for local public schools?',
+            choices: ['School board', 'Fire brigade', 'Baseball team', 'Travel agency'],
+            answer: 'School board',
+            explain: 'An elected school board oversees school budgets, calendars, and district policies.'
+        },
+        {
+            grade: 3, topic: 'civics',
+            prompt: 'What is a judge’s main job in a courtroom?',
+            choices: ['To make sure trials are fair and follow the law', 'To write new city bus routes', 'To count election ballots', 'To build public parks'],
+            answer: 'To make sure trials are fair and follow the law',
+            explain: 'Judges listen to both sides and apply the law fairly in court.'
+        },
+        {
+            grade: 3, topic: 'civics',
+            prompt: 'What is a jury?',
+            choices: ['A group of citizens who listen to facts and help decide a court case', 'A team of city firefighters', 'A club of neighborhood gardeners', 'A group of state mayors'],
+            answer: 'A group of citizens who listen to facts and help decide a court case',
+            explain: 'Serving on a jury is an important civic duty that helps keep trials fair.'
+        },
+        {
+            grade: 3, topic: 'civics',
+            prompt: 'What are the three levels of government in the United States?',
+            choices: ['Local, state, and national', 'Morning, afternoon, and night', 'North, south, and central', 'Small, medium, and giant'],
+            answer: 'Local, state, and national',
+            explain: 'Local, state, and national governments each handle different community needs.'
+        },
+        {
+            grade: 3, topic: 'civics',
+            prompt: 'Which level of government prints money and leads the nation’s military?',
+            choices: ['National government', 'City government', 'School district', 'Neighborhood watch'],
+            answer: 'National government',
+            explain: 'Only the national (federal) government prints U.S. currency and commands the armed forces.'
+        },
+        {
+            grade: 3, topic: 'civics',
+            prompt: 'Which level of government runs city parks, trash pickup, and local fire stations?',
+            choices: ['Local government', 'National government', 'Foreign government', 'Supreme Court'],
+            answer: 'Local government',
+            explain: 'City and county governments take care of everyday neighborhood services.'
+        },
+        {
+            grade: 3, topic: 'civics',
+            prompt: 'Which level of government issues driver’s licenses and runs state highways?',
+            choices: ['State government', 'City library', 'Postal service', 'School council'],
+            answer: 'State government',
+            explain: 'State governments manage driver’s licenses, state parks, and state highway systems.'
+        },
+        {
+            grade: 3, topic: 'civics',
+            prompt: 'What does the Pledge of Allegiance promise?',
+            choices: ['Loyalty to the United States and its flag', 'A new holiday every month', 'Free books for every student', 'Higher speed limits'],
+            answer: 'Loyalty to the United States and its flag',
+            explain: 'Reciting the Pledge of Allegiance expresses loyalty and respect for the nation.'
+        },
+        {
+            grade: 3, topic: 'civics',
+            prompt: 'What do the 50 stars on the United States flag represent?',
+            choices: ['The 50 states', 'The 50 presidents', 'The 50 largest rivers', 'The 50 state capitals'],
+            answer: 'The 50 states',
+            explain: 'Each star on the blue field of the U.S. flag stands for one of the 50 states.'
+        },
+        {
+            grade: 3, topic: 'civics',
+            prompt: 'What do the 13 red and white stripes on the United States flag represent?',
+            choices: ['The 13 original colonies', 'The 13 largest cities', 'The 13 oceans', 'The 13 branches of government'],
+            answer: 'The 13 original colonies',
+            explain: 'The 13 stripes honor the 13 original colonies that founded the United States.'
+        },
+        {
+            grade: 3, topic: 'civics',
+            prompt: 'What is the national anthem of the United States?',
+            choices: ['The Star-Spangled Banner', 'Yankee Doodle', 'Home on the Range', 'Jingle Bells'],
+            answer: 'The Star-Spangled Banner',
+            explain: 'Francis Scott Key wrote the poem for "The Star-Spangled Banner" in 1814.'
+        },
+        {
+            grade: 3, topic: 'civics',
+            prompt: 'What does it mean to compromise when solving a disagreement?',
+            choices: ['Both sides give up a little to reach a fair agreement', 'One person shouts the loudest', 'Everyone walks away angry', 'Nobody listens to ideas'],
+            answer: 'Both sides give up a little to reach a fair agreement',
+            explain: 'Compromise helps classmates, families, and lawmakers solve problems peacefully.'
+        },
+        {
+            grade: 3, topic: 'civics',
+            prompt: 'How can third-grade students practice good citizenship at school?',
+            choices: ['Helping classmates, following rules, and caring for shared spaces', 'Leaving trash on the playground', 'Interrupting speakers', 'Hiding library books'],
+            answer: 'Helping classmates, following rules, and caring for shared spaces',
+            explain: 'Students show good citizenship every day through kindness, honesty, and teamwork.'
+        },
+        {
+            grade: 3, topic: 'civics',
+            prompt: 'What is a petition?',
+            choices: ['A written request signed by many people asking leaders for change', 'A map of state borders', 'A badge worn by a mayor', 'A trophy for volunteers'],
+            answer: 'A written request signed by many people asking leaders for change',
+            explain: 'Citizens can sign a petition to peacefully ask government leaders to fix a problem.'
+        },
+        {
+            grade: 3, topic: 'civics',
+            prompt: 'What is the name of the building in Washington, D.C. where the U.S. President lives and works?',
+            choices: ['The White House', 'The Capitol Dome', 'City Hall', 'Independence Hall'],
+            answer: 'The White House',
+            explain: 'Every U.S. President since John Adams has lived and worked in the White House.'
+        },
+
+        // Grade 3 History (+31)
+        {
+            grade: 3, topic: 'history',
+            prompt: 'Which Indigenous people originally lived in the Los Angeles Basin long before Spanish settlers arrived?',
+            choices: ['Tongva (Gabrielino)', 'Iroquois', 'Inuit', 'Seminole'],
+            answer: 'Tongva (Gabrielino)',
+            explain: 'The Tongva (also known as Gabrielino) lived in villages across the Los Angeles Basin for thousands of years.'
+        },
+        {
+            grade: 3, topic: 'history',
+            prompt: 'What did the Tongva people call their dome-shaped homes made from willow poles and tule reeds?',
+            choices: ['Kiiy', 'Igloo', 'Log cabin', 'Castle'],
+            answer: 'Kiiy',
+            explain: 'Tongva families built sturdy round homes called kiiy using local willow branches and marsh reeds.'
+        },
+        {
+            grade: 3, topic: 'history',
+            prompt: 'What staple food did California Indigenous peoples like the Tongva and Chumash gather from oak trees?',
+            choices: ['Acorns', 'Bananas', 'Pineapples', 'Wheat'],
+            answer: 'Acorns',
+            explain: 'California Indigenous communities ground acorns into flour to make nutritious soups and breads.'
+        },
+        {
+            grade: 3, topic: 'history',
+            prompt: 'Which Indigenous people of coastal Southern California were renowned for building ocean plank canoes?',
+            choices: ['Chumash', 'Cherokee', 'Pilgrims', 'Vikings'],
+            answer: 'Chumash',
+            explain: 'The Chumash lived along the Southern California coast and Channel Islands and excelled at seafaring and basketry.'
+        },
+        {
+            grade: 3, topic: 'history',
+            prompt: 'What seaworthy plank canoe did the Chumash build to paddle to the Channel Islands?',
+            choices: ['Tomol', 'Galleon', 'Submarine', 'Raft'],
+            answer: 'Tomol',
+            explain: 'The Chumash sewed redwood planks together and sealed them with natural tar to craft swift tomols.'
+        },
+        {
+            grade: 3, topic: 'history',
+            prompt: 'In what year was the pueblo that grew into Los Angeles founded by 44 settlers?',
+            choices: ['1781', '1492', '1920', '1865'],
+            answer: '1781',
+            explain: 'In 1781, a diverse group of 44 settlers (Los Pobladores) founded the pueblo of Los Angeles.'
+        },
+        {
+            grade: 3, topic: 'history',
+            prompt: 'Which historic street in downtown Los Angeles celebrates Mexican heritage near the city’s birthplace?',
+            choices: ['Olvera Street', 'Wall Street', 'Bourbon Street', 'Lombard Street'],
+            answer: 'Olvera Street',
+            explain: 'Olvera Street is part of El Pueblo de Los Ángeles Historical Monument and preserves early city history.'
+        },
+        {
+            grade: 3, topic: 'history',
+            prompt: 'Why did early settlers build the pueblo of Los Angeles beside the Los Angeles River?',
+            choices: ['For fresh water for drinking and farming', 'For snow skiing', 'To mine diamonds', 'To build skyscrapers'],
+            answer: 'For fresh water for drinking and farming',
+            explain: 'Settlers dug irrigation canals called zanjas from the Los Angeles River to water crops and homes.'
+        },
+        {
+            grade: 3, topic: 'history',
+            prompt: 'Which major creative industry in Hollywood helped Los Angeles grow rapidly in the early 1900s?',
+            choices: ['Moviemaking', 'Whaling', 'Coal mining', 'Shipbuilding only'],
+            answer: 'Moviemaking',
+            explain: 'Sunny weather and diverse scenery drew early film studios to Hollywood in the early 1900s.'
+        },
+        {
+            grade: 3, topic: 'history',
+            prompt: 'What famous landmark in Los Angeles is a historic Spanish-style train station opened in 1939?',
+            choices: ['Union Station', 'Grand Central Pier', 'Space Needle', 'Alamo'],
+            answer: 'Union Station',
+            explain: 'Los Angeles Union Station opened in 1939 and still connects trains and transit across Southern California.'
+        },
+        {
+            grade: 3, topic: 'history',
+            prompt: 'What famous cracked bell in Philadelphia is an American symbol of liberty?',
+            choices: ['Liberty Bell', 'Big Ben', 'School Bell', 'Golden Bell'],
+            answer: 'Liberty Bell',
+            explain: 'The Liberty Bell in Philadelphia bears an inscription proclaiming liberty throughout the land.'
+        },
+        {
+            grade: 3, topic: 'history',
+            prompt: 'Which mountain monument in South Dakota features the carved faces of four U.S. Presidents?',
+            choices: ['Mount Rushmore', 'Mount Whitney', 'Mount Shasta', 'Half Dome'],
+            answer: 'Mount Rushmore',
+            explain: 'Mount Rushmore shows George Washington, Thomas Jefferson, Theodore Roosevelt, and Abraham Lincoln.'
+        },
+        {
+            grade: 3, topic: 'history',
+            prompt: 'Which national holiday in November honors everyone who has served in the U.S. military?',
+            choices: ['Veterans Day', 'Labor Day', 'Arbor Day', 'Earth Day'],
+            answer: 'Veterans Day',
+            explain: 'Veterans Day is observed every November 11 to thank all military veterans.'
+        },
+        {
+            grade: 3, topic: 'history',
+            prompt: 'Which national holiday in May remembers soldiers who gave their lives serving the United States?',
+            choices: ['Memorial Day', 'Presidents’ Day', 'Flag Day', 'Thanksgiving'],
+            answer: 'Memorial Day',
+            explain: 'Memorial Day honors the men and women who died while serving in the U.S. armed forces.'
+        },
+        {
+            grade: 3, topic: 'history',
+            prompt: 'Which holiday in February honors U.S. Presidents, especially George Washington and Abraham Lincoln?',
+            choices: ['Presidents’ Day', 'Independence Day', 'Veterans Day', 'Labor Day'],
+            answer: 'Presidents’ Day',
+            explain: 'Presidents’ Day falls in February near the birthdays of Washington and Lincoln.'
+        },
+        {
+            grade: 3, topic: 'history',
+            prompt: 'Which national holiday in June celebrates the end of slavery in the United States?',
+            choices: ['Juneteenth', 'Arbor Day', 'Flag Day', 'Groundhog Day'],
+            answer: 'Juneteenth',
+            explain: 'Juneteenth marks June 19, 1865, when enslaved people in Galveston, Texas learned they were free.'
+        },
+        {
+            grade: 3, topic: 'history',
+            prompt: 'Which national holiday in September honors the hard work of American workers?',
+            choices: ['Labor Day', 'Memorial Day', 'MLK Jr. Day', 'New Year’s Day'],
+            answer: 'Labor Day',
+            explain: 'Labor Day celebrates the contributions and rights of workers across the United States.'
+        },
+        {
+            grade: 3, topic: 'history',
+            prompt: 'Which U.S. President led the nation during the Civil War and helped end slavery?',
+            choices: ['Abraham Lincoln', 'John Adams', 'Theodore Roosevelt', 'John F. Kennedy'],
+            answer: 'Abraham Lincoln',
+            explain: 'Abraham Lincoln was the 16th President and issued the Emancipation Proclamation in 1863.'
+        },
+        {
+            grade: 3, topic: 'history',
+            prompt: 'Who bravely guided enslaved people to freedom along the Underground Railroad?',
+            choices: ['Harriet Tubman', 'Betsy Ross', 'Amelia Earhart', 'Clara Barton'],
+            answer: 'Harriet Tubman',
+            explain: 'Harriet Tubman escaped slavery and risked her life many times to lead others to freedom.'
+        },
+        {
+            grade: 3, topic: 'history',
+            prompt: 'Whose refusal to give up her bus seat in 1955 sparked the Montgomery Bus Boycott?',
+            choices: ['Rosa Parks', 'Sally Ride', 'Helen Keller', 'Susan B. Anthony'],
+            answer: 'Rosa Parks',
+            explain: 'Rosa Parks stood up against unfair segregation laws and became a hero of the Civil Rights Movement.'
+        },
+        {
+            grade: 3, topic: 'history',
+            prompt: 'Which California labor leader worked peacefully to win fair pay and safety for farmworkers?',
+            choices: ['Cesar Chavez', 'John Sutter', 'Paul Revere', 'Henry Ford'],
+            answer: 'Cesar Chavez',
+            explain: 'Cesar Chavez used peaceful marches and boycotts to improve life for California farmworkers.'
+        },
+        {
+            grade: 3, topic: 'history',
+            prompt: 'Who co-founded the United Farm Workers with Cesar Chavez and inspired the motto "Sí, se puede"?',
+            choices: ['Dolores Huerta', 'Sacagawea', 'Eleanor Roosevelt', 'Jane Addams'],
+            answer: 'Dolores Huerta',
+            explain: 'Dolores Huerta is a California civil rights leader who championed farmworkers’ rights.'
+        },
+        {
+            grade: 3, topic: 'history',
+            prompt: 'Which American inventor created a practical electric light bulb and the phonograph?',
+            choices: ['Thomas Edison', 'George Washington', 'Mark Twain', 'Neil Armstrong'],
+            answer: 'Thomas Edison',
+            explain: 'Thomas Edison held over 1,000 patents and helped bring electric lighting to homes and cities.'
+        },
+        {
+            grade: 3, topic: 'history',
+            prompt: 'Which two brothers flew the first powered airplane in 1903 at Kitty Hawk, North Carolina?',
+            choices: ['The Wright brothers', 'The Lewis brothers', 'The Adams brothers', 'The Grimm brothers'],
+            answer: 'The Wright brothers',
+            explain: 'Orville and Wilbur Wright designed and flew the first controlled powered airplane.'
+        },
+        {
+            grade: 3, topic: 'history',
+            prompt: 'Which scientist and inventor developed hundreds of products from peanuts and sweet potatoes to help farmers?',
+            choices: ['George Washington Carver', 'Alexander Graham Bell', 'Eli Whitney', 'Benjamin Banneker'],
+            answer: 'George Washington Carver',
+            explain: 'George Washington Carver taught crop rotation and created many new uses for Southern crops.'
+        },
+        {
+            grade: 3, topic: 'history',
+            prompt: 'Which American founder and inventor studied lightning and helped write the U.S. Constitution?',
+            choices: ['Benjamin Franklin', 'Abraham Lincoln', 'Frederick Douglass', 'Ulysses S. Grant'],
+            answer: 'Benjamin Franklin',
+            explain: 'Benjamin Franklin invented bifocals and the lightning rod and helped start public libraries.'
+        },
+        {
+            grade: 3, topic: 'history',
+            prompt: 'What is a timeline?',
+            choices: ['A chart showing events in the order they happened', 'A map of ocean currents', 'A list of classroom rules', 'A weather forecast'],
+            answer: 'A chart showing events in the order they happened',
+            explain: 'Timelines help historians see when events happened and how they connect over time.'
+        },
+        {
+            grade: 3, topic: 'history',
+            prompt: 'On a timeline, how many years make one decade?',
+            choices: ['10 years', '5 years', '50 years', '100 years'],
+            answer: '10 years',
+            explain: 'A decade is a period of 10 years, such as from 2010 to 2020.'
+        },
+        {
+            grade: 3, topic: 'history',
+            prompt: 'On a timeline, how many years make one century?',
+            choices: ['100 years', '10 years', '25 years', '1,000 years'],
+            answer: '100 years',
+            explain: 'A century equals 100 years, or ten decades.'
+        },
+        {
+            grade: 3, topic: 'history',
+            prompt: 'What is a primary source in history?',
+            choices: ['A firsthand record from the time of an event, like a diary or photo', 'A modern movie about the past', 'A textbook written years later', 'A fictional comic book'],
+            answer: 'A firsthand record from the time of an event, like a diary or photo',
+            explain: 'Primary sources like letters, photographs, and artifacts come directly from people who lived through the event.'
+        },
+        {
+            grade: 3, topic: 'history',
+            prompt: 'What is a secondary source in history?',
+            choices: ['An account written later by someone who studied the event, like a textbook', 'A letter written during a battle', 'An ancient pottery bowl', 'An eyewitness photograph'],
+            answer: 'An account written later by someone who studied the event, like a textbook',
+            explain: 'Secondary sources summarize or explain history using primary sources as evidence.'
         }
     ];
 })(window);

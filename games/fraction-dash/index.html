@@ -11,9 +11,10 @@
     <div id="game-container">
         <header id="hud">
             <div class="hud-item">SCORE: <span id="score-val">0</span></div>
-            <div class="hud-item">ORDER: <span id="order-val">1</span>/10</div>
+            <div class="hud-item">ORDER: <span id="order-val">1</span><span id="order-total-suffix">/10</span></div>
             <div class="hud-item">ACC: <span id="acc-val">100%</span></div>
             <div class="hud-item" id="streak-hud">🔥 STREAK: <span id="streak-val">0</span></div>
+            <div class="hud-item" id="rush-hud" style="display:none;">⏱️ <span id="rush-val">90</span>s</div>
             <div class="hud-controls">
                 <button id="voice-toggle" class="control-btn active" type="button">🗣️ Voice: On</button>
                 <button id="bgm-toggle" class="control-btn active" type="button">🎵 Music: On</button>
@@ -56,8 +57,11 @@
                         <button class="denom-btn" data-d="2" type="button">2</button>
                         <button class="denom-btn" data-d="3" type="button">3</button>
                         <button class="denom-btn active" data-d="4" type="button">4</button>
+                        <button class="denom-btn" data-d="5" data-grade4plus="1" type="button">5</button>
                         <button class="denom-btn" data-d="6" type="button">6</button>
                         <button class="denom-btn" data-d="8" type="button">8</button>
+                        <button class="denom-btn" data-d="10" data-grade4plus="1" type="button">10</button>
+                        <button class="denom-btn" data-d="12" data-grade4plus="1" type="button">12</button>
                     </div>
                     <div class="serve-row">
                         <button id="clear-pizza-btn" class="kitchen-btn secondary" type="button">CLEAR</button>
@@ -95,6 +99,9 @@
             </div>
 
             <div id="pizza-best-banner" class="best-banner">BEST: 0 PTS | 0% ACC</div>
+            <label class="timed-toggle" style="display:inline-flex;align-items:center;gap:8px;margin-bottom:14px;font-size:0.95rem;cursor:pointer;">
+                <input type="checkbox" id="endless-mode-toggle"> 🔥 Kitchen Rush (90s Endless Orders)
+            </label>
             <button id="start-btn" class="kitchen-btn" type="button">OPEN KITCHEN</button>
             <a href="../../index.html" class="arcade-link">🏠 Back to Arcade Hub</a>
         </div>
