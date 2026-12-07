@@ -1,0 +1,9 @@
+# Workspace Rules — LAUSD Grade 3+ Arcade
+
+- **On-Demand Spec Reads (Token-Efficient):**
+  - Skip spec reads for pure Q&A or trivial 1-line tweaks, and never re-read a spec already loaded in the current session.
+  - Read `tasks.md` when picking, scoping, or finishing work (and keep task statuses updated; move shipped work to `CHANGELOG.md` on release).
+  - Read `requirements.md` and `design.md` when planning features, touching `shared/` or `index.html`, or changing game lifecycle, scoring, or curriculum structure.
+  - Follow `.agents/skills/spec-driven/SKILL.md` (`specs/<slug>/`) only for items marked `*use spec-driven*`, new games, cross-game systems, or refactors; skip for bugfixes and standalone `db/*.js` additions.
+- **Core Boundaries:** Zero-build vanilla HTML/CSS/JS (`file://` safe), IIFE-wrapped `games/<slug>/`, persistent state only via `shared/profile.js`, Grade 3/4/5 isolated in `db/*.js` (`window.ArcadeDB`), and clean timer/`stopSpeech()` teardown on pause, restart, and `returnToMenu()`.
+- **Verify:** Run `node scripts/check-all.js` after any JS, HTML, or `db/*.js` edit.
