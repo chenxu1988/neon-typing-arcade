@@ -113,6 +113,7 @@ let totalSlices = 4;
 let selectedSlices = new Set();
 let currentOrder = null;
 let orderLocked = false;
+let awaitingNext = false;
 let missedOrders = new Set();
 let usedOrderLabels = new Set();
 const gradeSelect = document.getElementById('grade-select');
@@ -351,6 +352,20 @@ function generateOrder() {
     }
 }
 
+function formatMissedOrder(order) {
+    if (!order) return '';
+    if (order.type === 'equiv') {
+        const targetNum = (order.num * order.targetDenom) / order.denom;
+        return `${order.num}/${order.denom} = ?/${order.targetDenom} — ${targetNum}/${order.targetDenom}`;
+    }
+    if (order.type === 'compare') {
+        const aLbl = order.aText || `${order.a[0]}/${order.a[1]}`;
+        const bLbl = order.bText || `${order.b[0]}/${order.b[1]}`;
+        return `${aLbl} ? ${bLbl} — ${aLbl} ${order.op} ${bLbl}`;
+    }
+    return `Build — ${order.num}/${order.denom}`;
+}
+
 function startOrderTimer() {
     clearInterval(timerInterval);
     orderRemainingMs = ORDER_TIME_MS;
@@ -361,7 +376,7 @@ function startOrderTimer() {
         timerBar.style.width = `${Math.max(0, (orderRemainingMs / ORDER_TIME_MS) * 100)}%`;
         if (orderRemainingMs <= 0) {
             clearInterval(timerInterval);
-            handleOrderResult(false, `Time's up! Order was ${currentOrder.label}.`);
+            handleOrderResult(false, `Time's up! Order was ${formatMissedOrder(currentOrder)}.`);
         }
     }, 100);
 }
@@ -376,6 +391,7 @@ function loadNextOrder() {
     if (orderIndex === 0) usedOrderLabels = new Set();
     currentOrder = generateOrder();
     orderLocked = false;
+    awaitingNext = false;
     const CUSTOMER_SPRITES = [
         { src: '../../assets/pizza-customer.png', alt: 'Space Kid' },
         { src: '../../assets/dino-rex.png', alt: 'Rex the Dinosaur' },
@@ -386,7 +402,7 @@ function loadNextOrder() {
     customerAvatar.innerHTML = `<img src="${cust.src}" style="width:52px;height:52px;object-fit:contain;filter:drop-shadow(0 3px 6px rgba(0,0,0,0.45));" alt="${cust.alt}">`;
     orderTag.innerText = currentOrder.tag;
     orderPrompt.innerText = currentOrder.prompt;
-    feedbackBar.innerText = '';
+    feedbackBar.innerHTML = '';
     updateHUD();
     startOrderTimer();
     sounds.speak(currentOrder.prompt);
@@ -454,12 +470,20 @@ function buildMiniPizzaSVG(num, denom) {
     return out;
 }
 
+function advanceFromFeedback() {
+    if (!gameActive || gamePaused || !awaitingNext) return;
+    awaitingNext = false;
+    clearNextOrderTimer();
+    loadNextOrder();
+}
+
 function handleOrderResult(isCorrect, hintText) {
     orderLocked = true;
     clearInterval(timerInterval);
     totalAttempts++;
     let delayMs = 1150;
     if (isCorrect) {
+        awaitingNext = false;
         sounds.playSuccess();
         streak++;
         score += 100 + streak * 15;
@@ -468,7 +492,10 @@ function handleOrderResult(isCorrect, hintText) {
         sounds.playError();
         wrongAttempts++;
         streak = 0;
-        missedOrders.add(currentOrder.label);
+        missedOrders.add(formatMissedOrder(currentOrder));
+        awaitingNext = true;
+        delayMs = 5000;
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
         feedbackBar.innerHTML = `<div>❌ ${hintText}</div>`;
         if (currentOrder.type === 'equiv') {
             const targetNum = (currentOrder.num * currentOrder.targetDenom) / currentOrder.denom;
@@ -477,15 +504,22 @@ function handleOrderResult(isCorrect, hintText) {
                 <span>=</span>
                 <div class="mini-pizza-box">${buildMiniPizzaSVG(targetNum, currentOrder.targetDenom)}<span>${targetNum}/${currentOrder.targetDenom}</span></div>
             </div>`;
-            delayMs = 2000;
         } else if (currentOrder.type === 'compare') {
+            const aLbl = currentOrder.aText || `${currentOrder.a[0]}/${currentOrder.a[1]}`;
+            const bLbl = currentOrder.bText || `${currentOrder.b[0]}/${currentOrder.b[1]}`;
             feedbackBar.innerHTML += `<div class="equiv-viz-row">
-                <div class="mini-pizza-box">${buildMiniPizzaSVG(currentOrder.a[0], currentOrder.a[1])}<span>${currentOrder.a[0]}/${currentOrder.a[1]}</span></div>
+                <div class="mini-pizza-box">${buildMiniPizzaSVG(currentOrder.a[0], currentOrder.a[1])}<span>${aLbl}</span></div>
                 <span>${currentOrder.op}</span>
-                <div class="mini-pizza-box">${buildMiniPizzaSVG(currentOrder.b[0], currentOrder.b[1])}<span>${currentOrder.b[0]}/${currentOrder.b[1]}</span></div>
+                <div class="mini-pizza-box">${buildMiniPizzaSVG(currentOrder.b[0], currentOrder.b[1])}<span>${bLbl}</span></div>
             </div>`;
-            delayMs = 2000;
         }
+        const nextBtn = document.createElement('button');
+        nextBtn.type = 'button';
+        nextBtn.className = 'next-explain-btn';
+        nextBtn.textContent = 'Next → [Space]';
+        nextBtn.style.cssText = 'margin-top:8px;padding:6px 14px;border-radius:999px;border:2px solid #ff9800;background:rgba(255,152,0,0.2);color:#fff;font-weight:800;font-size:0.85rem;cursor:pointer;';
+        nextBtn.addEventListener('click', advanceFromFeedback);
+        feedbackBar.appendChild(nextBtn);
     }
     updateHUD();
     orderIndex++;
@@ -533,6 +567,7 @@ function clearNextOrderTimer() {
         clearTimeout(nextOrderTimer);
         nextOrderTimer = null;
     }
+    awaitingNext = false;
     pendingNextOrder = false;
     pendingNextOrderRemainingMs = 0;
     pendingNextOrderStartedAt = 0;
@@ -549,6 +584,7 @@ function scheduleNextOrder(delayMs) {
     nextOrderTimer = setTimeout(() => {
         nextOrderTimer = null;
         if (!gameActive || gamePaused) return;
+        awaitingNext = false;
         pendingNextOrder = false;
         pendingNextOrderRemainingMs = 0;
         loadNextOrder();
@@ -698,7 +734,13 @@ window.addEventListener('keydown', e => {
         togglePause();
         return;
     }
-    if (gamePaused || orderLocked || !currentOrder) return;
+    if (gamePaused) return;
+    if (awaitingNext && (e.key === ' ' || e.code === 'Space' || e.key === 'Enter')) {
+        e.preventDefault();
+        advanceFromFeedback();
+        return;
+    }
+    if (orderLocked || !currentOrder) return;
     if (currentOrder.type === 'compare' && ['1', '2', '3'].includes(e.key)) {
         const ops = ['<', '=', '>'];
         submitCompare(ops[Number(e.key) - 1]);

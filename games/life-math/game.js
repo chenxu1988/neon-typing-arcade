@@ -72,6 +72,7 @@ let totalAttempts = 0;
 let wrongAttempts = 0;
 let currentChallenge = null;
 let roundLocked = false;
+let awaitingNext = false;
 let missedItems = new Set();
 
 // Money & Grid state
@@ -170,7 +171,7 @@ function generateChallenge() {
         return {
             type: 'time',
             tag: 'ANALOG CLOCK',
-            label: `Clock ${answer}`,
+            label: `Clock — ${answer}`,
             prompt: 'What time is shown on the clock?',
             hour: h,
             minute: m,
@@ -190,7 +191,7 @@ function generateChallenge() {
             return {
                 type: 'money',
                 tag: 'MAKE CHANGE',
-                label: `Change for $1 - ${price}¢`,
+                label: `Change $1 - ${price}¢ — ${formatCents(target)}`,
                 prompt: `Item costs ${price}¢. Customer pays $1.00. Build the change!`,
                 targetCents: target
             };
@@ -198,7 +199,7 @@ function generateChallenge() {
         return {
             type: 'money',
             tag: 'COUNT COINS',
-            label: `Build ${formatCents(target)}`,
+            label: `Coins — ${formatCents(target)}`,
             prompt: `Click coins to build exactly ${formatCents(target)}!`,
             targetCents: target
         };
@@ -212,7 +213,7 @@ function generateChallenge() {
         return {
             type: 'area_build',
             tag: 'BUILD AREA',
-            label: `Area = ${targetArea}`,
+            label: `Area — ${targetArea} sq units`,
             prompt: `Click connected tiles on the 6×6 grid to cover an Area of ${targetArea} square units!`,
             targetArea
         };
@@ -227,7 +228,7 @@ function generateChallenge() {
     return {
         type: 'perim_calc',
         tag: 'PERIMETER',
-        label: `Perimeter ${w}×${h}`,
+        label: `Perimeter ${w}×${h} — ${perim} units`,
         prompt: `Find the PERIMETER (total outside edge) of this ${w} × ${h} rectangle!`,
         w,
         h,
@@ -340,9 +341,10 @@ function loadNextChallenge() {
 
     currentChallenge = generateChallenge();
     roundLocked = false;
+    awaitingNext = false;
     modeTag.innerText = currentChallenge.tag;
     challengePrompt.innerText = currentChallenge.prompt;
-    feedbackBar.innerText = '';
+    feedbackBar.innerHTML = '';
     visualWorkspace.innerHTML = '';
     inputWorkspace.innerHTML = '';
     updateHUD();
@@ -480,9 +482,18 @@ function loadNextChallenge() {
     }
 }
 
+function advanceFromFeedback() {
+    if (!gameActive || gamePaused || !awaitingNext) return;
+    awaitingNext = false;
+    clearNextChallengeTimer();
+    loadNextChallenge();
+}
+
 function finishRound(isCorrect, hint) {
     totalAttempts++;
+    let delayMs = 1150;
     if (isCorrect) {
+        awaitingNext = false;
         sounds.playSuccess();
         streak++;
         score += 100 + streak * 15;
@@ -492,11 +503,24 @@ function finishRound(isCorrect, hint) {
         wrongAttempts++;
         streak = 0;
         missedItems.add(currentChallenge.label);
-        feedbackBar.innerText = `❌ ${hint}`;
+        awaitingNext = true;
+        delayMs = 5000;
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+        feedbackBar.innerHTML = '';
+        const msg = document.createElement('span');
+        msg.textContent = `❌ ${hint}`;
+        const nextBtn = document.createElement('button');
+        nextBtn.type = 'button';
+        nextBtn.className = 'next-explain-btn';
+        nextBtn.textContent = 'Next → [Space]';
+        nextBtn.style.cssText = 'margin-left:12px;padding:6px 14px;border-radius:999px;border:2px solid #00e676;background:rgba(0,230,118,0.18);color:#fff;font-weight:800;font-size:0.85rem;cursor:pointer;';
+        nextBtn.addEventListener('click', advanceFromFeedback);
+        feedbackBar.appendChild(msg);
+        feedbackBar.appendChild(nextBtn);
     }
     updateHUD();
     roundIdx++;
-    scheduleNextChallenge(1150);
+    scheduleNextChallenge(delayMs);
 }
 
 let nextChallengeTimer = null;
@@ -509,6 +533,7 @@ function clearNextChallengeTimer() {
         clearTimeout(nextChallengeTimer);
         nextChallengeTimer = null;
     }
+    awaitingNext = false;
     pendingNextChallenge = false;
     pendingNextChallengeRemainingMs = 0;
     pendingNextChallengeStartedAt = 0;
@@ -525,6 +550,7 @@ function scheduleNextChallenge(delayMs) {
     nextChallengeTimer = setTimeout(() => {
         nextChallengeTimer = null;
         if (!gameActive || gamePaused) return;
+        awaitingNext = false;
         pendingNextChallenge = false;
         pendingNextChallengeRemainingMs = 0;
         loadNextChallenge();
@@ -725,7 +751,13 @@ window.addEventListener('keydown', e => {
         togglePause();
         return;
     }
-    if (gamePaused || roundLocked) return;
+    if (gamePaused) return;
+    if (awaitingNext && (e.key === ' ' || e.code === 'Space' || e.key === 'Enter')) {
+        e.preventDefault();
+        advanceFromFeedback();
+        return;
+    }
+    if (roundLocked) return;
     if (/^[1-4]$/.test(e.key)) {
         const btns = inputWorkspace.querySelectorAll('.choice-btn');
         const idx = Number(e.key) - 1;

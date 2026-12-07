@@ -180,6 +180,14 @@ const comboVal = document.getElementById('combo-val');
 const multVal = document.getElementById('mult-val');
 const livesContainer = document.getElementById('lives-container');
 
+function formatMissedFact(m) {
+    const cleanEq = String(m.text || '')
+        .replace(/^BOSS:\s*/i, '')
+        .replace(/\s*=\s*\?$/, '')
+        .trim();
+    return `${cleanEq} — ${m.answer}`;
+}
+
 function updateTopicBanner() {
     const profile = window.ArcadeProfile ? window.ArcadeProfile.loadProfile() : { games: {} };
     const stats = profile.games.astro_math || { bestScore: 0, bestAcc: 0 };
@@ -426,7 +434,8 @@ function gameLoop(timestamp) {
 
         if (m.y >= hitThreshold) {
             const wasBoss = m.isBossProblem;
-            missedFacts.set(m.text, (missedFacts.get(m.text) || 0) + 1);
+            const factLabel = formatMissedFact(m);
+            missedFacts.set(factLabel, (missedFacts.get(factLabel) || 0) + 1);
             showHint(`${m.text.replace('?', m.answer)} — ${m.hint}`);
             m.element.remove();
             meteors.splice(i, 1);
@@ -517,7 +526,8 @@ function submitAnswer() {
         sounds.playError();
         if (meteors.length > 0) {
             const lowest = [...meteors].sort((a, b) => b.y - a.y)[0];
-            missedFacts.set(lowest.text, (missedFacts.get(lowest.text) || 0) + 1);
+            const factLabel = formatMissedFact(lowest);
+            missedFacts.set(factLabel, (missedFacts.get(factLabel) || 0) + 1);
             showHint(lowest.hint, lowest.rows, lowest.cols);
         }
     }

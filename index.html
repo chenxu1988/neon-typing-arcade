@@ -163,6 +163,46 @@
             background: rgba(255, 0, 127, 0.15);
             border: 1px solid rgba(255, 0, 127, 0.5);
         }
+        .practice-banner {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 0 auto 18px;
+            padding: 10px 16px;
+            max-width: 860px;
+            background: rgba(255, 0, 127, 0.12);
+            border: 1px solid rgba(255, 0, 127, 0.45);
+            border-radius: 14px;
+        }
+        .practice-banner.active {
+            display: flex;
+        }
+        .practice-banner-label {
+            font-size: 0.85rem;
+            font-weight: 800;
+            color: #ff80ab;
+            letter-spacing: 0.5px;
+        }
+        .practice-link-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 5px 12px;
+            border-radius: 999px;
+            font-size: 0.82rem;
+            font-weight: 800;
+            text-decoration: none;
+            color: #fff;
+            background: rgba(0, 240, 255, 0.14);
+            border: 1px solid rgba(0, 240, 255, 0.55);
+            transition: transform 0.15s, background 0.15s;
+        }
+        .practice-link-btn:hover {
+            transform: translateY(-1px);
+            background: rgba(0, 240, 255, 0.28);
+        }
         .modal-actions {
             display: flex;
             justify-content: space-between;
@@ -212,6 +252,8 @@
     <div class="badges-panel">
         <div id="hub-badges-row" class="arcade-badges-row"></div>
     </div>
+
+    <div id="hub-practice-banner" class="practice-banner" aria-label="Practice Missed Items"></div>
 
     <div class="filter-row arcade-tabs" role="tablist" aria-label="Subject Filter" style="margin-bottom: 10px;">
         <button class="arcade-tab subject-tab active" data-subject="all" type="button">All Subjects</button>
@@ -465,6 +507,44 @@
 
             const castleStats = profile.games.castle_siege || { bestScore: 0, bestAcc: 0 };
             document.getElementById('castle-best').innerText = `TOP SCORE: ${castleStats.bestScore} PTS | ${castleStats.bestAcc}% ACC`;
+
+            renderPracticeLauncher(document.getElementById('hub-practice-banner'), profile.missedLog || [], true);
+        }
+
+        const PRACTICE_GAME_MAP = {
+            plane: { name: 'Neon Plane', icon: '🌌', href: 'games/plane-game/index.html?practice=missed' },
+            word_quest: { name: 'Word Quest', icon: '📖', href: 'games/word-quest/index.html?practice=missed' },
+            science_explorer: { name: 'Science Explorer', icon: '🔬', href: 'games/science-explorer/index.html?practice=missed' },
+            castle_siege: { name: 'Castle Siege', icon: '🏰', href: 'games/castle-siege/index.html?practice=missed' }
+        };
+
+        function renderPracticeLauncher(container, missedLog, isBanner) {
+            if (!container) return;
+            const counts = {};
+            (missedLog || []).forEach(entry => {
+                if (entry && PRACTICE_GAME_MAP[entry.game]) {
+                    counts[entry.game] = (counts[entry.game] || 0) + 1;
+                }
+            });
+            const entries = Object.entries(counts);
+            container.innerHTML = '';
+            if (entries.length === 0) {
+                if (isBanner) container.classList.remove('active');
+                return;
+            }
+            if (isBanner) container.classList.add('active');
+            const label = document.createElement('span');
+            label.className = 'practice-banner-label';
+            label.textContent = '🎯 Practice Missed Items:';
+            container.appendChild(label);
+            entries.forEach(([gameId, cnt]) => {
+                const meta = PRACTICE_GAME_MAP[gameId];
+                const a = document.createElement('a');
+                a.className = 'practice-link-btn';
+                a.href = meta.href;
+                a.textContent = `${meta.icon} ${meta.name} (${cnt})`;
+                container.appendChild(a);
+            });
         }
 
         function renderReportModal() {
@@ -509,6 +589,15 @@
                     missedEl.appendChild(chip);
                 });
             }
+
+            let repPractice = document.getElementById('rep-practice-row');
+            if (!repPractice && missedEl.parentElement) {
+                repPractice = document.createElement('div');
+                repPractice.id = 'rep-practice-row';
+                repPractice.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;';
+                missedEl.insertAdjacentElement('afterend', repPractice);
+            }
+            renderPracticeLauncher(repPractice, profile.missedLog || [], false);
         }
 
         // Subject & Grade filter tabs + deep-link ?grade=

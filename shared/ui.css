@@ -224,3 +224,28 @@
     45% { transform: scale(1.12); }
     100% { transform: scale(1); }
 }
+
+/* T7.11 Self-Paced Wrong-Answer Explanation Next Button */
+.next-explain-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: 10px;
+    margin-top: 4px;
+    padding: 5px 14px;
+    border-radius: 999px;
+    border: 1.5px solid var(--arcade-blue, #00f0ff);
+    background: rgba(0, 240, 255, 0.16);
+    color: #fff;
+    font-size: 0.85rem;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    cursor: pointer;
+    vertical-align: middle;
+    transition: transform 0.12s, background 0.15s;
+}
+
+.next-explain-btn:hover {
+    transform: translateY(-1px);
+    background: rgba(0, 240, 255, 0.32);
+}

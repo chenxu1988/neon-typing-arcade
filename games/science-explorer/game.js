@@ -151,7 +151,10 @@ let wrongAttempts = 0;
 let queue = [];
 let currentQ = null;
 let qLocked = false;
+let awaitingNext = false;
+let pausedAwaitingNext = false;
 let missedConcepts = new Set();
+const practiceMissedMode = Boolean(window.ArcadeProfile && window.ArcadeProfile.getPracticeParam && window.ArcadeProfile.getPracticeParam());
 
 const topicSelect = document.getElementById('topic-select');
 const gradeSelect = document.getElementById('grade-select');
@@ -179,8 +182,19 @@ function shuffle(arr) {
 
 function buildQueue(topic, grade) {
     const g = Number(grade);
-    const strict = SCIENCE_BANK.filter(q => (topic === 'mixed' || q.topic === topic) && q.grade === g);
-    const pool = shuffle(strict);
+    let prioritized = [];
+    if (practiceMissedMode && window.ArcadeProfile && window.ArcadeProfile.getMissedItems) {
+        const missedEntries = window.ArcadeProfile.getMissedItems('science_explorer');
+        const missedSet = new Set(
+            missedEntries.map(e => String((e && (e.key || e.item)) || '').split(' — ')[0].trim().toLowerCase()).filter(Boolean)
+        );
+        if (missedSet.size > 0) {
+            prioritized = shuffle(SCIENCE_BANK.filter(q => q.key && missedSet.has(String(q.key).trim().toLowerCase())));
+        }
+    }
+    const seenPrompts = new Set(prioritized.map(q => q.prompt));
+    const strict = SCIENCE_BANK.filter(q => (topic === 'mixed' || q.topic === topic) && q.grade === g && !seenPrompts.has(q.prompt));
+    const pool = [...prioritized, ...shuffle(strict)];
     const limit = Math.min(10, pool.length);
     totalStops = limit;
     return pool.slice(0, limit).map(q => ({ ...q, retried: false }));
@@ -206,10 +220,33 @@ function updateHUD() {
     document.getElementById('disc-val').innerText = discoveries;
 }
 
+function updatePracticeBanner() {
+    if (!practiceMissedMode || !startScreen) return;
+    let banner = document.getElementById('practice-missed-banner');
+    if (!banner) {
+        banner = document.createElement('div');
+        banner.id = 'practice-missed-banner';
+        banner.style.cssText = 'margin:6px 0 10px;padding:7px 14px;border-radius:10px;border:1px solid rgba(255,235,59,0.55);background:rgba(255,235,59,0.12);color:#ffeb3b;font-weight:700;font-size:0.9rem;';
+        const anchor = document.getElementById('sci-best-banner');
+        if (anchor && anchor.parentNode) {
+            anchor.parentNode.insertBefore(banner, anchor);
+        } else {
+            startScreen.appendChild(banner);
+        }
+    }
+    const count = (window.ArcadeProfile && window.ArcadeProfile.getMissedItems)
+        ? window.ArcadeProfile.getMissedItems('science_explorer').length
+        : 0;
+    banner.innerText = count > 0
+        ? `🎯 Practice Missed Items (${count} to review)`
+        : '🎯 Practice Missed Items (All caught up!)';
+}
+
 function updateSciBanner() {
     const profile = window.ArcadeProfile ? window.ArcadeProfile.loadProfile() : { games: {} };
     const stats = profile.games.science_explorer || { bestScore: 0, bestAcc: 0 };
     document.getElementById('sci-best-banner').innerText = `BEST: ${stats.bestScore} PTS | ${stats.bestAcc}% ACC`;
+    updatePracticeBanner();
 }
 
 function loadNextQuestion() {
@@ -221,6 +258,8 @@ function loadNextQuestion() {
 
     currentQ = queue.shift();
     qLocked = false;
+    awaitingNext = false;
+    pausedAwaitingNext = false;
     qTopic.innerText = currentQ.retried ? `${currentQ.label} (RETRY)` : currentQ.label;
     qPrompt.innerText = currentQ.prompt;
     qFeedback.innerText = '';
@@ -263,6 +302,9 @@ function handleAnswer(btn, choice) {
         btn.classList.add('correct');
         if (sounds.playAction) sounds.playAction('rover_ping');
         sounds.playSuccess();
+        if (window.ArcadeProfile && window.ArcadeProfile.clearMissedItem) {
+            window.ArcadeProfile.clearMissedItem('science_explorer', currentQ.key);
+        }
         stopsDone++;
         streak++;
         let pts = currentQ.retried ? 50 : 100;
@@ -273,6 +315,7 @@ function handleAnswer(btn, choice) {
             note = ' 🔬 +1 DISCOVERY (+50)!';
         }
         score += pts;
+        awaitingNext = false;
         qFeedback.innerText = `✅ ${currentQ.explain}${note}`;
         renderTrail();
         updateHUD();
@@ -285,14 +328,25 @@ function handleAnswer(btn, choice) {
         sounds.playError();
         wrongAttempts++;
         streak = 0;
-        missedConcepts.add(currentQ.key);
-        qFeedback.innerText = `❌ ${currentQ.explain}`;
+        missedConcepts.add(`${currentQ.key} — ${currentQ.answer}`);
+        qFeedback.innerHTML = '';
+        const msgSpan = document.createElement('span');
+        msgSpan.textContent = `❌ ${currentQ.explain}`;
+        const nextBtn = document.createElement('button');
+        nextBtn.type = 'button';
+        nextBtn.className = 'next-explain-btn';
+        nextBtn.textContent = 'Next Question → [Space]';
+        nextBtn.style.cssText = 'display:inline-block;margin-left:12px;padding:6px 14px;border-radius:8px;border:1px solid #00f0ff;background:rgba(0,240,255,0.15);color:#fff;font-weight:700;font-size:0.85rem;cursor:pointer;vertical-align:middle;';
+        nextBtn.addEventListener('click', advanceFromExplanation);
+        qFeedback.appendChild(msgSpan);
+        qFeedback.appendChild(nextBtn);
         updateHUD();
 
         if (!currentQ.retried) {
             queue.splice(Math.min(2, queue.length), 0, { ...currentQ, retried: true });
         }
-        scheduleNextQuestion(1750);
+        awaitingNext = true;
+        scheduleNextQuestion(5000);
     }
 }
 
@@ -306,9 +360,17 @@ function clearNextQuestionTimer() {
         clearTimeout(nextQuestionTimer);
         nextQuestionTimer = null;
     }
+    awaitingNext = false;
+    pausedAwaitingNext = false;
     pendingNextQuestion = false;
     pendingNextQuestionRemainingMs = 0;
     pendingNextQuestionStartedAt = 0;
+}
+
+function advanceFromExplanation() {
+    if (!gameActive || gamePaused || !awaitingNext) return;
+    clearNextQuestionTimer();
+    loadNextQuestion();
 }
 
 function scheduleNextQuestion(delayMs) {
@@ -322,6 +384,8 @@ function scheduleNextQuestion(delayMs) {
     nextQuestionTimer = setTimeout(() => {
         nextQuestionTimer = null;
         if (!gameActive || gamePaused) return;
+        awaitingNext = false;
+        pausedAwaitingNext = false;
         pendingNextQuestion = false;
         pendingNextQuestionRemainingMs = 0;
         loadNextQuestion();
@@ -415,6 +479,8 @@ function togglePause() {
     if (!gameActive) return;
     gamePaused = !gamePaused;
     if (gamePaused) {
+        pausedAwaitingNext = awaitingNext;
+        awaitingNext = false;
         if (nextQuestionTimer) {
             clearTimeout(nextQuestionTimer);
             nextQuestionTimer = null;
@@ -426,6 +492,10 @@ function togglePause() {
     } else {
         pauseScreen.classList.remove('active');
         if (sounds.bgmEnabled) sounds.bgmController.start();
+        if (pausedAwaitingNext) {
+            awaitingNext = true;
+            pausedAwaitingNext = false;
+        }
         if (pendingNextQuestion) {
             scheduleNextQuestion(pendingNextQuestionRemainingMs || 150);
         }
@@ -524,7 +594,13 @@ window.addEventListener('keydown', e => {
         togglePause();
         return;
     }
-    if (gamePaused || qLocked) return;
+    if (gamePaused) return;
+    if (awaitingNext && (e.key === ' ' || e.code === 'Space' || e.key === 'Enter')) {
+        e.preventDefault();
+        advanceFromExplanation();
+        return;
+    }
+    if (qLocked) return;
     if (/^[1-4]$/.test(e.key)) {
         const btns = qChoices.querySelectorAll('.choice-btn');
         const idx = Number(e.key) - 1;

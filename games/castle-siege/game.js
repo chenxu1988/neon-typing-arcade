@@ -84,6 +84,7 @@
         masteredPrompts: new Set(),
         currentQ: null,
         missed: [],
+        practiceMissedMode: false,
         timerId: null,
         runToken: 0
     };
@@ -154,6 +155,50 @@
         els.bestBanner.innerText = `BEST: ${stats.bestScore} PTS | ${stats.bestAcc}% ACC`;
     }
 
+    function formatShortPrompt(prompt) {
+        const clean = String(prompt || '').trim();
+        if (clean.length <= 45) return clean;
+        return clean.slice(0, 42).trimEnd() + '…';
+    }
+
+    function formatMissedItem(m) {
+        return `${formatShortPrompt(m.prompt)} — ${m.answer}`;
+    }
+
+    function matchesMissedEntry(q, entry) {
+        const shortP = formatShortPrompt(q.prompt).toLowerCase();
+        const fullP = String(q.prompt || '').trim().toLowerCase();
+        const ans = String(q.answer || '').trim().toLowerCase();
+        const eKey = String(entry.key || '').trim().toLowerCase();
+        const eAns = String(entry.answer || '').trim().toLowerCase();
+        const eItem = String(entry.item || '').trim().toLowerCase();
+        if (eKey && (eKey === shortP || eKey === fullP)) return true;
+        if (eAns && eAns === ans && (!eKey || fullP.startsWith(eKey.replace(/…$/, '')))) return true;
+        if (!eAns && eItem === ans) return true;
+        return false;
+    }
+
+    function updatePracticeMissedBanner() {
+        let banner = document.getElementById('practice-missed-banner');
+        const missed = (state.practiceMissedMode && window.ArcadeProfile && window.ArcadeProfile.getMissedItems)
+            ? window.ArcadeProfile.getMissedItems('castle_siege')
+            : [];
+        if (missed.length > 0) {
+            if (!banner && els.startScreen && els.bestBanner) {
+                banner = document.createElement('div');
+                banner.id = 'practice-missed-banner';
+                banner.style.cssText = 'margin: 0 0 10px; padding: 8px 14px; border-radius: 999px; background: rgba(251, 191, 36, 0.16); border: 1px solid rgba(251, 191, 36, 0.55); color: #fde68a; font-weight: 700; font-size: 0.92rem;';
+                els.bestBanner.insertAdjacentElement('beforebegin', banner);
+            }
+            if (banner) {
+                banner.innerText = `🎯 Practice Missed Questions (${missed.length} queued)`;
+                banner.style.display = 'block';
+            }
+        } else if (banner) {
+            banner.style.display = 'none';
+        }
+    }
+
     function buildPool() {
         const grade = Number(els.gradeSelect.value);
         const topic = els.topicSelect.value;
@@ -162,8 +207,23 @@
         if (filtered.length === 0) {
             filtered = bank.filter(q => q.grade === grade);
         }
-        state.allFiltered = filtered;
-        state.pool = shuffle(filtered);
+        let prioritized = [];
+        if (state.practiceMissedMode && window.ArcadeProfile && window.ArcadeProfile.getMissedItems) {
+            const missedEntries = window.ArcadeProfile.getMissedItems('castle_siege');
+            if (missedEntries.length > 0) {
+                const seen = new Set();
+                bank.forEach(q => {
+                    if (!seen.has(q.prompt) && missedEntries.some(entry => matchesMissedEntry(q, entry))) {
+                        seen.add(q.prompt);
+                        prioritized.push(q);
+                    }
+                });
+            }
+        }
+        const priorityPrompts = new Set(prioritized.map(q => q.prompt));
+        const rest = filtered.filter(q => !priorityPrompts.has(q.prompt));
+        state.allFiltered = [...prioritized, ...rest];
+        state.pool = [...shuffle(prioritized), ...shuffle(rest)];
         state.retryQueue = [];
         state.masteredPrompts = new Set();
     }
@@ -278,6 +338,10 @@
             state.knights++;
             state.score += 100;
             state.masteredPrompts.add(q.prompt);
+            if (window.ArcadeProfile && window.ArcadeProfile.clearMissedItem) {
+                window.ArcadeProfile.clearMissedItem('castle_siege', formatShortPrompt(q.prompt));
+                window.ArcadeProfile.clearMissedItem('castle_siege', q.answer);
+            }
             btnEl.classList.add('correct');
             els.qFeedback.className = 'q-feedback ok';
             els.qFeedback.innerText = `⚔️ Knight summoned! ${q.explain}`;
@@ -423,7 +487,11 @@
                 gameId: 'castle_siege',
                 accuracy: acc,
                 score: state.score,
-                missedItems: state.missed.map(m => m.answer),
+                missedItems: state.missed.map(m => ({
+                    item: formatMissedItem(m),
+                    key: formatShortPrompt(m.prompt),
+                    answer: m.answer
+                })),
                 bossDefeated: victory,
                 badgeId: victory ? 'castle_hero' : null,
                 completed: victory,
@@ -444,9 +512,16 @@
 
         if (state.missed.length > 0) {
             els.endMissedWrap.classList.remove('hidden');
-            els.endMissedList.innerHTML = state.missed
-                .map(m => `<div>• <strong>${m.answer}</strong> — ${m.explain}</div>`)
-                .join('');
+            els.endMissedList.innerHTML = '';
+            state.missed.forEach(m => {
+                const row = document.createElement('div');
+                row.title = m.explain || '';
+                const strong = document.createElement('strong');
+                strong.textContent = m.answer;
+                row.appendChild(document.createTextNode(`• ${formatShortPrompt(m.prompt)} — `));
+                row.appendChild(strong);
+                els.endMissedList.appendChild(row);
+            });
         } else {
             els.endMissedWrap.classList.add('hidden');
         }
@@ -558,10 +633,11 @@
         els.endScreen.classList.remove('active');
         els.startScreen.classList.add('active');
         const urlGrade = window.ArcadeProfile && window.ArcadeProfile.getGradeParam ? window.ArcadeProfile.getGradeParam() : null;
-    if (urlGrade && els.gradeSelect) {
-        els.gradeSelect.value = urlGrade;
-    }
-    updateBestBanner();
+        if (urlGrade && els.gradeSelect) {
+            els.gradeSelect.value = urlGrade;
+        }
+        updateBestBanner();
+        updatePracticeMissedBanner();
     }
 
     // Controls
@@ -618,5 +694,7 @@
     if (urlGrade && els.gradeSelect) {
         els.gradeSelect.value = urlGrade;
     }
+    state.practiceMissedMode = Boolean(window.ArcadeProfile && window.ArcadeProfile.getPracticeParam && window.ArcadeProfile.getPracticeParam());
     updateBestBanner();
+    updatePracticeMissedBanner();
 })();

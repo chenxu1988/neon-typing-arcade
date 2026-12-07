@@ -278,30 +278,84 @@
         return true;
     }
 
+    function normalizeMissedEntry(rawItem, gameId) {
+        if (rawItem && typeof rawItem === 'object') {
+            const baseItem = String(rawItem.item || rawItem.key || '').trim();
+            const answer = String(rawItem.answer || '').trim();
+            const key = String(rawItem.key || baseItem.split(' — ')[0] || '').trim();
+            if (!baseItem) return null;
+            const display = (answer && !baseItem.includes(' — ')) ? `${baseItem} — ${answer}` : baseItem;
+            return { item: display, key: key || display, answer };
+        }
+        const str = String(rawItem || '').trim();
+        if (!str) return null;
+        const sepIdx = str.indexOf(' — ');
+        const key = sepIdx > 0 ? str.slice(0, sepIdx).trim() : str;
+        const answer = sepIdx > 0 ? str.slice(sepIdx + 3).trim() : '';
+        return { item: str, key, answer };
+    }
+
     function logMissedItems(profile, gameId, items) {
         if (!Array.isArray(items) || items.length === 0) return;
         const now = new Date().toISOString();
         const map = new Map();
         profile.missedLog.forEach(entry => {
-            map.set(`${entry.game}::${entry.item}`, entry);
+            if (!entry || !entry.item) return;
+            const normKey = entry.key || String(entry.item).split(' — ')[0].trim();
+            map.set(`${entry.game}::${normKey.toLowerCase()}`, { ...entry, key: normKey });
         });
 
         items.forEach(rawItem => {
-            const item = String(rawItem || '').trim();
-            if (!item) return;
-            const key = `${gameId}::${item}`;
-            const prev = map.get(key);
+            const norm = normalizeMissedEntry(rawItem, gameId);
+            if (!norm) return;
+            const mapKey = `${gameId}::${norm.key.toLowerCase()}`;
+            const prev = map.get(mapKey);
             if (prev) {
                 prev.count += 1;
                 prev.lastSeen = now;
+                if (norm.item.includes(' — ') || !prev.item.includes(' — ')) prev.item = norm.item;
+                if (norm.answer) prev.answer = norm.answer;
             } else {
-                map.set(key, { item, game: gameId, count: 1, lastSeen: now });
+                map.set(mapKey, { item: norm.item, key: norm.key, answer: norm.answer, game: gameId, count: 1, lastSeen: now });
             }
         });
 
         profile.missedLog = Array.from(map.values())
             .sort((a, b) => b.count - a.count)
             .slice(0, 50);
+    }
+
+    function getMissedItems(gameId = null) {
+        const profile = loadProfile();
+        const list = Array.isArray(profile.missedLog) ? profile.missedLog : [];
+        return list
+            .filter(entry => entry && entry.item && (!gameId || entry.game === gameId))
+            .map(entry => {
+                const str = String(entry.item);
+                const sepIdx = str.indexOf(' — ');
+                const key = entry.key || (sepIdx > 0 ? str.slice(0, sepIdx).trim() : str);
+                const answer = entry.answer || (sepIdx > 0 ? str.slice(sepIdx + 3).trim() : '');
+                return { ...entry, key, answer };
+            });
+    }
+
+    function clearMissedItem(gameId, keyOrItem) {
+        const target = String(keyOrItem || '').trim().toLowerCase();
+        if (!gameId || !target) return false;
+        const targetPrefix = target.split(' — ')[0].trim();
+        const profile = loadProfile();
+        const before = profile.missedLog.length;
+        profile.missedLog = (profile.missedLog || []).filter(entry => {
+            if (!entry || entry.game !== gameId) return true;
+            const eItem = String(entry.item || '').trim().toLowerCase();
+            const eKey = String(entry.key || eItem.split(' — ')[0] || '').trim().toLowerCase();
+            return eItem !== target && eKey !== target && eKey !== targetPrefix;
+        });
+        if (profile.missedLog.length !== before) {
+            saveProfile(profile);
+            return true;
+        }
+        return false;
     }
 
     function recordSession(options = {}) {
@@ -416,6 +470,14 @@
         }
     }
 
+    function getPracticeParam() {
+        try {
+            return new URLSearchParams(global.location.search).get('practice') === 'missed';
+        } catch {
+            return false;
+        }
+    }
+
     function computeMasteryStars(accuracy, completed = true, attempts = null) {
         if (!completed || (attempts !== null && Number(attempts) <= 0)) return 0;
         const acc = Number(accuracy) || 0;
@@ -441,6 +503,8 @@
         exportProfileJSON,
         importProfileJSON,
         recordSession,
+        getMissedItems,
+        clearMissedItem,
         getGameData,
         setGameData,
         awardStars,
@@ -448,6 +512,7 @@
         purchaseItem,
         equipItem,
         getGradeParam,
+        getPracticeParam,
         computeMasteryStars,
         resetProfile
     };

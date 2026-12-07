@@ -549,6 +549,12 @@ function recordMissedWordAt(sentence, idx) {
     }
 }
 
+function formatMissedWord(word) {
+    const defs = window.ArcadeDB && window.ArcadeDB.elaWords && window.ArcadeDB.elaWords.definitions;
+    const def = defs && defs[String(word || '').toLowerCase()];
+    return def ? `${word} — ${def}` : `Spell: ${word}`;
+}
+
 function renderPracticeSummary(completed = true) {
     dinoPracticeContainer.innerHTML = '';
     const title = document.createElement('div');
@@ -570,7 +576,7 @@ function renderPracticeSummary(completed = true) {
             const pill = document.createElement('button');
             pill.type = 'button';
             pill.className = 'dino-practice-pill';
-            pill.innerText = `🔊 ${word}`;
+            pill.innerText = `🔊 ${formatMissedWord(word)}`;
             pill.addEventListener('click', () => sounds.speakSentence(word, true));
             pills.appendChild(pill);
         });
@@ -610,7 +616,7 @@ function showVictory(completed = true) {
             accuracy: finalAcc,
             score: finalWpm * 10,
             wpm: finalWpm,
-            missedItems: lastMissedWords,
+            missedItems: lastMissedWords.map(w => formatMissedWord(w)),
             badgeId: completed ? 'dino_explorer' : null,
             completed,
             attempts: totalTyped

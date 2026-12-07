@@ -114,6 +114,8 @@ let lastFrameTime = 0;
 let wordMistakes = new Map();
 let lastMissedWords = [];
 let practiceDrillMode = false;
+let practiceMissedMode = false;
+let activePracticeMissedWords = new Set();
 let wordDeck = [];
 
 // Power-up states
@@ -646,12 +648,61 @@ function applyStageTheme(showBanner = false) {
     }
 }
 
-function refillWordDeck() {
-    wordDeck = [...activeDictionary];
-    for (let i = wordDeck.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [wordDeck[i], wordDeck[j]] = [wordDeck[j], wordDeck[i]];
+function formatMissedWord(word) {
+    const def = WORD_DEFINITIONS && WORD_DEFINITIONS[String(word || '').toLowerCase()];
+    return def ? `${word} — ${def}` : String(word || '');
+}
+
+function getStoredMissedPlaneWords() {
+    if (!window.ArcadeProfile || !window.ArcadeProfile.getMissedItems) return [];
+    const raw = window.ArcadeProfile.getMissedItems('plane');
+    const seen = new Set();
+    const result = [];
+    raw.forEach(entry => {
+        const clean = String(entry.key || entry.item || '').split(' — ')[0].trim().toLowerCase().replace(/[^a-z]/g, '');
+        if (clean.length >= 2 && !seen.has(clean)) {
+            seen.add(clean);
+            result.push(clean);
+        }
+    });
+    return result;
+}
+
+function updatePracticeMissedBanner() {
+    let banner = document.getElementById('practice-missed-banner');
+    const missed = practiceMissedMode ? getStoredMissedPlaneWords() : [];
+    if (missed.length > 0) {
+        if (!banner && startScreen && sectorBestBanner) {
+            banner = document.createElement('div');
+            banner.id = 'practice-missed-banner';
+            banner.style.cssText = 'margin: 0 0 12px; padding: 8px 14px; border-radius: 999px; background: rgba(0, 240, 255, 0.14); border: 1px solid rgba(0, 240, 255, 0.55); color: #00f0ff; font-weight: 700; font-size: 0.92rem; letter-spacing: 0.4px;';
+            sectorBestBanner.insertAdjacentElement('beforebegin', banner);
+        }
+        if (banner) {
+            banner.innerText = `🎯 Practice Missed Words (${missed.length} queued)`;
+            banner.style.display = 'block';
+        }
+    } else if (banner) {
+        banner.style.display = 'none';
     }
+}
+
+function shuffleWords(list) {
+    const arr = [...list];
+    for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+}
+
+function refillWordDeck() {
+    const prioritized = practiceMissedMode && activePracticeMissedWords.size > 0
+        ? shuffleWords(Array.from(activePracticeMissedWords))
+        : [];
+    const prioritySet = new Set(prioritized);
+    const rest = shuffleWords(activeDictionary.filter(w => !prioritySet.has(w)));
+    wordDeck = [...prioritized, ...rest];
 }
 
 function startGame(drillWords = null) {
@@ -692,6 +743,18 @@ function startGame(drillWords = null) {
         activeDictionary = getCustomWordList();
     } else {
         activeDictionary = scifiDictionary;
+    }
+    activePracticeMissedWords = new Set();
+    if (!practiceDrillMode && practiceMissedMode) {
+        const storedMissed = getStoredMissedPlaneWords();
+        if (storedMissed.length > 0) {
+            activePracticeMissedWords = new Set(storedMissed);
+            const existing = new Set(activeDictionary);
+            const extra = storedMissed.filter(w => !existing.has(w));
+            if (extra.length > 0) {
+                activeDictionary = [...extra, ...activeDictionary];
+            }
+        }
     }
     refillWordDeck();
 
@@ -1146,6 +1209,7 @@ function handleKeyPress(e) {
         if (typedChar === targetChar) {
             processCorrectChar();
         } else {
+            targetedWord.hadMistake = true;
             recordWordMistake(targetedWord.word);
             pulseNextExpectedHint();
             resetCombo();
@@ -1272,10 +1336,19 @@ function destroyTarget() {
         spawnFloatingText(x, y - 22, '❤️ +1 LIFE!', true);
     }
 
+    const destroyedWord = targetedWord.word;
+    const destroyedCleanly = !targetedWord.hadMistake;
     const wasBossBomb = targetedWord.isBossBomb;
     const wasShieldBreaker = targetedWord.isShieldBreaker;
     const pointsGained = Math.round(targetedWord.word.length * 10 * scoreMultiplier);
     spawnFloatingText(x, y, `+${pointsGained}`);
+
+    if (destroyedCleanly) {
+        activePracticeMissedWords.delete(destroyedWord);
+        if (window.ArcadeProfile && window.ArcadeProfile.clearMissedItem) {
+            window.ArcadeProfile.clearMissedItem('plane', destroyedWord);
+        }
+    }
 
     targetedWord.element.remove();
     words = words.filter(w => w.id !== targetedWord.id);
@@ -1811,6 +1884,7 @@ function returnToMenu() {
     endlessAccepted = false;
     updateSectorBestBanner();
     updateCustomPanelVisibility();
+    updatePracticeMissedBanner();
     startScreen.classList.add('active');
 }
 
@@ -1857,9 +1931,11 @@ const urlGrade = window.ArcadeProfile && window.ArcadeProfile.getGradeParam ? wi
 if (urlGrade && vocabSelect) {
     vocabSelect.value = `grade${urlGrade}`;
 }
+practiceMissedMode = Boolean(window.ArcadeProfile && window.ArcadeProfile.getPracticeParam && window.ArcadeProfile.getPracticeParam());
 loadCustomWordsUI();
 updateCustomPanelVisibility();
 updateSectorBestBanner();
+updatePracticeMissedBanner();
 
 function getAccuracy() {
     if (totalTyped === 0) return 100;
@@ -1903,9 +1979,11 @@ function renderPracticeWords() {
             const pill = document.createElement('button');
             pill.type = 'button';
             pill.className = 'practice-pill';
-            const def = WORD_DEFINITIONS[word] || 'Practice spelling and pronouncing this word!';
+            const rawDef = WORD_DEFINITIONS && WORD_DEFINITIONS[word.toLowerCase()];
+            const def = rawDef || 'Practice spelling and pronouncing this word!';
             pill.title = def;
-            pill.innerText = count > 1 ? `🔊 ${word} (${count}×)` : `🔊 ${word}`;
+            const formatted = formatMissedWord(word);
+            pill.innerText = count > 1 ? `🔊 ${formatted} (${count}×)` : `🔊 ${formatted}`;
             pill.addEventListener('click', () => {
                 sounds.speakWord(word, true);
                 defBox.innerText = `${word}: ${def}`;
@@ -1968,7 +2046,7 @@ function endGame(isVictory = false) {
             accuracy: runAcc,
             score,
             wpm: runWpm,
-            missedItems: lastMissedWords,
+            missedItems: lastMissedWords.map(w => formatMissedWord(w)),
             bossDefeated: bossDefeatedThisRun,
             badgeId: 'first_flight',
             completed: isVictory || (totalTyped > 0 && score > 0),
