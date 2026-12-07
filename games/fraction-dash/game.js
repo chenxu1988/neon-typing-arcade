@@ -295,7 +295,14 @@ function loadNextOrder() {
     if (orderIndex === 0) usedOrderLabels = new Set();
     currentOrder = generateOrder();
     orderLocked = false;
-    customerAvatar.innerText = CUSTOMERS[Math.floor(Math.random() * CUSTOMERS.length)];
+    const CUSTOMER_SPRITES = [
+        { src: '../../assets/pizza-customer.png', alt: 'Space Kid' },
+        { src: '../../assets/dino-rex.png', alt: 'Rex the Dinosaur' },
+        { src: '../../assets/quest-explorer.png', alt: 'Word Explorer' },
+        { src: '../../assets/castle-knight.png', alt: 'Castle Knight' }
+    ];
+    const cust = CUSTOMER_SPRITES[orderIndex % CUSTOMER_SPRITES.length];
+    customerAvatar.innerHTML = `<img src="${cust.src}" style="width:52px;height:52px;object-fit:contain;filter:drop-shadow(0 3px 6px rgba(0,0,0,0.45));" alt="${cust.alt}">`;
     orderTag.innerText = currentOrder.tag;
     orderPrompt.innerText = currentOrder.prompt;
     feedbackBar.innerText = '';

@@ -336,8 +336,26 @@ function startGame() {
         const eq = window.ArcadeProfile.loadProfile().equipped.science;
         const img = rover.querySelector('img');
         if (img) {
-            img.style.borderColor = eq === 'sci_gold' ? '#ffca28' : eq === 'sci_turbo' ? '#76ff03' : '#00e5ff';
-            img.style.boxShadow = eq === 'sci_gold' ? '0 0 14px #ffca28' : eq === 'sci_turbo' ? '0 0 14px #76ff03' : '';
+            img.style.borderColor = '';
+            img.style.boxShadow = '';
+            img.style.filter = eq === 'sci_gold'
+                ? 'drop-shadow(0 0 10px rgba(255, 202, 40, 0.95))'
+                : eq === 'sci_turbo'
+                    ? 'drop-shadow(0 0 10px rgba(118, 255, 3, 0.9))'
+                    : 'drop-shadow(0 3px 6px rgba(0, 0, 0, 0.5))';
+        }
+        let badge = rover.querySelector('.rover-cosmetic-badge');
+        if (eq === 'sci_gold' || eq === 'sci_turbo') {
+            if (!badge) {
+                badge = document.createElement('span');
+                badge.className = 'rover-cosmetic-badge';
+                badge.style.cssText = 'position:absolute;top:-8px;right:-8px;font-size:0.95rem;line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,0.75));pointer-events:none;';
+                rover.appendChild(badge);
+            }
+            badge.textContent = eq === 'sci_gold' ? '🛸' : '🔋';
+            badge.title = eq === 'sci_gold' ? 'Astro Rover' : 'Turbo Rover';
+        } else if (badge) {
+            badge.remove();
         }
     }
     score = 0;

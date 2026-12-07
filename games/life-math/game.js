@@ -543,6 +543,27 @@ function startGame() {
                 ? '2px solid #00f0ff'
                 : '';
         visualWorkspace.style.borderRadius = eq ? '14px' : '';
+        visualWorkspace.style.boxShadow = eq === 'life_gold'
+            ? '0 0 18px rgba(255, 235, 59, 0.35)'
+            : eq === 'life_cyber'
+                ? '0 0 18px rgba(0, 240, 255, 0.35)'
+                : '';
+        let badge = document.getElementById('life-cosmetic-badge');
+        if (eq === 'life_gold' || eq === 'life_cyber') {
+            if (!badge && modeTag && modeTag.parentElement) {
+                badge = document.createElement('span');
+                badge.id = 'life-cosmetic-badge';
+                badge.style.cssText = 'display:inline-flex;align-items:center;gap:4px;font-size:0.78rem;font-weight:800;padding:3px 10px;border-radius:999px;margin-left:8px;background:rgba(15,23,42,0.85);border:1px solid rgba(255,235,59,0.55);color:#fde68a;';
+                modeTag.insertAdjacentElement('afterend', badge);
+            }
+            if (badge) {
+                badge.textContent = eq === 'life_gold' ? '🪙 Golden Clock' : '💎 Neon Clock';
+                badge.style.borderColor = eq === 'life_cyber' ? 'rgba(0,240,255,0.65)' : 'rgba(255,235,59,0.55)';
+                badge.style.color = eq === 'life_cyber' ? '#7dd3fc' : '#fde68a';
+            }
+        } else if (badge) {
+            badge.remove();
+        }
     }
     score = 0;
     roundIdx = 0;

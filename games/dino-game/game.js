@@ -186,7 +186,11 @@ function spawnConfetti() {
 function applyBiome(showBanner = true) {
     const cfg = BIOMES[currentLevel - 1] || BIOMES[0];
     gameBoard.className = cfg.cssClass;
-    goalItem.innerText = cfg.goal;
+    if (cfg.goal === '🍓') {
+        goalItem.innerHTML = '<img src="../../assets/dino-treat.png" style="width:46px;height:46px;object-fit:contain;filter:drop-shadow(0 4px 6px rgba(0,0,0,0.4));" alt="Strawberry Treat">';
+    } else {
+        goalItem.innerText = cfg.goal;
+    }
     levelVal.innerText = currentLevel;
 
     if (showBanner) {

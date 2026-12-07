@@ -253,7 +253,7 @@
 
     function appendKnight() {
         const img = document.createElement('img');
-        img.src = '../../assets/castle-knight.jpg';
+        img.src = '../../assets/castle-knight.png';
         img.alt = 'Knight';
         img.className = 'unit-img';
         els.knightSquad.appendChild(img);
@@ -261,7 +261,7 @@
 
     function appendRaider() {
         const img = document.createElement('img');
-        img.src = '../../assets/castle-raider.jpg';
+        img.src = '../../assets/castle-raider.png';
         img.alt = 'Raider';
         img.className = 'unit-img';
         els.raiderSquad.appendChild(img);
@@ -478,11 +478,23 @@
         if (sound.bgmEnabled && sound.bgmController) sound.bgmController.start();
         if (window.ArcadeProfile && els.playerCastle) {
             const eq = window.ArcadeProfile.loadProfile().equipped.castle;
-            els.playerCastle.style.boxShadow = eq === 'castle_dragon'
-                ? '0 0 18px rgba(255, 87, 34, 0.8)'
+            els.playerCastle.style.boxShadow = '';
+            els.playerCastle.style.filter = eq === 'castle_dragon'
+                ? 'drop-shadow(0 0 12px rgba(255, 87, 34, 0.9))'
                 : eq === 'castle_paladin'
-                    ? '0 0 18px rgba(255, 224, 130, 0.8)'
+                    ? 'drop-shadow(0 0 12px rgba(255, 224, 130, 0.9))'
                     : '';
+            let badge = els.playerCastle.parentElement && els.playerCastle.parentElement.querySelector('.castle-crest-badge');
+            if (eq === 'castle_dragon' || eq === 'castle_paladin') {
+                if (!badge && els.playerCastle.parentElement) {
+                    badge = document.createElement('div');
+                    badge.className = 'castle-crest-badge';
+                    els.playerCastle.insertAdjacentElement('afterend', badge);
+                }
+                if (badge) badge.textContent = eq === 'castle_dragon' ? '🐉 Dragon Banner' : '⚔️ Paladin Crest';
+            } else if (badge) {
+                badge.remove();
+            }
         }
 
         state.runToken++;

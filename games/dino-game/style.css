@@ -70,35 +70,35 @@ body {
 }
 
 #game-board.biome-1 #environment {
-    background-image: url('../../assets/dino-bg-1.png');
+    background-image: url('../../assets/dino-bg-1.jpg');
 }
 #game-board.biome-1 {
     background-color: #689f38;
 }
 
 #game-board.biome-2 #environment {
-    background-image: url('../../assets/dino-bg-2.png');
+    background-image: url('../../assets/dino-bg-2.jpg');
 }
 #game-board.biome-2 {
     background-color: #2e7d32;
 }
 
 #game-board.biome-3 #environment {
-    background-image: url('../../assets/dino-bg-3.png');
+    background-image: url('../../assets/dino-bg-3.jpg');
 }
 #game-board.biome-3 {
     background-color: #f57c00;
 }
 
 #game-board.biome-4 #environment {
-    background-image: url('../../assets/dino-bg-4.png');
+    background-image: url('../../assets/dino-bg-4.jpg');
 }
 #game-board.biome-4 {
     background-color: #6d4c41;
 }
 
 #game-board.biome-5 #environment {
-    background-image: url('../../assets/dino-bg-5.png');
+    background-image: url('../../assets/dino-bg-5.jpg');
 }
 #game-board.biome-5 {
     background-color: #455a64;

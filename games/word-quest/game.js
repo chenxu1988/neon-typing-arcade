@@ -213,17 +213,17 @@ function handleChoice(btn, choice) {
 }
 
 function applyExplorerAvatar() {
+    const baseImg = '<img src="../../assets/quest-explorer.png" style="width:46px;height:46px;object-fit:contain;filter:drop-shadow(0 3px 6px rgba(0,0,0,0.5));" alt="Explorer">';
     if (!window.ArcadeProfile) {
-        explorer.innerHTML = '<img src="../../assets/quest-explorer.jpg" style="width:42px;height:42px;border-radius:50%;object-fit:cover;border:2px solid #ffeb3b;" alt="Explorer">';
+        explorer.innerHTML = baseImg;
         return;
     }
-    const map = { exp_wizard: '🧙', exp_knight: '🛡️' };
+    const badgeMap = { exp_wizard: '🧙', exp_knight: '🛡️' };
     const eq = window.ArcadeProfile.loadProfile().equipped.explorer;
-    if (map[eq]) {
-        explorer.innerText = map[eq];
-    } else {
-        explorer.innerHTML = '<img src="../../assets/quest-explorer.jpg" style="width:42px;height:42px;border-radius:50%;object-fit:cover;border:2px solid #ffeb3b;" alt="Explorer">';
-    }
+    const badge = badgeMap[eq]
+        ? `<span style="position:absolute;top:-6px;right:-6px;font-size:1rem;line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,0.7));" title="${eq === 'exp_wizard' ? 'Word Wizard' : 'Grammar Knight'}">${badgeMap[eq]}</span>`
+        : '';
+    explorer.innerHTML = `<span style="position:relative;display:inline-flex;align-items:center;justify-content:center;">${baseImg}${badge}</span>`;
 }
 
 let nextQuestionTimer = null;

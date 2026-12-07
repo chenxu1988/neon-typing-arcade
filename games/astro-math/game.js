@@ -313,7 +313,7 @@ function spawnMeteor() {
     el.className = 'meteor-card';
     el.style.left = `${xPercent}%`;
     el.style.top = `${yPx}px`;
-    el.innerHTML = `<img src="../../assets/astro-meteor.jpg" style="width:28px;height:28px;border-radius:50%;object-fit:cover;border:1px solid #00f0ff;" alt=""><span class="meteor-eq">${prob.text}</span>`;
+    el.innerHTML = `<img src="../../assets/astro-meteor.png" style="width:30px;height:30px;object-fit:contain;filter:drop-shadow(0 0 4px rgba(0,240,255,0.55));" alt=""><span class="meteor-eq">${prob.text}</span>`;
     meteorsContainer.appendChild(el);
 
     meteors.push({
