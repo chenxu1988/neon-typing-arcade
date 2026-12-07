@@ -4,6 +4,15 @@ All notable releases and completed milestones for **LAUSD Grade 3+ Educational A
 
 ---
 
+## v1.1.0 — Visual & Asset Polish
+
+- **`T7.13` (Transparent Sprite Upgrade & Border Cleanup):** Replaced all 8 opaque `.jpg` sprites (`castle-knight` [regenerated crisp high-res], `castle-player`, `castle-enemy`, `castle-raider`, `astro-boss`, `astro-meteor`, `quest-explorer`, `science-rover`) with right-sized 32-bit transparent `.png` cutouts (`~256px`); removed artificial CSS/inline borders and circular/box frames in `games/castle-siege/style.css`, `games/astro-math/{index.html,game.js}`, `games/word-quest/game.js`, and `games/science-explorer/index.html`, and switched all Hub previews in `index.html` to transparent PNGs.
+- **`T7.14` (Placeholder & Hub Icon Polish):** Generated dedicated transparent `.png` hero sprites for `fraction-dash` (`assets/pizza-hero.png`) and `life-math` (`assets/life-hero.png`) Hub cards (replacing recycled full-room backgrounds) and replaced remaining in-game emoji placeholders with transparent PNG sprites (`assets/word-temple.png` in `word-quest`, `assets/science-lab.png` in `science-explorer`, `assets/pizza-customer.png` + Arcade character rotation in `fraction-dash`, and `assets/dino-treat.png` in `dino-game`).
+- **`T7.15` (Asset Compression & Dead-File Cleanup):** Converted 8 oversized opaque `.png` backgrounds (`dino-bg-1..5.png`, `space-nebula-bg.png`, `stage2-asteroid-bg.png`, `stage3-void-bg.png`) to compressed `.jpg` (`13.7 MB -> 0.86 MB`, 94% smaller) and updated `games/dino-game/style.css` and `games/plane-game/style.css`; deleted unreferenced audio files (`bgm.ogg` and `Chiptune interlude pack/*.ogg`, ~5.9 MB) and obsolete `.jpg` sprites.
+- **`T7.8` (Star Shop Cosmetics & Explorer Badge):** Upgraded `word-quest` to keep the transparent Explorer sprite with floating `🧙`/`🛡️` cosmetic badges instead of replacing it with an emoji; upgraded `science-explorer`, `life-math`, and `castle-siege` cosmetics to use silhouette `drop-shadow` glows and visible cosmetic badge pills/crests instead of rectangular borders/box-shadows.
+
+---
+
 ## v1.0.1 — Bug Fixes & Integrity
 
 - **`BUG-1` (Pause, Boss & Timer Integrity):** Fixed boss pause soft-locks (`games/plane-game/game.js`, `games/astro-math/game.js`), prevented mid-boss wave meteor respawn (`games/astro-math/game.js`), paused/resumed transition timers cleanly on `togglePause()` (`games/fraction-dash/game.js`, `games/life-math/game.js`, `games/word-quest/game.js`, `games/science-explorer/game.js`), and routed `games/castle-siege/game.js` `setTimeout`s through a `runToken`-guarded step scheduler.

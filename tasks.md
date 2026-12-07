@@ -7,7 +7,7 @@
 
 ---
 
-## Next Up (v1.1.0 — Content Depth, Replayability & Mastery)
+## v1.2.0 — Curriculum Depth & Pedagogy *(Next Up)*
 
 | ID | Linear | Priority | Status | Task | Spec |
 |----|--------|----------|--------|------|------|
@@ -16,8 +16,14 @@
 | `T7.9` | `—` | `P1` | `TODO` | Complete `db/ela-words.js` Grade 4 (`E–Z`) and Grade 5 (`D–Z`) word lists and add 1-line definitions for all words (currently only ~7% defined) | — |
 | `T7.10` | `—` | `P1` | `TODO` | Expand `db/word-quest-bank.js` to 15+ items per mode/grade (fixing 9-plank shrink & duplicate keys) and `db/history-bank.js` to 12+ per topic/grade so single-topic sieges don't loop 3–5× | — |
 | `T7.11` | `—` | `P1` | `TODO` | Pedagogy & Review upgrade: hold wrong-answer explanations (`Next`/`Space` or 4s+) in `word-quest`, `science-explorer`, `life-math`, `fraction-dash`; show `term — answer/definition` on all Game Over missed pills; feed `profile.missedLog` back into games + add Hub "Practice Missed Items" launcher | *use `spec-driven`* |
+
+---
+
+## v1.3.0 — Onboarding, Mastery & Gameplay Juice
+
+| ID | Linear | Priority | Status | Task | Spec |
+|----|--------|----------|--------|------|------|
 | `T7.7` | `—` | `P1` | `TODO` | Add 1-line Goal + Key-badge onboarding strip (`[1-4]`, `[Enter]`, `[Tab]`, `[Esc]`) to all 8 start screens + Grade Mastery Ranks (`Bronze`/`Silver`/`Gold` per game+grade) in `shared/profile.js` & `index.html` | *use `spec-driven`* |
-| `T7.8` | `—` | `P2` | `TODO` | Upgrade subtle Star Shop cosmetics (`science`, `life`, `castle` visible badges/overlays) and keep AI Explorer portrait with badge overlay in `games/word-quest/game.js` instead of emoji swap | — |
 | `T7.12` | `—` | `P2` | `TODO` | Gameplay & audio polish: make `word-quest` Relics active (50/50 hint or shield), add `science-explorer` Discovery Journal + question-matched SVGs, add `dino-game` streak juice & G4–G5 key hints, persist audio toggles & duck BGM during TTS in `shared/audio.js` | *use `spec-driven`* |
 
 ---

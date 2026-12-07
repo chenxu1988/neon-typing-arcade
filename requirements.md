@@ -18,6 +18,11 @@ Provide a zero-build, Chromebook-friendly educational arcade for LAUSD Grade 3�
 - **PLAT-6 (Scalable Game Layout):** Each game lives in `games/<slug>/{index.html,style.css,game.js}` and passes `node scripts/check-all.js` (syntax, DB validation, parity, and relative path checks).
 - **PLAT-7 (Scoring, Mastery & End-Screen Integrity):** Zero-attempt runs and defeats must never award 3 stars or `sharp_shooter`. Timed Mode expiry must render a distinct Time's Up / Defeat state (never a Victory banner or fanfare), and Victory flows must never render Defeat banners.
 - **PLAT-8 (Pedagogy & Review Loop):** Wrong-answer feedback must give kids enough time or a `Next` control to read conceptual explanations; Game Over missed-item pills must show answers or definitions; interactive diagrams/manipulatives must work without spoiling the answer; and `missedLog` should feed back into practice drills.
+- **PLAT-9 (Visual Asset Quality, Transparency & Bundle Hygiene):**
+  - All foreground character, unit, boss, and prop sprites must be crisp transparent `.png` cutouts (no opaque `.jpg` squares pasted over backgrounds and no blurry low-res thumbnails like 128×128 JPEG sprites).
+  - Sprite rendering must not use artificial CSS or inline borders (`border: 2px solid ...`), circular/box crops, or rectangular neon drop-shadows to mask opaque edges.
+  - Every Hub game card in `index.html` must display a dedicated transparent hero/icon sprite (not a recycled full-room background), and remaining in-game emoji placeholders (goals, customer avatars, Star Shop skins) should be replaced with matching illustrated sprites or overlays.
+  - Asset bundle hygiene: opaque full-bleed backgrounds must use compressed `.jpg` (avoiding 1.5–2.2 MB opaque `.png` files), sprites should be right-sized (~128–384px) rather than unscaled 1024×1024 files, and unreferenced dead media (such as unused `.ogg` tracks) must be removed.
 
 ## Non-Goals (Current Phase)
 

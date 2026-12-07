@@ -31,6 +31,18 @@ scripts/                                # Dependency-free Node verification scri
 - **Curriculum (`db/*.js` -> `window.ArcadeDB`):** Single content layer so future auth-gated API delivery can replace static script tags without rewriting game loops. Grade 3/4/5 pools must remain distinct and sufficiently deep (or procedural) to prevent single-run repetition.
 - **Lifecycle (planned `shared/game-shell.js` — `ARCH-2`):** Shared state machine (`MENU | PLAYING | PAUSED | ENDED`), managed timer pool, and pause/exit/TTS cleanup for all new games. Until migrated, every game must track all `setTimeout`/`setInterval` handles and pause/clear them cleanly on `togglePause()`, restart, and `returnToMenu()`.
 
+## Visual Asset & Media Standards (`PLAT-9`)
+
+- **Foreground Sprites (`.png` with Alpha):**
+  - Format: 32-bit RGBA `.png` with clean transparent background and tight crop (matching `assets/player-plane.png` and `assets/dino-rex.png`).
+  - Resolution: Right-sized to ~128–384px on the longest edge (never blurry 128×128 JPEGs or oversized 1024×1024 files shrunk to 28–46px).
+  - Styling: Render with `object-fit: contain` and optional subtle silhouette `filter: drop-shadow(...)`. Never wrap sprites in `border`, `border-radius`, or opaque box frames to hide square backgrounds.
+- **Full-Bleed Backgrounds (`.jpg`):**
+  - Format: Opaque scenes (~1280×720 or 1376×768) stored as compressed `.jpg` (target < 400 KB) rather than 1.5–2.2 MB `.png`.
+- **Hub Card Previews (`index.html`):**
+  - Every card in `#games-grid` displays a dedicated transparent `.png` hero/icon sprite so `.card-preview img` silhouette glow is uniform across all games (no rectangular background `.jpg` cards).
+- **Completed in `v1.1.0` (`T7.13`–`T7.15`, `T7.8`):** All 8 opaque `.jpg` sprites replaced with right-sized transparent `.png` cutouts (including regenerated `castle-knight.png`), artificial CSS/inline borders removed, dedicated Hub hero sprites (`pizza-hero.png`, `life-hero.png`) and goal/avatar sprites (`word-temple.png`, `science-lab.png`, `pizza-customer.png`, `dino-treat.png`) added, Star Shop cosmetics upgraded to silhouette glows + badge overlays, 8 oversized PNG backgrounds converted to `.jpg` (`13.7 MB -> 0.86 MB`), and unused `.ogg` audio (~5.9 MB) removed.
+
 ## Planning & Verification Workflow
 
 - **Small fixes & standalone `db/*.js` updates:** Tracked in `./tasks.md` / Linear; go straight to implementation.
