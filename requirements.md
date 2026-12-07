@@ -11,11 +11,13 @@ Provide a zero-build, Chromebook-friendly educational arcade for LAUSD Grade 3�
 ## Core Platform Requirements
 
 - **PLAT-1 (Zero-Build Compatibility):** Every game and the Hub must run directly via `file://` and static HTTP hosting (GitHub Pages / Cloudflare Pages) with no bundler, server, or runtime npm dependencies.
-- **PLAT-2 (Strict Grade Isolation):** Curriculum pools in `db/*.js` must isolate Grade 3, Grade 4, and Grade 5 content with zero cross-grade leakage or silent fallbacks.
-- **PLAT-3 (Shared Progression & Reporting):** All games integrate with `shared/profile.js` (`ArcadeProfile`) for Stars, Badges, Daily Streak, Star Shop cosmetics, missed-item logs, multi-student profiles, and JSON export/import.
+- **PLAT-2 (Strict Grade Isolation & Progression):** Curriculum pools in `db/*.js` must isolate Grade 3, Grade 4, and Grade 5 content with zero cross-grade leakage, silent fallbacks, identical Grade 4/5 pools, or truncated alphabet lists.
+- **PLAT-3 (Shared Progression & Reporting):** All games integrate with `shared/profile.js` (`ArcadeProfile`) for Stars, Badges, Daily Streak, Star Shop cosmetics, missed-item logs, multi-student profiles, and JSON export/import. No game may store per-player stats in un-scoped global `localStorage` keys.
 - **PLAT-4 (Unified Audio & Accessibility):** All games use `shared/audio.js` for BGM, TTS-safe SFX, and Web Speech read-aloud (`speakText` / `stopSpeech`).
-- **PLAT-5 (Game HUD & Input Parity):** All games provide `🏠 Hub`, `⏸️ Pause`, `Esc` pause/resume (guarded on end/choice screens), `MAIN MENU` exit, keyboard shortcuts (`1–4`, `Enter`), `?grade=3|4|5` deep-linking, and clean timer/TTS teardown on pause or exit.
+- **PLAT-5 (Game HUD, Input & Pause Parity):** All games provide `🏠 Hub`, `⏸️ Pause`, `Esc` pause/resume (guarded on end/choice screens), `MAIN MENU` exit, keyboard shortcuts (`1–4`, `Enter`), `?grade=3|4|5` deep-linking, and full timer/TTS teardown on pause, restart, or exit (no boss soft-locks or background timer leaks).
 - **PLAT-6 (Scalable Game Layout):** Each game lives in `games/<slug>/{index.html,style.css,game.js}` and passes `node scripts/check-all.js` (syntax, DB validation, parity, and relative path checks).
+- **PLAT-7 (Scoring, Mastery & End-Screen Integrity):** Zero-attempt runs and defeats must never award 3 stars or `sharp_shooter`. Timed Mode expiry must render a distinct Time's Up / Defeat state (never a Victory banner or fanfare), and Victory flows must never render Defeat banners.
+- **PLAT-8 (Pedagogy & Review Loop):** Wrong-answer feedback must give kids enough time or a `Next` control to read conceptual explanations; Game Over missed-item pills must show answers or definitions; interactive diagrams/manipulatives must work without spoiling the answer; and `missedLog` should feed back into practice drills.
 
 ## Non-Goals (Current Phase)
 

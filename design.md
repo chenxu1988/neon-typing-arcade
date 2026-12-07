@@ -27,9 +27,9 @@ scripts/                                # Dependency-free Node verification scri
 
 ## Facade Boundaries (Future Cloud/Auth Readiness)
 
-- **Storage (`shared/profile.js`):** Single facade over `localStorage` so future cloud sync / student login can swap storage adapters in one file.
-- **Curriculum (`db/*.js` -> `window.ArcadeDB`):** Single content layer so future auth-gated API delivery can replace static script tags without rewriting game loops.
-- **Lifecycle (planned `shared/game-shell.js` — `ARCH-2`):** Shared state machine (`MENU | PLAYING | PAUSED | ENDED`), managed timer pool, and pause/exit/TTS cleanup for all new games.
+- **Storage (`shared/profile.js`):** Single facade over `localStorage` so future cloud sync / student login can swap storage adapters in one file. All per-player stats must live under the active profile (never global keys). `recordSession()` gates stars and mastery badges (`sharp_shooter`) on real attempts and completion status, and `missedLog` serves as a read/write contract so games and the Hub can drive spaced-repetition practice.
+- **Curriculum (`db/*.js` -> `window.ArcadeDB`):** Single content layer so future auth-gated API delivery can replace static script tags without rewriting game loops. Grade 3/4/5 pools must remain distinct and sufficiently deep (or procedural) to prevent single-run repetition.
+- **Lifecycle (planned `shared/game-shell.js` — `ARCH-2`):** Shared state machine (`MENU | PLAYING | PAUSED | ENDED`), managed timer pool, and pause/exit/TTS cleanup for all new games. Until migrated, every game must track all `setTimeout`/`setInterval` handles and pause/clear them cleanly on `togglePause()`, restart, and `returnToMenu()`.
 
 ## Planning & Verification Workflow
 
