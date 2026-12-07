@@ -346,19 +346,20 @@
             }
         }
 
-        speak(text, force = false) {
+        speak(text, force = false, extraOptions = {}) {
             if (this._pendingSpeakTimer) {
                 clearTimeout(this._pendingSpeakTimer);
                 this._pendingSpeakTimer = null;
             }
+            const opts = { ...extraOptions, enabled: this.voiceEnabled, force };
             const delay = !force ? Math.max(0, this._startSfxUntil - Date.now()) : 0;
             if (delay > 0) {
                 this._pendingSpeakTimer = setTimeout(() => {
                     this._pendingSpeakTimer = null;
-                    speakText(text, { enabled: this.voiceEnabled, force });
+                    speakText(text, opts);
                 }, delay);
             } else {
-                speakText(text, { enabled: this.voiceEnabled, force });
+                speakText(text, opts);
             }
         }
 

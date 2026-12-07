@@ -442,23 +442,11 @@
                 badgesRow.appendChild(el);
             });
 
-            // Per-game card bests (merge legacy only for Guest when unified profile has no plays yet)
-            try {
-                const planeStats = JSON.parse(localStorage.getItem('neonPlaneTypingStats') || '{}');
-                const legacyTop = (activeUser === 'Guest' && !profile.games.plane) ? Math.max(0, ...Object.values(planeStats).map(s => s.highScore || 0)) : 0;
-                const profTop = profile.games.plane ? profile.games.plane.bestScore : 0;
-                document.getElementById('plane-best').innerText = `TOP SCORE: ${Math.max(legacyTop, profTop)} PTS`;
-            } catch {}
+            const planeStats = profile.games.plane || { bestScore: 0 };
+            document.getElementById('plane-best').innerText = `TOP SCORE: ${planeStats.bestScore} PTS`;
 
-            try {
-                const dinoStats = JSON.parse(localStorage.getItem('dinoTypingStats') || '{}');
-                const useLegacyDino = (activeUser === 'Guest' && !profile.games.dino);
-                const legacyWpm = useLegacyDino ? (dinoStats.bestWpm || 0) : 0;
-                const legacyAcc = useLegacyDino ? (dinoStats.bestAcc || 0) : 0;
-                const profWpm = profile.games.dino ? profile.games.dino.bestWpm : 0;
-                const profAcc = profile.games.dino ? profile.games.dino.bestAcc : 0;
-                document.getElementById('dino-best').innerText = `BEST: ${Math.max(legacyWpm, profWpm)} WPM | ${Math.max(legacyAcc, profAcc)}% ACC`;
-            } catch {}
+            const dinoStats = profile.games.dino || { bestWpm: 0, bestAcc: 0 };
+            document.getElementById('dino-best').innerText = `BEST: ${dinoStats.bestWpm} WPM | ${dinoStats.bestAcc}% ACC`;
 
             const mathStats = profile.games.astro_math || { bestScore: 0, bestAcc: 0 };
             document.getElementById('math-best').innerText = `TOP SCORE: ${mathStats.bestScore} PTS | ${mathStats.bestAcc}% ACC`;
@@ -490,12 +478,23 @@
 
             const gamesSummary = document.getElementById('rep-games-summary');
             const gameEntries = Object.entries(profile.games || {});
+            gamesSummary.innerHTML = '';
             if (gameEntries.length === 0) {
                 gamesSummary.innerText = 'No unified sessions recorded yet. Play a game to start tracking!';
             } else {
-                gamesSummary.innerHTML = gameEntries.map(([id, g]) =>
-                    `<div>• <strong>${id.toUpperCase()}</strong>: ${g.plays} plays | Best Score: ${g.bestScore} | Best WPM: ${g.bestWpm} | Best Acc: ${g.bestAcc}%</div>`
-                ).join('');
+                gameEntries.forEach(([id, g]) => {
+                    const row = document.createElement('div');
+                    const title = document.createElement('strong');
+                    title.textContent = String(id).toUpperCase();
+                    row.appendChild(document.createTextNode('• '));
+                    row.appendChild(title);
+                    const plays = Number(g && g.plays) || 0;
+                    const bestScore = Number(g && g.bestScore) || 0;
+                    const bestWpm = Number(g && g.bestWpm) || 0;
+                    const bestAcc = Number(g && g.bestAcc) || 0;
+                    row.appendChild(document.createTextNode(`: ${plays} plays | Best Score: ${bestScore} | Best WPM: ${bestWpm} | Best Acc: ${bestAcc}%`));
+                    gamesSummary.appendChild(row);
+                });
             }
 
             const missedEl = document.getElementById('rep-missed-list');
@@ -558,12 +557,9 @@
             reportModal.setAttribute('aria-hidden', 'true');
         });
         document.getElementById('reset-profile-btn').addEventListener('click', () => {
-            if (confirm('Reset all Arcade stars, badges, and progress?')) {
+            const active = window.ArcadeProfile.getActiveUser();
+            if (confirm(`Reset all Arcade stars, badges, and progress for ${active}?`)) {
                 window.ArcadeProfile.resetProfile();
-                try {
-                    localStorage.removeItem('neonPlaneTypingStats');
-                    localStorage.removeItem('dinoTypingStats');
-                } catch {}
                 renderHub();
                 renderReportModal();
             }

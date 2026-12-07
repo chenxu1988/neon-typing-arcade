@@ -97,9 +97,14 @@ if (dbRes.status !== 0) {
 }
 
 // 3. Static parity & path checks across root index.html and all games/<slug>/
-validateHtmlPaths(path.join(rootDir, 'index.html'));
+const rootIndexPath = path.join(rootDir, 'index.html');
+validateHtmlPaths(rootIndexPath);
+const rootIndexHtml = fs.readFileSync(rootIndexPath, 'utf8');
+if (/\blocalStorage\b/.test(rootIndexHtml)) {
+    fail('index.html: direct localStorage usage found (route through shared/profile.js)');
+}
 
-const legacyLocalStorageAllowlist = new Set(['plane-game', 'dino-game']);
+const legacyLocalStorageAllowlist = new Set();
 const legacyNonIifeAllowlist = new Set([
     'astro-math',
     'dino-game',

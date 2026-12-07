@@ -3,6 +3,9 @@
 
     const PROFILE_KEY = 'arcadeProfile';
     const PROFILES_KEY = 'arcadeProfiles';
+    const LEGACY_PLANE_STATS_KEY = 'neonPlaneTypingStats';
+    const LEGACY_PLANE_CUSTOM_KEY = 'neonPlaneCustomWords';
+    const LEGACY_DINO_STATS_KEY = 'dinoTypingStats';
 
     const BADGE_CATALOG = [
         { id: 'first_flight', icon: '🚀', name: 'First Flight', desc: 'Complete a Neon Plane Typing run' },
@@ -55,6 +58,7 @@
             streak: { count: 0, lastPlayDate: null },
             sessions: { count: 0, lastPlayedAt: null },
             games: {},
+            gameData: {},
             missedLog: []
         };
     }
@@ -69,10 +73,81 @@
             sessions: { count: 0, lastPlayedAt: null, ...(parsed.sessions || {}) },
             equipped: { plane: null, dino: null, explorer: null, pizza: null, astro: null, science: null, life: null, castle: null, ...(parsed.equipped || {}) },
             games: parsed.games || {},
+            gameData: (parsed.gameData && typeof parsed.gameData === 'object') ? parsed.gameData : {},
             badges: Array.isArray(parsed.badges) ? parsed.badges : [],
             unlocks: Array.isArray(parsed.unlocks) ? parsed.unlocks : [],
             missedLog: Array.isArray(parsed.missedLog) ? parsed.missedLog : []
         };
+    }
+
+    function migrateLegacyGlobalKeys(store) {
+        let migrated = false;
+        try {
+            const rawPlaneStats = global.localStorage.getItem(LEGACY_PLANE_STATS_KEY);
+            const rawPlaneCustom = global.localStorage.getItem(LEGACY_PLANE_CUSTOM_KEY);
+            const rawDinoStats = global.localStorage.getItem(LEGACY_DINO_STATS_KEY);
+            if (!rawPlaneStats && !rawPlaneCustom && !rawDinoStats) return false;
+
+            const guest = normalizeProfile(store.users.Guest);
+
+            if (rawPlaneStats) {
+                try {
+                    const planeStats = JSON.parse(rawPlaneStats);
+                    if (planeStats && typeof planeStats === 'object') {
+                        const prevPlaneData = (guest.gameData.plane && typeof guest.gameData.plane === 'object') ? guest.gameData.plane : {};
+                        const prevSectors = (prevPlaneData.sectors && typeof prevPlaneData.sectors === 'object') ? prevPlaneData.sectors : {};
+                        guest.gameData.plane = {
+                            ...prevPlaneData,
+                            sectors: { ...planeStats, ...prevSectors }
+                        };
+                        const vals = Object.values(planeStats).filter(v => v && typeof v === 'object');
+                        const maxScore = vals.reduce((m, s) => Math.max(m, Number(s.highScore) || 0), 0);
+                        const maxWpm = vals.reduce((m, s) => Math.max(m, Number(s.bestWpm) || 0), 0);
+                        const maxAcc = vals.reduce((m, s) => Math.max(m, Number(s.bestAcc) || 0), 0);
+                        const prevGame = guest.games.plane || { plays: 0, bestScore: 0, bestWpm: 0, bestAcc: 0 };
+                        guest.games.plane = {
+                            plays: prevGame.plays || 0,
+                            bestScore: Math.max(prevGame.bestScore || 0, maxScore),
+                            bestWpm: Math.max(prevGame.bestWpm || 0, maxWpm),
+                            bestAcc: Math.max(prevGame.bestAcc || 0, maxAcc)
+                        };
+                    }
+                } catch {}
+                global.localStorage.removeItem(LEGACY_PLANE_STATS_KEY);
+                migrated = true;
+            }
+
+            if (rawPlaneCustom) {
+                const prevPlaneData = (guest.gameData.plane && typeof guest.gameData.plane === 'object') ? guest.gameData.plane : {};
+                if (!prevPlaneData.customWords) {
+                    guest.gameData.plane = { ...prevPlaneData, customWords: String(rawPlaneCustom) };
+                }
+                global.localStorage.removeItem(LEGACY_PLANE_CUSTOM_KEY);
+                migrated = true;
+            }
+
+            if (rawDinoStats) {
+                try {
+                    const dinoStats = JSON.parse(rawDinoStats);
+                    if (dinoStats && typeof dinoStats === 'object') {
+                        const prevGame = guest.games.dino || { plays: 0, bestScore: 0, bestWpm: 0, bestAcc: 0 };
+                        guest.games.dino = {
+                            plays: prevGame.plays || 0,
+                            bestScore: prevGame.bestScore || 0,
+                            bestWpm: Math.max(prevGame.bestWpm || 0, Number(dinoStats.bestWpm) || 0),
+                            bestAcc: Math.max(prevGame.bestAcc || 0, Number(dinoStats.bestAcc) || 0)
+                        };
+                    }
+                } catch {}
+                global.localStorage.removeItem(LEGACY_DINO_STATS_KEY);
+                migrated = true;
+            }
+
+            store.users.Guest = guest;
+        } catch {
+            // Ignore storage errors
+        }
+        return migrated;
     }
 
     function loadStore() {
@@ -84,13 +159,16 @@
                     const names = Object.keys(store.users);
                     const active = (store.activeUser && store.users[store.activeUser]) ? store.activeUser : (names[0] || 'Guest');
                     if (!store.users[active]) store.users[active] = createDefaultProfile();
-                    return { activeUser: active, users: store.users };
+                    const normalized = { activeUser: active, users: store.users };
+                    if (migrateLegacyGlobalKeys(normalized)) saveStore(normalized);
+                    return normalized;
                 }
             }
             // Migrate legacy single-user profile into Guest
             const legacyRaw = global.localStorage.getItem(PROFILE_KEY);
             const guestProfile = legacyRaw ? normalizeProfile(JSON.parse(legacyRaw)) : createDefaultProfile();
             const initStore = { activeUser: 'Guest', users: { Guest: guestProfile } };
+            migrateLegacyGlobalKeys(initStore);
             global.localStorage.setItem(PROFILES_KEY, JSON.stringify(initStore));
             return initStore;
         } catch {
@@ -175,7 +253,7 @@
     function updateStreak(profile) {
         const today = getLocalDateKey();
         const last = profile.streak.lastPlayDate;
-        if (last === today) return;
+        if (last === today) return false;
 
         if (last) {
             const yesterday = new Date();
@@ -189,7 +267,9 @@
 
         if (profile.streak.count >= 3 && !profile.badges.includes('streak_3')) {
             profile.badges.push('streak_3');
+            return true;
         }
+        return false;
     }
 
     function unlockBadgeInProfile(profile, badgeId) {
@@ -232,18 +312,22 @@
             wpm = 0,
             missedItems = [],
             bossDefeated = false,
-            badgeId = null
+            badgeId = null,
+            completed = true,
+            attempts = null
         } = options;
 
+        const hasAttempts = attempts === null ? true : Number(attempts) > 0;
+        const validRun = Boolean(completed) && hasAttempts;
+        const effectiveAcc = hasAttempts ? Math.max(0, Math.min(100, Number(accuracy) || 0)) : 0;
+
         const profile = loadProfile();
-        updateStreak(profile);
+        const streakBadgeUnlocked = updateStreak(profile);
 
         profile.sessions.count += 1;
         profile.sessions.lastPlayedAt = new Date().toISOString();
 
-        let starsEarned = 1;
-        if (accuracy >= 85) starsEarned += 1;
-        if (accuracy >= 95) starsEarned += 1;
+        const starsEarned = computeMasteryStars(effectiveAcc, validRun, attempts);
         profile.stars += starsEarned;
 
         const prevGame = profile.games[gameId] || { plays: 0, bestScore: 0, bestWpm: 0, bestAcc: 0 };
@@ -251,18 +335,35 @@
             plays: prevGame.plays + 1,
             bestScore: Math.max(prevGame.bestScore, score),
             bestWpm: Math.max(prevGame.bestWpm, wpm),
-            bestAcc: Math.max(prevGame.bestAcc, accuracy)
+            bestAcc: Math.max(prevGame.bestAcc, hasAttempts ? effectiveAcc : 0)
         };
 
         const newlyUnlocked = [];
-        if (badgeId && unlockBadgeInProfile(profile, badgeId)) newlyUnlocked.push(badgeId);
-        if (accuracy >= 95 && unlockBadgeInProfile(profile, 'sharp_shooter')) newlyUnlocked.push('sharp_shooter');
-        if (bossDefeated && unlockBadgeInProfile(profile, 'boss_slayer')) newlyUnlocked.push('boss_slayer');
+        if (streakBadgeUnlocked) newlyUnlocked.push('streak_3');
+        if (validRun && badgeId && unlockBadgeInProfile(profile, badgeId)) newlyUnlocked.push(badgeId);
+        if (validRun && effectiveAcc >= 95 && unlockBadgeInProfile(profile, 'sharp_shooter')) newlyUnlocked.push('sharp_shooter');
+        if (bossDefeated && hasAttempts && unlockBadgeInProfile(profile, 'boss_slayer')) newlyUnlocked.push('boss_slayer');
 
         logMissedItems(profile, gameId, missedItems);
         saveProfile(profile);
 
         return { starsEarned, newlyUnlocked, profile };
+    }
+
+    function getGameData(gameId, fallback = {}) {
+        const profile = loadProfile();
+        const data = profile.gameData && profile.gameData[gameId];
+        return (data !== undefined && data !== null) ? data : fallback;
+    }
+
+    function setGameData(gameId, value) {
+        const profile = loadProfile();
+        if (!profile.gameData || typeof profile.gameData !== 'object') {
+            profile.gameData = {};
+        }
+        profile.gameData[gameId] = value;
+        saveProfile(profile);
+        return value;
     }
 
     function awardStars(amount) {
@@ -315,8 +416,8 @@
         }
     }
 
-    function computeMasteryStars(accuracy, completed = true) {
-        if (!completed) return 0;
+    function computeMasteryStars(accuracy, completed = true, attempts = null) {
+        if (!completed || (attempts !== null && Number(attempts) <= 0)) return 0;
         const acc = Number(accuracy) || 0;
         if (acc >= 95) return 3;
         if (acc >= 80) return 2;
@@ -340,6 +441,8 @@
         exportProfileJSON,
         importProfileJSON,
         recordSession,
+        getGameData,
+        setGameData,
         awardStars,
         unlockBadge,
         purchaseItem,
