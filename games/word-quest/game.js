@@ -29,6 +29,7 @@ class QuestSoundManager extends window.ArcadeAudio.BaseSoundManager {
         const btn = document.getElementById('sound-toggle');
         btn.innerText = this.soundEnabled ? '🔊 Sound: On' : '🔇 Sound: Off';
         btn.classList.toggle('active', this.soundEnabled);
+        this.saveAudioPrefs();
         btn.blur();
     }
 
@@ -45,6 +46,7 @@ class QuestSoundManager extends window.ArcadeAudio.BaseSoundManager {
             btn.classList.remove('active');
             this.bgmController.stop();
         }
+        this.saveAudioPrefs();
         btn.blur();
     }
 
@@ -54,6 +56,7 @@ class QuestSoundManager extends window.ArcadeAudio.BaseSoundManager {
         btn.innerText = this.voiceEnabled ? '🗣️ Voice: On' : '🔇 Voice: Off';
         btn.classList.toggle('active', this.voiceEnabled);
         if (!this.voiceEnabled) this.stopSpeech();
+        this.saveAudioPrefs();
         btn.blur();
     }
 }
@@ -78,6 +81,8 @@ let currentQuestion = null;
 let currentQuestionLocked = false;
 let awaitingNext = false;
 let pausedAwaitingNext = false;
+let shieldActive = false;
+let fiftyFiftyUsedThisQ = false;
 let missedKeys = new Set();
 const practiceMissedMode = Boolean(window.ArcadeProfile && window.ArcadeProfile.getPracticeParam && window.ArcadeProfile.getPracticeParam());
 
@@ -94,6 +99,8 @@ const qCategory = document.getElementById('q-category');
 const qPrompt = document.getElementById('q-prompt');
 const qChoices = document.getElementById('q-choices');
 const qFeedback = document.getElementById('q-feedback');
+const relic5050Btn = document.getElementById('relic-5050-btn');
+const relicShieldBtn = document.getElementById('relic-shield-btn');
 
 function shuffleArray(arr) {
     const copy = [...arr];
@@ -142,6 +149,47 @@ function updateQuestHUD() {
     const acc = totalAttempts === 0 ? 100 : Math.max(0, Math.round(((totalAttempts - wrongAttempts) / totalAttempts) * 100));
     document.getElementById('acc-val').innerText = `${acc}%`;
     document.getElementById('relic-val').innerText = relics;
+    updateRelicButtons();
+}
+
+function updateRelicButtons() {
+    const canAct = gameActive && !gamePaused && !currentQuestionLocked && Boolean(currentQuestion);
+    if (relic5050Btn) {
+        relic5050Btn.disabled = !canAct || relics < 1 || fiftyFiftyUsedThisQ;
+    }
+    if (relicShieldBtn) {
+        relicShieldBtn.disabled = !canAct || relics < 1 || shieldActive;
+        relicShieldBtn.classList.toggle('active', shieldActive);
+        relicShieldBtn.innerText = shieldActive ? '🛡️ Shield Active!' : '🛡️ Bridge Shield (1 Relic)';
+    }
+}
+
+function useFiftyFifty() {
+    if (!gameActive || gamePaused || currentQuestionLocked || !currentQuestion || relics < 1 || fiftyFiftyUsedThisQ) return;
+    const wrongBtns = Array.from(qChoices.querySelectorAll('.choice-btn'))
+        .filter(b => !b.disabled && b.dataset.choice !== currentQuestion.answer);
+    if (wrongBtns.length < 2) return;
+    relics--;
+    fiftyFiftyUsedThisQ = true;
+    shuffleArray(wrongBtns).slice(0, 2).forEach(b => {
+        b.disabled = true;
+        b.style.opacity = '0.28';
+        b.style.textDecoration = 'line-through';
+    });
+    if (sounds.playAction) sounds.playAction('plank');
+    else sounds.playClick();
+    updateQuestHUD();
+    if (relic5050Btn) relic5050Btn.blur();
+}
+
+function useBridgeShield() {
+    if (!gameActive || gamePaused || currentQuestionLocked || !currentQuestion || relics < 1 || shieldActive) return;
+    relics--;
+    shieldActive = true;
+    if (sounds.playAction) sounds.playAction('plank');
+    else sounds.playClick();
+    updateQuestHUD();
+    if (relicShieldBtn) relicShieldBtn.blur();
 }
 
 function updatePracticeBanner() {
@@ -182,6 +230,7 @@ function loadNextQuestion() {
 
     currentQuestion = questQueue.shift();
     currentQuestionLocked = false;
+    fiftyFiftyUsedThisQ = false;
     awaitingNext = false;
     pausedAwaitingNext = false;
     qCategory.innerText = currentQuestion.retried ? `${currentQuestion.category} (RETRY)` : currentQuestion.category;
@@ -200,6 +249,7 @@ function loadNextQuestion() {
         qChoices.appendChild(btn);
     });
 
+    updateRelicButtons();
     sounds.speak(currentQuestion.prompt);
 }
 
@@ -241,11 +291,19 @@ function handleChoice(btn, choice) {
         });
         sounds.playError();
         wrongAttempts++;
-        streak = 0;
+        let shieldSaved = false;
+        if (shieldActive) {
+            shieldActive = false;
+            shieldSaved = true;
+        } else {
+            streak = 0;
+        }
         missedKeys.add(`${currentQuestion.key} — ${currentQuestion.answer}`);
         qFeedback.innerHTML = '';
         const msgSpan = document.createElement('span');
-        msgSpan.textContent = `❌ ${currentQuestion.explain}`;
+        msgSpan.textContent = shieldSaved
+            ? `🛡️ Bridge Shield protected your streak! ${currentQuestion.explain}`
+            : `❌ ${currentQuestion.explain}`;
         const nextBtn = document.createElement('button');
         nextBtn.type = 'button';
         nextBtn.className = 'next-explain-btn';
@@ -331,6 +389,8 @@ function startGame() {
     builtPlanks = 0;
     relics = 0;
     streak = 0;
+    shieldActive = false;
+    fiftyFiftyUsedThisQ = false;
     totalAttempts = 0;
     wrongAttempts = 0;
     missedKeys = new Set();
@@ -405,15 +465,19 @@ function togglePause() {
             scheduleNextQuestion(pendingNextQuestionRemainingMs || 150);
         }
     }
+    updateRelicButtons();
 }
 
 function finishQuest(completed = true) {
     gameActive = false;
     gamePaused = false;
+    shieldActive = false;
+    fiftyFiftyUsedThisQ = false;
     clearNextQuestionTimer();
     stopTimedRun();
     sounds.stopSpeech();
     sounds.bgmController.stop();
+    updateRelicButtons();
     if (completed) {
         sounds.playFanfare([523.25, 659.25, 783.99, 1046.5]);
     } else {
@@ -429,6 +493,7 @@ function finishQuest(completed = true) {
         isNewBest = completed && totalAttempts > 0 && score > (prev ? prev.bestScore : 0) && score > 0;
         const res = window.ArcadeProfile.recordSession({
             gameId: 'word_quest',
+            grade: gradeSelect ? gradeSelect.value : '3',
             accuracy: acc,
             score,
             wpm: 0,
@@ -482,10 +547,13 @@ function finishQuest(completed = true) {
 function returnToMenu() {
     gameActive = false;
     gamePaused = false;
+    shieldActive = false;
+    fiftyFiftyUsedThisQ = false;
     clearNextQuestionTimer();
     stopTimedRun();
     sounds.stopSpeech();
     sounds.bgmController.stop();
+    updateRelicButtons();
     pauseScreen.classList.remove('active');
     endScreen.classList.remove('active');
     updateQuestBanner();
@@ -525,6 +593,8 @@ document.getElementById('hud-pause-btn').addEventListener('click', (e) => { togg
 document.getElementById('voice-toggle').addEventListener('click', () => sounds.toggleVoice());
 document.getElementById('bgm-toggle').addEventListener('click', () => sounds.toggleBGM());
 document.getElementById('sound-toggle').addEventListener('click', () => sounds.toggleSound());
+if (relic5050Btn) relic5050Btn.addEventListener('click', useFiftyFifty);
+if (relicShieldBtn) relicShieldBtn.addEventListener('click', useBridgeShield);
 
 const urlGrade = window.ArcadeProfile && window.ArcadeProfile.getGradeParam ? window.ArcadeProfile.getGradeParam() : null;
 if (urlGrade && gradeSelect) {

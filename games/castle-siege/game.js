@@ -485,6 +485,7 @@
         if (window.ArcadeProfile) {
             const res = window.ArcadeProfile.recordSession({
                 gameId: 'castle_siege',
+                grade: els.gradeSelect ? els.gradeSelect.value : '3',
                 accuracy: acc,
                 score: state.score,
                 missedItems: state.missed.map(m => ({
@@ -657,6 +658,7 @@
         voiceBtn.classList.toggle('active', sound.voiceEnabled);
         voiceBtn.innerText = sound.voiceEnabled ? '🗣️ Voice: On' : '🔇 Voice: Off';
         if (!sound.voiceEnabled && sound.stopSpeech) sound.stopSpeech();
+        if (sound.saveAudioPrefs) sound.saveAudioPrefs();
     });
 
     const bgmBtn = document.getElementById('bgm-toggle');
@@ -666,6 +668,7 @@
         bgmBtn.innerText = sound.bgmEnabled ? '🎵 Music: On' : '🎵 Music: Off';
         if (sound.bgmEnabled && state.running && !state.paused && sound.bgmController) sound.bgmController.start();
         else if (!sound.bgmEnabled && sound.bgmController) sound.bgmController.stop();
+        if (sound.saveAudioPrefs) sound.saveAudioPrefs();
     });
 
     const soundBtn = document.getElementById('sound-toggle');
@@ -673,6 +676,7 @@
         sound.soundEnabled = !sound.soundEnabled;
         soundBtn.classList.toggle('active', sound.soundEnabled);
         soundBtn.innerText = sound.soundEnabled ? '🔊 Sound: On' : '🔇 Sound: Off';
+        if (sound.saveAudioPrefs) sound.saveAudioPrefs();
     });
 
     document.addEventListener('keydown', (e) => {

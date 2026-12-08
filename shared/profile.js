@@ -59,6 +59,7 @@
             sessions: { count: 0, lastPlayedAt: null },
             games: {},
             gameData: {},
+            mastery: {},
             missedLog: []
         };
     }
@@ -74,6 +75,7 @@
             equipped: { plane: null, dino: null, explorer: null, pizza: null, astro: null, science: null, life: null, castle: null, ...(parsed.equipped || {}) },
             games: parsed.games || {},
             gameData: (parsed.gameData && typeof parsed.gameData === 'object') ? parsed.gameData : {},
+            mastery: (parsed.mastery && typeof parsed.mastery === 'object') ? parsed.mastery : {},
             badges: Array.isArray(parsed.badges) ? parsed.badges : [],
             unlocks: Array.isArray(parsed.unlocks) ? parsed.unlocks : [],
             missedLog: Array.isArray(parsed.missedLog) ? parsed.missedLog : []
@@ -358,9 +360,27 @@
         return false;
     }
 
+    const MASTERY_ORDER = { bronze: 1, silver: 2, gold: 3 };
+
+    function computeMasteryRank(accuracy, completed = true, attempts = null) {
+        if (!completed || (attempts !== null && Number(attempts) <= 0)) return null;
+        const acc = Number(accuracy) || 0;
+        if (acc >= 95) return 'gold';
+        if (acc >= 85) return 'silver';
+        if (acc >= 70) return 'bronze';
+        return null;
+    }
+
+    function normalizeGradeKey(grade) {
+        if (grade === null || grade === undefined) return null;
+        const m = String(grade).match(/[345]/);
+        return m ? m[0] : null;
+    }
+
     function recordSession(options = {}) {
         const {
             gameId = 'unknown',
+            grade = null,
             accuracy = 0,
             score = 0,
             wpm = 0,
@@ -391,6 +411,17 @@
             bestWpm: Math.max(prevGame.bestWpm, wpm),
             bestAcc: Math.max(prevGame.bestAcc, hasAttempts ? effectiveAcc : 0)
         };
+
+        const gradeKey = normalizeGradeKey(grade);
+        const earnedRank = computeMasteryRank(effectiveAcc, validRun, attempts);
+        if (gradeKey && earnedRank) {
+            if (!profile.mastery || typeof profile.mastery !== 'object') profile.mastery = {};
+            if (!profile.mastery[gameId] || typeof profile.mastery[gameId] !== 'object') profile.mastery[gameId] = {};
+            const prevRank = profile.mastery[gameId][gradeKey];
+            if (!prevRank || (MASTERY_ORDER[earnedRank] || 0) > (MASTERY_ORDER[prevRank] || 0)) {
+                profile.mastery[gameId][gradeKey] = earnedRank;
+            }
+        }
 
         const newlyUnlocked = [];
         if (streakBadgeUnlocked) newlyUnlocked.push('streak_3');
@@ -461,6 +492,12 @@
         return profile;
     }
 
+    function getMasteryRanks(gameId) {
+        const profile = loadProfile();
+        const m = (profile.mastery && profile.mastery[gameId]) || {};
+        return { '3': m['3'] || null, '4': m['4'] || null, '5': m['5'] || null };
+    }
+
     function getGradeParam() {
         try {
             const g = new URLSearchParams(global.location.search).get('grade');
@@ -514,6 +551,8 @@
         getGradeParam,
         getPracticeParam,
         computeMasteryStars,
+        computeMasteryRank,
+        getMasteryRanks,
         resetProfile
     };
 })(window);

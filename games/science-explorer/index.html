@@ -16,6 +16,7 @@
             <div class="hud-item">🔬 DISCOVERIES: <span id="disc-val">0</span></div>
             <div class="hud-item" id="timed-hud" style="display:none;">⏱️ <span id="timed-val">120</span>s</div>
             <div class="hud-controls">
+                <button id="journal-btn" class="control-btn" type="button" title="Discovery Journal">📘 Journal</button>
                 <button id="voice-toggle" class="control-btn active" type="button">🗣️ Voice: On</button>
                 <button id="bgm-toggle" class="control-btn active" type="button">🎵 Music: On</button>
                 <button id="sound-toggle" class="control-btn active" type="button">🔊 Sound: On</button>
@@ -48,6 +49,13 @@
         <div id="start-screen" class="modal active">
             <h1 class="sci-title">🔬 SCIENCE EXPLORER</h1>
             <p class="subtitle">Drive the Science Rover across 10 checkpoints by solving visual STEM missions! Press <strong>1–4</strong> or click an answer.</p>
+            <div class="onboarding-strip">
+                <span class="goal-text">Goal: Drive Rover across 10 STEM checkpoints.</span>
+                <span><kbd class="key-badge">1–4</kbd> Answer</span>
+                <span><kbd class="key-badge">Click SVG</kbd> Diagram</span>
+                <span><kbd class="key-badge">Space</kbd> Next</span>
+                <span><kbd class="key-badge">Esc</kbd> Pause</span>
+            </div>
 
             <div class="selection-row">
                 <div class="selection-container">
@@ -100,6 +108,16 @@
             <div class="modal-actions">
                 <button id="restart-btn" class="sci-btn" type="button">PLAY AGAIN</button>
                 <button id="end-menu-btn" class="sci-btn secondary" type="button">MAIN MENU</button>
+            </div>
+        </div>
+
+        <!-- Discovery Journal Modal -->
+        <div id="journal-modal" class="modal">
+            <h1 class="sci-title">📘 DISCOVERY JOURNAL</h1>
+            <p id="journal-count" class="subtitle">0 STEM concepts discovered so far.</p>
+            <div id="journal-list" style="width:min(620px,92%);max-height:52vh;overflow-y:auto;display:grid;gap:8px;margin-bottom:16px;text-align:left;"></div>
+            <div class="modal-actions">
+                <button id="journal-close-btn" class="sci-btn" type="button">CLOSE JOURNAL</button>
             </div>
         </div>
     </div>

@@ -19,6 +19,7 @@ let activeLevelSentences = [];
 let charIndex = 0;
 let errors = 0;
 let totalTyped = 0;
+let keyStreak = 0;
 let startTime = null;
 let pausedAt = null;
 let totalPausedMs = 0;
@@ -32,6 +33,7 @@ const levelVal = document.getElementById('level-val');
 const stepVal = document.getElementById('step-val');
 const wpmVal = document.getElementById('wpm-val');
 const accuracyVal = document.getElementById('accuracy-val');
+const streakVal = document.getElementById('streak-val');
 const sentenceDisplay = document.getElementById('sentence-display');
 const dinoSprite = document.getElementById('dino-sprite');
 const gameBoard = document.getElementById('game-board');
@@ -87,6 +89,7 @@ class SoundManager extends window.ArcadeAudio.BaseSoundManager {
         const btn = document.getElementById('sound-toggle');
         btn.innerText = this.soundEnabled ? '🔊 Sound: On' : '🔇 Sound: Off';
         btn.classList.toggle('active', this.soundEnabled);
+        this.saveAudioPrefs();
         btn.blur();
     }
 
@@ -103,6 +106,7 @@ class SoundManager extends window.ArcadeAudio.BaseSoundManager {
             btn.classList.remove('active');
             this.bgmController.stop();
         }
+        this.saveAudioPrefs();
         btn.blur();
     }
 
@@ -112,6 +116,7 @@ class SoundManager extends window.ArcadeAudio.BaseSoundManager {
         btn.innerText = this.voiceEnabled ? '🗣️ Voice: On' : '🔇 Voice: Off';
         btn.classList.toggle('active', this.voiceEnabled);
         if (!this.voiceEnabled) this.stopSpeech();
+        this.saveAudioPrefs();
         btn.blur();
     }
 
@@ -256,10 +261,35 @@ function scheduleTransition(target, delayMs) {
     }, delayMs);
 }
 
+function clearStreakToasts() {
+    if (!confettiContainer) return;
+    confettiContainer.querySelectorAll('.streak-toast').forEach(el => el.remove());
+}
+
+function showStreakToast(count) {
+    if (!confettiContainer) return;
+    const toast = document.createElement('div');
+    toast.className = 'streak-toast';
+    toast.textContent = `🔥 ${count} STREAK!`;
+    toast.style.cssText = 'position:absolute;bottom:108px;left:' + (dinoSprite.style.left || '15%') + ';transform:translateX(-50%);padding:4px 12px;border-radius:999px;background:rgba(255,152,0,0.92);color:#1a1000;font-weight:900;font-size:0.9rem;letter-spacing:0.6px;box-shadow:0 4px 14px rgba(0,0,0,0.35);pointer-events:none;z-index:20;transition:transform 0.9s ease-out, opacity 0.9s ease-out;';
+    confettiContainer.appendChild(toast);
+    requestAnimationFrame(() => {
+        toast.style.transform = 'translate(-50%, -36px) scale(1.08)';
+        toast.style.opacity = '0';
+    });
+    setTimeout(() => toast.remove(), 950);
+
+    dinoSprite.classList.remove('dino-jump');
+    void dinoSprite.offsetWidth;
+    dinoSprite.classList.add('dino-jump');
+    if (sounds.playTone) sounds.playTone(880, 0.09, 'triangle', 0.07, 1320);
+}
+
 function startGame(drillWords = null) {
     clearTimeout(walkingTimeout);
     walkingTimeout = null;
     clearTransitionTimer();
+    clearStreakToasts();
     sounds.init();
     if (sounds.playGameStart) sounds.playGameStart('roar');
     applyDinoHat();
@@ -269,6 +299,7 @@ function startGame(drillWords = null) {
     currentSentenceIndex = 0;
     errors = 0;
     totalTyped = 0;
+    keyStreak = 0;
     startTime = null;
     pausedAt = null;
     totalPausedMs = 0;
@@ -278,6 +309,7 @@ function startGame(drillWords = null) {
 
     wpmVal.innerText = '0';
     accuracyVal.innerText = '100';
+    if (streakVal) streakVal.innerText = '0';
     startScreen.classList.remove('active');
     pauseScreen.classList.remove('active');
     victoryScreen.classList.remove('active');
@@ -338,7 +370,7 @@ let mashLockUntil = 0;
 function updateKeyCue() {
     const cueEl = document.getElementById('key-cue');
     if (!cueEl) return;
-    if (!gameActive || activeGrade !== 'grade3') {
+    if (!gameActive) {
         cueEl.style.display = 'none';
         return;
     }
@@ -413,6 +445,9 @@ function returnToMenu() {
     clearTimeout(walkingTimeout);
     walkingTimeout = null;
     clearTransitionTimer();
+    clearStreakToasts();
+    keyStreak = 0;
+    if (streakVal) streakVal.innerText = '0';
     gameActive = false;
     gamePaused = false;
     sounds.stopSpeech();
@@ -454,6 +489,11 @@ function handleKeyPress(e) {
 
     if (pressedChar === targetChar) {
         wrongStreak = 0;
+        keyStreak++;
+        if (streakVal) streakVal.innerText = keyStreak;
+        if (keyStreak === 10 || keyStreak === 25 || (keyStreak >= 50 && keyStreak % 50 === 0)) {
+            showStreakToast(keyStreak);
+        }
         sounds.playType();
         triggerWalking();
         spans[charIndex].classList.remove('char-current', 'char-wrong');
@@ -471,6 +511,8 @@ function handleKeyPress(e) {
         sounds.playError();
         errors++;
         wrongStreak++;
+        keyStreak = 0;
+        if (streakVal) streakVal.innerText = '0';
         spans[charIndex].classList.add('char-wrong');
         recordMissedWordAt(targetSentence, charIndex);
         if (wrongStreak >= 3) {
@@ -592,6 +634,9 @@ function showVictory(completed = true) {
     clearTransitionTimer();
     clearTimeout(walkingTimeout);
     walkingTimeout = null;
+    clearStreakToasts();
+    keyStreak = 0;
+    if (streakVal) streakVal.innerText = '0';
     stopTimedRun();
     sounds.bgmController.stop();
     sounds.stopSpeech();
@@ -613,6 +658,7 @@ function showVictory(completed = true) {
     if (window.ArcadeProfile && !practiceDrillMode) {
         const res = window.ArcadeProfile.recordSession({
             gameId: 'dino',
+            grade: activeGrade,
             accuracy: finalAcc,
             score: finalWpm * 10,
             wpm: finalWpm,

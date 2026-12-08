@@ -29,6 +29,7 @@ class SciSoundManager extends window.ArcadeAudio.BaseSoundManager {
         const btn = document.getElementById('sound-toggle');
         btn.innerText = this.soundEnabled ? '🔊 Sound: On' : '🔇 Sound: Off';
         btn.classList.toggle('active', this.soundEnabled);
+        this.saveAudioPrefs();
         btn.blur();
     }
 
@@ -45,6 +46,7 @@ class SciSoundManager extends window.ArcadeAudio.BaseSoundManager {
             btn.classList.remove('active');
             this.bgmController.stop();
         }
+        this.saveAudioPrefs();
         btn.blur();
     }
 
@@ -54,6 +56,7 @@ class SciSoundManager extends window.ArcadeAudio.BaseSoundManager {
         btn.innerText = this.voiceEnabled ? '🗣️ Voice: On' : '🔇 Voice: Off';
         btn.classList.toggle('active', this.voiceEnabled);
         if (!this.voiceEnabled) this.stopSpeech();
+        this.saveAudioPrefs();
         btn.blur();
     }
 }
@@ -63,12 +66,48 @@ const sounds = new SciSoundManager();
 // Question bank loaded from db/science-bank.js
 const SCIENCE_BANK = window.ArcadeDB.scienceBank;
 
+function getDiagramFocusLabel(q) {
+    const text = String((q && q.prompt) || '').toLowerCase();
+    if (q.topic === 'solar') {
+        return /(orbit|gravity|axis|tilt|season|spin|day|year)/.test(text)
+            ? 'Focus: Orbits & Motion'
+            : 'Focus: Orbits & Planets';
+    }
+    if (q.topic === 'foodchain') {
+        return /(sun|photo|chlorophyll|energy|light)/.test(text)
+            ? 'Focus: Energy Flow'
+            : 'Focus: Ecosystem Roles';
+    }
+    if (q.topic === 'watercycle') {
+        return /(cloud|vapor|rain|snow|cool|warm|leaf|leaves)/.test(text)
+            ? 'Focus: Phase Change'
+            : 'Focus: Water Cycle Stages';
+    }
+    if (q.topic === 'matter') {
+        return /(heat|melt|freez|chemical|mix|new substance|rust|bak)/.test(text)
+            ? 'Focus: Phase & Change'
+            : 'Focus: Particle Packing';
+    }
+    return /(conductor|insulator|copper|plastic|rubber|wood|safe)/.test(text)
+        ? 'Focus: Conductors & Safety'
+        : 'Focus: Complete Loop';
+}
+
+function renderFocusPill(label, cx = 110) {
+    return `<g pointer-events="none">
+        <rect x="${cx - 72}" y="4" width="144" height="18" rx="9" fill="rgba(0,229,255,0.16)" stroke="#00e5ff" stroke-width="1"/>
+        <text x="${cx}" y="16" fill="#e0f7fa" font-size="9" text-anchor="middle" font-weight="bold">${label}</text>
+    </g>`;
+}
+
 function renderScienceDiagram(q) {
+    const focusLabel = getDiagramFocusLabel(q);
     const hotspotHint = q.interactive
         ? '<text x="110" y="155" fill="#76ff03" font-size="9.5" text-anchor="middle" font-weight="bold">👆 TIP: CLICK DIAGRAM OR PICK 1–4</text>'
         : '';
     if (q.topic === 'solar') {
         return `<svg viewBox="0 0 220 160">
+            ${renderFocusPill(focusLabel, 110)}
             <circle cx="42" cy="80" r="26" fill="#ffca28" class="svg-hotspot" data-choice="Sun" style="cursor:pointer"/>
             <ellipse cx="110" cy="80" rx="58" ry="26" fill="none" stroke="#4dd0e1" stroke-dasharray="4 4"/>
             <ellipse cx="122" cy="80" rx="88" ry="44" fill="none" stroke="#80deea" stroke-dasharray="4 4"/>
@@ -82,32 +121,35 @@ function renderScienceDiagram(q) {
     }
     if (q.topic === 'foodchain') {
         return `<svg viewBox="0 0 240 160">
-            <circle cx="34" cy="40" r="18" fill="#ffca28" class="svg-hotspot" data-choice="Sun" style="cursor:pointer"/>
-            <text x="34" y="45" font-size="18" text-anchor="middle" pointer-events="none">☀️</text>
-            <text x="65" y="45" fill="#76ff03" font-size="18">→</text>
-            <text x="102" y="48" font-size="24" text-anchor="middle" class="svg-hotspot" data-choice="Producers" style="cursor:pointer">🌿</text>
-            <text x="132" y="45" fill="#76ff03" font-size="18">→</text>
-            <text x="166" y="48" font-size="24" text-anchor="middle" class="svg-hotspot" data-choice="Herbivore" style="cursor:pointer">🐇</text>
-            <text x="195" y="45" fill="#76ff03" font-size="18">→</text>
-            <text x="220" y="48" font-size="22" text-anchor="middle" class="svg-hotspot" data-choice="Apex predator" style="cursor:pointer">🦅</text>
-            <text x="120" y="110" fill="#80deea" font-size="13" text-anchor="middle" font-weight="bold">ENERGY FLOW IN ECOSYSTEM</text>
-            ${q.interactive ? '<text x="120" y="140" fill="#76ff03" font-size="9.5" text-anchor="middle" font-weight="bold">👆 CLICK ORGANISM OR PICK 1–4</text>' : ''}
+            ${renderFocusPill(focusLabel, 120)}
+            <circle cx="34" cy="56" r="18" fill="#ffca28" class="svg-hotspot" data-choice="Sun" style="cursor:pointer"/>
+            <text x="34" y="61" font-size="18" text-anchor="middle" pointer-events="none">☀️</text>
+            <text x="65" y="61" fill="#76ff03" font-size="18">→</text>
+            <text x="102" y="64" font-size="24" text-anchor="middle" class="svg-hotspot" data-choice="Producers" style="cursor:pointer">🌿</text>
+            <text x="132" y="61" fill="#76ff03" font-size="18">→</text>
+            <text x="166" y="64" font-size="24" text-anchor="middle" class="svg-hotspot" data-choice="Herbivore" style="cursor:pointer">🐇</text>
+            <text x="195" y="61" fill="#76ff03" font-size="18">→</text>
+            <text x="220" y="64" font-size="22" text-anchor="middle" class="svg-hotspot" data-choice="Apex predator" style="cursor:pointer">🦅</text>
+            <text x="120" y="114" fill="#80deea" font-size="13" text-anchor="middle" font-weight="bold">ENERGY FLOW IN ECOSYSTEM</text>
+            ${q.interactive ? '<text x="120" y="142" fill="#76ff03" font-size="9.5" text-anchor="middle" font-weight="bold">👆 CLICK ORGANISM OR PICK 1–4</text>' : ''}
         </svg>`;
     }
     if (q.topic === 'watercycle') {
         return `<svg viewBox="0 0 220 160">
-            <circle cx="38" cy="34" r="16" fill="#ffca28"/>
+            ${renderFocusPill(focusLabel, 110)}
+            <circle cx="38" cy="40" r="14" fill="#ffca28"/>
             <rect x="0" y="125" width="220" height="35" fill="#0288d1" rx="6" class="svg-hotspot" data-choice="Collection" style="cursor:pointer"/>
-            <ellipse cx="145" cy="40" rx="34" ry="16" fill="#eceff1" class="svg-hotspot" data-choice="Condensation" style="cursor:pointer"/>
-            <path d="M55 118 Q62 82 95 55" stroke="#ffca28" stroke-width="5" fill="none" stroke-dasharray="4 3" class="svg-hotspot" data-choice="Evaporation" style="cursor:pointer"/>
-            <text x="62" y="92" fill="#ffca28" font-size="10">UP</text>
-            <path d="M145 58 L145 112" stroke="#4fc3f7" stroke-width="5" stroke-dasharray="5 3" class="svg-hotspot" data-choice="Precipitation" style="cursor:pointer"/>
-            <text x="165" y="92" fill="#81d4fa" font-size="10">RAIN</text>
+            <ellipse cx="145" cy="46" rx="34" ry="15" fill="#eceff1" class="svg-hotspot" data-choice="Condensation" style="cursor:pointer"/>
+            <path d="M55 118 Q62 84 95 60" stroke="#ffca28" stroke-width="5" fill="none" stroke-dasharray="4 3" class="svg-hotspot" data-choice="Evaporation" style="cursor:pointer"/>
+            <text x="62" y="94" fill="#ffca28" font-size="10">UP</text>
+            <path d="M145 63 L145 112" stroke="#4fc3f7" stroke-width="5" stroke-dasharray="5 3" class="svg-hotspot" data-choice="Precipitation" style="cursor:pointer"/>
+            <text x="165" y="94" fill="#81d4fa" font-size="10">RAIN</text>
             <text x="110" y="147" fill="#fff" font-size="11" text-anchor="middle" pointer-events="none">WATER CYCLE</text>
         </svg>`;
     }
     if (q.topic === 'matter') {
         return `<svg viewBox="0 0 220 160">
+            ${renderFocusPill(focusLabel, 110)}
             <g class="svg-hotspot" data-choice="Solid" style="cursor:pointer">
                 <rect x="14" y="34" width="56" height="72" rx="6" fill="transparent" stroke="#00e5ff" stroke-width="2"/>
                 <circle cx="30" cy="84" r="6" fill="#76ff03"/><circle cx="44" cy="84" r="6" fill="#76ff03"/><circle cx="58" cy="84" r="6" fill="#76ff03"/>
@@ -129,6 +171,7 @@ function renderScienceDiagram(q) {
         </svg>`;
     }
     return `<svg viewBox="0 0 220 160">
+        ${renderFocusPill(focusLabel, 110)}
         <rect x="35" y="45" width="150" height="72" rx="10" fill="none" stroke="#ffca28" stroke-width="4" class="svg-hotspot" data-choice="Closed (complete loop)" style="cursor:pointer"/>
         <rect x="24" y="64" width="22" height="34" rx="4" fill="#ef5350" class="svg-hotspot" data-choice="Battery" style="cursor:pointer"/>
         <text x="35" y="85" fill="#fff" font-size="10" text-anchor="middle" pointer-events="none">+</text>
@@ -170,6 +213,105 @@ const qTopic = document.getElementById('q-topic');
 const qPrompt = document.getElementById('q-prompt');
 const qChoices = document.getElementById('q-choices');
 const qFeedback = document.getElementById('q-feedback');
+const journalModal = document.getElementById('journal-modal');
+const journalCount = document.getElementById('journal-count');
+const journalList = document.getElementById('journal-list');
+let journalOpen = false;
+let pausedByJournal = false;
+
+function recordDiscovery(q) {
+    if (!window.ArcadeProfile || !window.ArcadeProfile.getGameData || !window.ArcadeProfile.setGameData || !q || !q.key) return;
+    const data = window.ArcadeProfile.getGameData('science_explorer', { discovered: [] });
+    const list = Array.isArray(data.discovered) ? [...data.discovered] : [];
+    const targetKey = String(q.key).trim().toLowerCase();
+    if (list.some(item => item && String(item.key || '').trim().toLowerCase() === targetKey)) return;
+    list.push({
+        key: q.key,
+        topic: q.label || q.topic || 'STEM',
+        explain: q.explain || ''
+    });
+    window.ArcadeProfile.setGameData('science_explorer', { ...data, discovered: list });
+}
+
+function renderJournal() {
+    if (!journalList || !journalCount) return;
+    const data = (window.ArcadeProfile && window.ArcadeProfile.getGameData)
+        ? window.ArcadeProfile.getGameData('science_explorer', { discovered: [] })
+        : { discovered: [] };
+    const list = Array.isArray(data.discovered) ? data.discovered : [];
+    journalCount.innerText = `${list.length} STEM concept${list.length === 1 ? '' : 's'} discovered!`;
+    journalList.innerHTML = '';
+    if (list.length === 0) {
+        const empty = document.createElement('div');
+        empty.style.cssText = 'padding:14px;border-radius:12px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.16);color:#b2ebf2;text-align:center;';
+        empty.textContent = 'Answer STEM questions correctly to log discoveries in your Journal!';
+        journalList.appendChild(empty);
+        return;
+    }
+    list.slice().reverse().forEach(entry => {
+        const card = document.createElement('div');
+        card.style.cssText = 'padding:10px 14px;border-radius:12px;background:rgba(0,229,255,0.08);border:1px solid rgba(0,229,255,0.32);';
+        const head = document.createElement('div');
+        head.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;';
+        const title = document.createElement('strong');
+        title.style.color = '#ffca28';
+        title.textContent = entry.key || 'Concept';
+        const badge = document.createElement('span');
+        badge.style.cssText = 'font-size:0.74rem;font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(118,255,3,0.16);color:#76ff03;';
+        badge.textContent = entry.topic || 'STEM';
+        head.appendChild(title);
+        head.appendChild(badge);
+        const desc = document.createElement('div');
+        desc.style.cssText = 'font-size:0.86rem;color:#e0f7fa;line-height:1.35;';
+        desc.textContent = entry.explain || '';
+        card.appendChild(head);
+        card.appendChild(desc);
+        journalList.appendChild(card);
+    });
+}
+
+function openJournal() {
+    if (journalOpen) {
+        closeJournal(true);
+        return;
+    }
+    journalOpen = true;
+    if (gameActive && !gamePaused) {
+        pausedByJournal = true;
+        gamePaused = true;
+        pausedAwaitingNext = awaitingNext;
+        awaitingNext = false;
+        if (nextQuestionTimer) {
+            clearTimeout(nextQuestionTimer);
+            nextQuestionTimer = null;
+            pendingNextQuestionRemainingMs = Math.max(150, pendingNextQuestionRemainingMs - (Date.now() - pendingNextQuestionStartedAt));
+        }
+        sounds.stopSpeech();
+        sounds.bgmController.stop();
+    }
+    renderJournal();
+    if (journalModal) journalModal.classList.add('active');
+}
+
+function closeJournal(resumeIfPaused = true) {
+    if (!journalOpen) return;
+    journalOpen = false;
+    if (journalModal) journalModal.classList.remove('active');
+    if (pausedByJournal) {
+        pausedByJournal = false;
+        if (resumeIfPaused && gameActive && gamePaused) {
+            gamePaused = false;
+            if (sounds.bgmEnabled) sounds.bgmController.start();
+            if (pausedAwaitingNext) {
+                awaitingNext = true;
+                pausedAwaitingNext = false;
+            }
+            if (pendingNextQuestion) {
+                scheduleNextQuestion(pendingNextQuestionRemainingMs || 150);
+            }
+        }
+    }
+}
 
 function shuffle(arr) {
     const copy = [...arr];
@@ -305,6 +447,7 @@ function handleAnswer(btn, choice) {
         if (window.ArcadeProfile && window.ArcadeProfile.clearMissedItem) {
             window.ArcadeProfile.clearMissedItem('science_explorer', currentQ.key);
         }
+        recordDiscovery(currentQ);
         stopsDone++;
         streak++;
         let pts = currentQ.retried ? 50 : 100;
@@ -393,6 +536,7 @@ function scheduleNextQuestion(delayMs) {
 }
 
 function startGame() {
+    closeJournal(false);
     clearNextQuestionTimer();
     sounds.init();
     if (sounds.playGameStart) sounds.playGameStart('sonar');
@@ -476,6 +620,10 @@ function startTimedRun() {
 }
 
 function togglePause() {
+    if (journalOpen) {
+        closeJournal(true);
+        return;
+    }
     if (!gameActive) return;
     gamePaused = !gamePaused;
     if (gamePaused) {
@@ -503,6 +651,7 @@ function togglePause() {
 }
 
 function finishExpedition(completed = true) {
+    closeJournal(false);
     gameActive = false;
     gamePaused = false;
     clearNextQuestionTimer();
@@ -524,6 +673,7 @@ function finishExpedition(completed = true) {
         isNewBest = completed && totalAttempts > 0 && score > (prev ? prev.bestScore : 0) && score > 0;
         const res = window.ArcadeProfile.recordSession({
             gameId: 'science_explorer',
+            grade: gradeSelect ? gradeSelect.value : '3',
             accuracy: acc,
             score,
             wpm: 0,
@@ -575,6 +725,7 @@ function finishExpedition(completed = true) {
 }
 
 function returnToMenu() {
+    closeJournal(false);
     gameActive = false;
     gamePaused = false;
     clearNextQuestionTimer();
@@ -588,6 +739,11 @@ function returnToMenu() {
 }
 
 window.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && journalOpen) {
+        e.preventDefault();
+        closeJournal(true);
+        return;
+    }
     if (!gameActive) return;
     if (e.key === 'Escape') {
         e.preventDefault();
@@ -620,6 +776,10 @@ document.getElementById('hud-pause-btn').addEventListener('click', (e) => { togg
 document.getElementById('voice-toggle').addEventListener('click', () => sounds.toggleVoice());
 document.getElementById('bgm-toggle').addEventListener('click', () => sounds.toggleBGM());
 document.getElementById('sound-toggle').addEventListener('click', () => sounds.toggleSound());
+const journalBtn = document.getElementById('journal-btn');
+if (journalBtn) journalBtn.addEventListener('click', (e) => { openJournal(); e.currentTarget.blur(); });
+const journalCloseBtn = document.getElementById('journal-close-btn');
+if (journalCloseBtn) journalCloseBtn.addEventListener('click', () => closeJournal(true));
 
 const urlGrade = window.ArcadeProfile && window.ArcadeProfile.getGradeParam ? window.ArcadeProfile.getGradeParam() : null;
 if (urlGrade && gradeSelect) {

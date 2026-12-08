@@ -29,6 +29,7 @@ class PizzaSoundManager extends window.ArcadeAudio.BaseSoundManager {
         const btn = document.getElementById('sound-toggle');
         btn.innerText = this.soundEnabled ? '🔊 Sound: On' : '🔇 Sound: Off';
         btn.classList.toggle('active', this.soundEnabled);
+        this.saveAudioPrefs();
         btn.blur();
     }
 
@@ -45,6 +46,7 @@ class PizzaSoundManager extends window.ArcadeAudio.BaseSoundManager {
             btn.classList.remove('active');
             this.bgmController.stop();
         }
+        this.saveAudioPrefs();
         btn.blur();
     }
 
@@ -57,6 +59,7 @@ class PizzaSoundManager extends window.ArcadeAudio.BaseSoundManager {
             btn.blur();
         }
         if (!this.voiceEnabled) this.stopSpeech();
+        this.saveAudioPrefs();
     }
 }
 
@@ -661,6 +664,7 @@ function finishShift(rushExpired = false) {
         isNewBest = score > (prev ? prev.bestScore : 0) && score > 0;
         window.ArcadeProfile.recordSession({
             gameId: 'fraction_dash',
+            grade: gradeSelect ? gradeSelect.value : '3',
             accuracy: acc,
             score,
             wpm: 0,

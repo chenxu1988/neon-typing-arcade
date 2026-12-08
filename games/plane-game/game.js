@@ -336,6 +336,7 @@ class SoundManager extends window.ArcadeAudio.BaseSoundManager {
             btn.innerText = '🔇 Sound: Off';
             btn.classList.remove('active');
         }
+        this.saveAudioPrefs();
         btn.blur();
     }
 
@@ -352,6 +353,7 @@ class SoundManager extends window.ArcadeAudio.BaseSoundManager {
             btn.classList.remove('active');
             this.bgmController.stop();
         }
+        this.saveAudioPrefs();
         btn.blur();
     }
 
@@ -366,6 +368,7 @@ class SoundManager extends window.ArcadeAudio.BaseSoundManager {
             btn.classList.remove('active');
             this.stopSpeech();
         }
+        this.saveAudioPrefs();
         btn.blur();
     }
 
@@ -2041,8 +2044,10 @@ function endGame(isVictory = false) {
     practiceMissedBtn.style.display = lastMissedWords.length > 0 ? 'inline-block' : 'none';
 
     if (window.ArcadeProfile && !practiceDrillMode) {
+        const sectorGrade = activeSector === 'grade3' ? '3' : activeSector === 'grade4' ? '4' : activeSector === 'grade5' ? '5' : null;
         window.ArcadeProfile.recordSession({
             gameId: 'plane',
+            grade: sectorGrade,
             accuracy: runAcc,
             score,
             wpm: runWpm,

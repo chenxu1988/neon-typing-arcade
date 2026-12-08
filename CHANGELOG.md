@@ -4,6 +4,19 @@ All notable releases and completed milestones for **LAUSD Grade 3+ Educational A
 
 ---
 
+## v1.4.0 — Onboarding, Mastery Ranks & Gameplay Juice
+
+- **`T7.7` (Onboarding Strips & Per-Grade Mastery Ranks — `specs/onboarding-mastery-juice/`):**
+  - Added reusable `.onboarding-strip` and `<kbd class="key-badge">` tokens in `shared/ui.css` and a tailored 1-line Goal + key-controls strip to all 8 start screens (`plane-game`, `dino-game`, `astro-math`, `word-quest`, `fraction-dash`, `science-explorer`, `life-math`, `castle-siege`).
+  - Extended `shared/profile.js` with per-grade Mastery Ranks (`Bronze` >= 70%, `Silver` >= 85%, `Gold` >= 95%, monotonic upgrade, gated on `completed && attempts > 0`), wired `grade` reporting from all 8 games, and rendered `G3 / G4 / G5` medal chips (`🥉`/`🥈`/`🥇`) on every Hub card and in the Parent/Teacher Report modal (`index.html`).
+- **`T7.12` (Gameplay & Audio Polish — `specs/onboarding-mastery-juice/`):**
+  - **Word Quest:** Made Relics spendable via **🔮 50/50 Hint (1 Relic)** and **🛡️ Bridge Shield (1 Relic)** with clean state reset on restart/exit.
+  - **Science Explorer:** Added a persistent per-player **📘 Discovery Journal** modal (`ArcadeProfile.getGameData('science_explorer')`) and non-spoiling sub-concept focus pills on SVG diagrams.
+  - **Dinosaur Adventure:** Added a live `🔥 Streak` counter with `10!`/`25!`/`50!` milestone toast juice + dino bounce, and enabled Shift/punctuation key hints across Grades 3–5.
+  - **Shared Audio (`shared/audio.js`):** Routed `ChiptuneSequencer` through a master `GainNode` to duck BGM to 25% during Web Speech TTS (auto-restored on end/error/`stopSpeech()`) and persisted audio toggle preferences via `ArcadeProfile` across all 8 games.
+
+---
+
 ## v1.3.0 — Grade 4–5 Depth & Pedagogy Review Loop
 
 - **`T7.6b` (Science Explorer Grade 4–5 Expansion):** Expanded `db/science-bank.js` Grade 4 (100 items, 20/topic) and Grade 5 (100 items, 20/topic) pools with verified `interactive: true` SVG hotspots (350 total items across Grades 3–5).

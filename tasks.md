@@ -7,16 +7,7 @@
 
 ---
 
-## v1.4.0 — Onboarding, Mastery & Gameplay Juice *(Next Up)*
-
-| ID | Linear | Priority | Status | Task | Spec |
-|----|--------|----------|--------|------|------|
-| `T7.7` | `—` | `P1` | `TODO` | Add 1-line Goal + Key-badge onboarding strip (`[1-4]`, `[Enter]`, `[Tab]`, `[Esc]`) to all 8 start screens + Grade Mastery Ranks (`Bronze`/`Silver`/`Gold` per game+grade) in `shared/profile.js` & `index.html` | *use `spec-driven`* |
-| `T7.12` | `—` | `P2` | `TODO` | Gameplay & audio polish: make `word-quest` Relics active (50/50 hint or shield), add `science-explorer` Discovery Journal + question-matched SVGs, add `dino-game` streak juice & G4–G5 key hints, persist audio toggles & duck BGM during TTS in `shared/audio.js` | *use `spec-driven`* |
-
----
-
-## Future Games & Architecture Backlog
+## Future Games & Architecture Backlog *(Next Up)*
 
 | ID | Linear | Priority | Status | Task | Spec |
 |----|--------|----------|--------|------|------|

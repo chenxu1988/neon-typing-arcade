@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dinosaur Adventure Typing</title>
+    <link rel="stylesheet" href="../../shared/ui.css">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -13,6 +14,7 @@
             <div class="stat">Step: <span id="step-val">1</span>/4</div>
             <div class="stat">WPM: <span id="wpm-val">0</span></div>
             <div class="stat">Acc: <span id="accuracy-val">100</span>%</div>
+            <div class="stat">🔥 Streak: <span id="streak-val">0</span></div>
             <div class="stat" id="timed-hud" style="display:none;">⏱️ <span id="timed-val">120</span>s</div>
             <div class="sound-controls">
                 <button id="voice-toggle" class="control-btn active" title="Toggle Read-Aloud">🗣️ Voice: On</button>
@@ -58,6 +60,12 @@
         <div id="start-screen" class="modal active">
             <h1 class="modal-title">🦕 DINOSAUR TYPING ADVENTURE</h1>
             <p class="modal-subtitle">Help Rex journey across 5 prehistoric biomes! Type each sentence accurately to reach the goal treats. Press <strong>ESC</strong> anytime to pause.</p>
+            <div class="onboarding-strip">
+                <span class="goal-text">Goal: Type sentences cleanly across 5 prehistoric biomes.</span>
+                <span><kbd class="key-badge">Type</kbd> Letters</span>
+                <span><kbd class="key-badge">Shift</kbd> Capitals</span>
+                <span><kbd class="key-badge">Esc</kbd> Pause</span>
+            </div>
             <div class="grade-picker">
                 <label for="grade-select" class="grade-label">CHOOSE GRADE &amp; THEME:</label>
                 <select id="grade-select" class="dino-select">

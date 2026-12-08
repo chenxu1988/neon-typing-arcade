@@ -18,10 +18,27 @@
             this.step = 0;
             this.timerId = null;
             this.ctx = null;
+            this.masterGain = null;
+            this.ducked = false;
         }
 
         setContext(ctx) {
             this.ctx = ctx;
+            if (ctx && typeof ctx.createGain === 'function') {
+                this.masterGain = ctx.createGain();
+                this.masterGain.gain.setValueAtTime(this.ducked ? 0.25 : 1.0, ctx.currentTime);
+                this.masterGain.connect(ctx.destination);
+            }
+        }
+
+        setDucking(isDucked) {
+            this.ducked = Boolean(isDucked);
+            if (this.ctx && this.masterGain) {
+                const now = this.ctx.currentTime;
+                const target = this.ducked ? 0.25 : 1.0;
+                this.masterGain.gain.cancelScheduledValues(now);
+                this.masterGain.gain.setTargetAtTime(target, now, 0.08);
+            }
         }
 
         setTracks(tracks, defaultTrack = null) {
@@ -76,7 +93,7 @@
             gain.gain.setValueAtTime(volume, now);
             gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
             osc.connect(gain);
-            gain.connect(this.ctx.destination);
+            gain.connect(this.masterGain || this.ctx.destination);
             osc.start(now);
             osc.stop(now + duration);
         }
@@ -93,7 +110,7 @@
                 gain.gain.setValueAtTime(0.08, now);
                 gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
                 osc.connect(gain);
-                gain.connect(this.ctx.destination);
+                gain.connect(this.masterGain || this.ctx.destination);
                 osc.start(now);
                 osc.stop(now + 0.09);
             } else {
@@ -102,7 +119,7 @@
                 gain.gain.setValueAtTime(0.012, now);
                 gain.gain.exponentialRampToValueAtTime(0.001, now + 0.025);
                 osc.connect(gain);
-                gain.connect(this.ctx.destination);
+                gain.connect(this.masterGain || this.ctx.destination);
                 osc.start(now);
                 osc.stop(now + 0.025);
             }
@@ -136,8 +153,11 @@
     }
 
     function speakText(text, options = {}) {
-        const { enabled = true, force = false, lang = 'en-US', rate = 0.94, pitch = 1.05, volume = 1.0 } = options;
-        if ((!enabled && !force) || !('speechSynthesis' in global) || !text) return;
+        const { enabled = true, force = false, lang = 'en-US', rate = 0.94, pitch = 1.05, volume = 1.0, onStart = null, onEnd = null } = options;
+        if ((!enabled && !force) || !('speechSynthesis' in global) || !text) {
+            if (typeof onEnd === 'function') onEnd();
+            return;
+        }
         try {
             global.speechSynthesis.cancel();
             const utter = new SpeechSynthesisUtterance(text);
@@ -145,9 +165,19 @@
             utter.rate = rate;
             utter.pitch = pitch;
             utter.volume = volume;
+            let ended = false;
+            const finish = () => {
+                if (ended) return;
+                ended = true;
+                if (typeof onEnd === 'function') onEnd();
+            };
+            utter.onstart = () => { if (typeof onStart === 'function') onStart(); };
+            utter.onend = finish;
+            utter.onerror = finish;
+            if (typeof onStart === 'function') onStart();
             global.speechSynthesis.speak(utter);
         } catch {
-            // Ignore restricted speech synthesis errors
+            if (typeof onEnd === 'function') onEnd();
         }
     }
 
@@ -170,6 +200,58 @@
             this._startSfxUntil = 0;
             this._pendingSpeakTimer = null;
             this.bgmController = new ChiptuneSequencer(tracks, defaultTrack);
+            this.loadAudioPrefs();
+            if (typeof setTimeout === 'function') {
+                setTimeout(() => this.syncAudioButtons(), 0);
+            }
+        }
+
+        loadAudioPrefs() {
+            try {
+                if (global.ArcadeProfile && typeof global.ArcadeProfile.getGameData === 'function') {
+                    const prefs = global.ArcadeProfile.getGameData('audioPrefs', null);
+                    if (prefs && typeof prefs === 'object') {
+                        if (typeof prefs.soundEnabled === 'boolean') this.soundEnabled = prefs.soundEnabled;
+                        if (typeof prefs.bgmEnabled === 'boolean') this.bgmEnabled = prefs.bgmEnabled;
+                        if (typeof prefs.voiceEnabled === 'boolean') this.voiceEnabled = prefs.voiceEnabled;
+                    }
+                }
+            } catch {
+                // Ignore storage errors
+            }
+        }
+
+        saveAudioPrefs() {
+            try {
+                if (global.ArcadeProfile && typeof global.ArcadeProfile.setGameData === 'function') {
+                    global.ArcadeProfile.setGameData('audioPrefs', {
+                        soundEnabled: Boolean(this.soundEnabled),
+                        bgmEnabled: Boolean(this.bgmEnabled),
+                        voiceEnabled: Boolean(this.voiceEnabled)
+                    });
+                }
+            } catch {
+                // Ignore storage errors
+            }
+        }
+
+        syncAudioButtons() {
+            if (!global.document) return;
+            const soundBtn = global.document.getElementById('sound-toggle');
+            if (soundBtn) {
+                soundBtn.innerText = this.soundEnabled ? '🔊 Sound: On' : '🔇 Sound: Off';
+                soundBtn.classList.toggle('active', this.soundEnabled);
+            }
+            const bgmBtn = global.document.getElementById('bgm-toggle');
+            if (bgmBtn) {
+                bgmBtn.innerText = this.bgmEnabled ? '🎵 Music: On' : '🎵 Music: Off';
+                bgmBtn.classList.toggle('active', this.bgmEnabled);
+            }
+            const voiceBtn = global.document.getElementById('voice-toggle');
+            if (voiceBtn) {
+                voiceBtn.innerText = this.voiceEnabled ? '🗣️ Voice: On' : '🔇 Voice: Off';
+                voiceBtn.classList.toggle('active', this.voiceEnabled);
+            }
         }
 
         init() {
@@ -201,7 +283,7 @@
             gain.gain.setValueAtTime(volume, now);
             gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
             osc.connect(gain);
-            gain.connect(this.ctx.destination);
+            gain.connect(this.masterGain || this.ctx.destination);
             osc.start(now);
             osc.stop(now + duration);
         }
@@ -351,7 +433,19 @@
                 clearTimeout(this._pendingSpeakTimer);
                 this._pendingSpeakTimer = null;
             }
-            const opts = { ...extraOptions, enabled: this.voiceEnabled, force };
+            const opts = {
+                ...extraOptions,
+                enabled: this.voiceEnabled,
+                force,
+                onStart: () => {
+                    if (this.bgmController) this.bgmController.setDucking(true);
+                    if (typeof extraOptions.onStart === 'function') extraOptions.onStart();
+                },
+                onEnd: () => {
+                    if (this.bgmController) this.bgmController.setDucking(false);
+                    if (typeof extraOptions.onEnd === 'function') extraOptions.onEnd();
+                }
+            };
             const delay = !force ? Math.max(0, this._startSfxUntil - Date.now()) : 0;
             if (delay > 0) {
                 this._pendingSpeakTimer = setTimeout(() => {
@@ -368,6 +462,7 @@
                 clearTimeout(this._pendingSpeakTimer);
                 this._pendingSpeakTimer = null;
             }
+            if (this.bgmController) this.bgmController.setDucking(false);
             stopSpeech();
         }
     }

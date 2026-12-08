@@ -249,3 +249,75 @@
     transform: translateY(-1px);
     background: rgba(0, 240, 255, 0.32);
 }
+
+/* T7.7 Start-Screen Onboarding Strip & Grade Mastery Rank Badges */
+.onboarding-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin: 0 auto 14px;
+    padding: 8px 14px;
+    max-width: 680px;
+    border-radius: 12px;
+    background: rgba(0, 240, 255, 0.08);
+    border: 1px solid rgba(0, 240, 255, 0.3);
+    font-size: 0.84rem;
+    color: #e2e8f0;
+    line-height: 1.4;
+}
+
+.onboarding-strip .goal-text {
+    font-weight: 700;
+    color: #fde68a;
+}
+
+.key-badge {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.76rem;
+    font-weight: 800;
+    color: #0b0718;
+    background: linear-gradient(180deg, #f8fafc, #cbd5e1);
+    border: 1px solid #94a3b8;
+    box-shadow: 0 2px 0 #475569;
+    margin: 0 2px;
+}
+
+.mastery-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 2px;
+}
+
+.mastery-chip {
+    font-size: 0.75rem;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #94a3b8;
+}
+
+.mastery-chip.rank-bronze {
+    background: rgba(205, 127, 50, 0.18);
+    border-color: rgba(205, 127, 50, 0.6);
+    color: #f3c694;
+}
+
+.mastery-chip.rank-silver {
+    background: rgba(203, 213, 225, 0.18);
+    border-color: rgba(203, 213, 225, 0.65);
+    color: #e2e8f0;
+}
+
+.mastery-chip.rank-gold {
+    background: rgba(255, 215, 0, 0.2);
+    border-color: rgba(255, 215, 0, 0.75);
+    color: #fde047;
+}

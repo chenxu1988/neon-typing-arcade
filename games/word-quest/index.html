@@ -35,6 +35,10 @@
             <!-- Question Card -->
             <div id="question-card" class="question-card">
                 <div id="q-category" class="q-category">CONTEXT CLUES</div>
+                <div class="relic-actions" style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:6px 0 10px;">
+                    <button id="relic-5050-btn" class="control-btn" type="button" disabled>🔮 50/50 Hint (1 Relic)</button>
+                    <button id="relic-shield-btn" class="control-btn" type="button" disabled>🛡️ Bridge Shield (1 Relic)</button>
+                </div>
                 <div id="q-prompt" class="q-prompt" title="Click to hear question">Press Start to begin your Word Quest!</div>
                 <div id="q-choices" class="q-choices"></div>
                 <div id="q-feedback" class="q-feedback"></div>
@@ -45,6 +49,12 @@
         <div id="start-screen" class="modal active">
             <h1 class="quest-title">📖 WORD QUEST</h1>
             <p class="subtitle">Cross the sky-bridge by solving Context Clues, Synonyms &amp; Antonyms, Parts of Speech, and Prefixes/Suffixes! Press <strong>1–4</strong> or click an answer.</p>
+            <div class="onboarding-strip">
+                <span class="goal-text">Goal: Cross 10 sky-bridge planks to the Relic Temple.</span>
+                <span><kbd class="key-badge">1–4</kbd> Answer</span>
+                <span><kbd class="key-badge">Space</kbd> Next</span>
+                <span><kbd class="key-badge">Esc</kbd> Pause</span>
+            </div>
 
             <div class="selection-row">
                 <div class="selection-container">

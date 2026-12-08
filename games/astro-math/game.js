@@ -29,6 +29,7 @@ class MathSoundManager extends window.ArcadeAudio.BaseSoundManager {
         const btn = document.getElementById('sound-toggle');
         btn.innerText = this.soundEnabled ? '🔊 Sound: On' : '🔇 Sound: Off';
         btn.classList.toggle('active', this.soundEnabled);
+        this.saveAudioPrefs();
         btn.blur();
     }
 
@@ -45,6 +46,7 @@ class MathSoundManager extends window.ArcadeAudio.BaseSoundManager {
             btn.classList.remove('active');
             this.bgmController.stop();
         }
+        this.saveAudioPrefs();
         btn.blur();
     }
 
@@ -57,6 +59,7 @@ class MathSoundManager extends window.ArcadeAudio.BaseSoundManager {
             btn.blur();
         }
         if (!this.voiceEnabled) this.stopSpeech();
+        this.saveAudioPrefs();
     }
 }
 
@@ -628,8 +631,11 @@ function endGame() {
     if (window.ArcadeProfile) {
         const prev = window.ArcadeProfile.loadProfile().games.astro_math;
         isNewBest = score > (prev ? prev.bestScore : 0) && score > 0;
+        const topicVal = topicSelect ? topicSelect.value : 'multiply';
+        const topicGrade = topicVal === 'multiply' ? '3' : topicVal === 'orderops' ? '5' : '4';
         window.ArcadeProfile.recordSession({
             gameId: 'astro_math',
+            grade: topicGrade,
             accuracy: acc,
             score,
             wpm: 0,

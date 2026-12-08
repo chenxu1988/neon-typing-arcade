@@ -282,6 +282,7 @@
             <h2>🌌 Neon Plane Typing</h2>
             <p>Lock onto incoming alien fleets across 3 stages, defeat unique Bosses, trigger Slow-Mo &amp; Shields, and drill LAUSD or custom spelling lists.</p>
             <div id="plane-best" class="stats-pill">TOP SCORE: 0 PTS</div>
+            <div id="plane-mastery" class="mastery-row"></div>
             <div class="play-cta">LAUNCH MISSION →</div>
         </a>
 
@@ -297,6 +298,7 @@
             <h2>🦕 Dinosaur Adventure Typing</h2>
             <p>Guide Rex through 5 prehistoric biomes by typing sentences accurately, with AI-illustrated scenery, sentence read-aloud, and confetti celebrations.</p>
             <div id="dino-best" class="stats-pill">BEST: 0 WPM</div>
+            <div id="dino-mastery" class="mastery-row"></div>
             <div class="play-cta">START ADVENTURE →</div>
         </a>
 
@@ -310,6 +312,7 @@
             <h2>🧮 Astro Math Defense</h2>
             <p>Blast falling math meteors with Multiplication, Division, Add/Sub, and Order of Operations, plus visual grouping hints and the Calculator Mothership Boss.</p>
             <div id="math-best" class="stats-pill">TOP SCORE: 0 PTS</div>
+            <div id="math-mastery" class="mastery-row"></div>
             <div class="play-cta">LAUNCH DEFENSE →</div>
         </a>
 
@@ -323,6 +326,7 @@
             <h2>📖 Word Quest</h2>
             <p>Build the sky-bridge by solving Context Clues, Synonyms &amp; Antonyms, Parts of Speech, and Prefixes/Suffixes with read-aloud and relic rewards.</p>
             <div id="quest-best" class="stats-pill">TOP SCORE: 0 PTS</div>
+            <div id="quest-mastery" class="mastery-row"></div>
             <div class="play-cta">BEGIN QUEST →</div>
         </a>
 
@@ -336,6 +340,7 @@
             <h2>🍕 Fraction Pizza Dash</h2>
             <p>Slice and serve visual fraction orders, build equivalent fractions, and compare fraction sizes before the kitchen timer runs out.</p>
             <div id="pizza-best" class="stats-pill">TOP SCORE: 0 PTS</div>
+            <div id="pizza-mastery" class="mastery-row"></div>
             <div class="play-cta">OPEN KITCHEN →</div>
         </a>
 
@@ -349,6 +354,7 @@
             <h2>🔬 Science Explorer</h2>
             <p>Drive the Science Rover across Solar System, Food Chains, Water Cycle, Matter, and Circuits missions with live STEM diagrams.</p>
             <div id="sci-best" class="stats-pill">TOP SCORE: 0 PTS</div>
+            <div id="sci-mastery" class="mastery-row"></div>
             <div class="play-cta">LAUNCH ROVER →</div>
         </a>
 
@@ -362,6 +368,7 @@
             <h2>⏰ Time, Money &amp; Area Dash</h2>
             <p>Read analog clocks, build exact coin amounts &amp; change, and construct Area/Perimeter shapes on the interactive unit-square grid.</p>
             <div id="life-best" class="stats-pill">TOP SCORE: 0 PTS</div>
+            <div id="life-mastery" class="mastery-row"></div>
             <div class="play-cta">START DASH →</div>
         </a>
 
@@ -377,6 +384,7 @@
             <h2>🏰 Castle Siege</h2>
             <p>Answer History, Geography &amp; Civics questions in 30s waves to summon Knights, clash with Raiders, and topple the Raider Keep!</p>
             <div id="castle-best" class="stats-pill">TOP SCORE: 0 PTS</div>
+            <div id="castle-mastery" class="mastery-row"></div>
             <div class="play-cta">DEFEND CASTLE →</div>
         </a>
     </div>
@@ -508,7 +516,35 @@
             const castleStats = profile.games.castle_siege || { bestScore: 0, bestAcc: 0 };
             document.getElementById('castle-best').innerText = `TOP SCORE: ${castleStats.bestScore} PTS | ${castleStats.bestAcc}% ACC`;
 
+            const MASTERY_CARDS = [
+                ['plane', 'plane-mastery'],
+                ['dino', 'dino-mastery'],
+                ['astro_math', 'math-mastery'],
+                ['word_quest', 'quest-mastery'],
+                ['fraction_dash', 'pizza-mastery'],
+                ['science_explorer', 'sci-mastery'],
+                ['life_math', 'life-mastery'],
+                ['castle_siege', 'castle-mastery']
+            ];
+            MASTERY_CARDS.forEach(([gameId, elId]) => renderMasteryRow(document.getElementById(elId), gameId));
+
             renderPracticeLauncher(document.getElementById('hub-practice-banner'), profile.missedLog || [], true);
+        }
+
+        const RANK_MEDAL = { bronze: '🥉', silver: '🥈', gold: '🥇' };
+
+        function renderMasteryRow(container, gameId) {
+            if (!container || !window.ArcadeProfile || !window.ArcadeProfile.getMasteryRanks) return;
+            const ranks = window.ArcadeProfile.getMasteryRanks(gameId);
+            container.innerHTML = '';
+            ['3', '4', '5'].forEach(g => {
+                const rank = ranks[g];
+                const chip = document.createElement('span');
+                chip.className = `mastery-chip${rank ? ` rank-${rank}` : ''}`;
+                chip.textContent = rank ? `G${g} ${RANK_MEDAL[rank]}` : `G${g} —`;
+                chip.title = rank ? `Grade ${g}: ${rank.toUpperCase()} Mastery` : `Grade ${g}: Complete a run with 70%+ accuracy to earn a medal`;
+                container.appendChild(chip);
+            });
         }
 
         const PRACTICE_GAME_MAP = {
@@ -572,7 +608,9 @@
                     const bestScore = Number(g && g.bestScore) || 0;
                     const bestWpm = Number(g && g.bestWpm) || 0;
                     const bestAcc = Number(g && g.bestAcc) || 0;
-                    row.appendChild(document.createTextNode(`: ${plays} plays | Best Score: ${bestScore} | Best WPM: ${bestWpm} | Best Acc: ${bestAcc}%`));
+                    const ranks = window.ArcadeProfile.getMasteryRanks ? window.ArcadeProfile.getMasteryRanks(id) : {};
+                    const rankStr = ['3', '4', '5'].filter(gr => ranks[gr]).map(gr => `G${gr} ${RANK_MEDAL[ranks[gr]]}`).join(' ');
+                    row.appendChild(document.createTextNode(`: ${plays} plays | Best Score: ${bestScore} | Best WPM: ${bestWpm} | Best Acc: ${bestAcc}%${rankStr ? ` | ${rankStr}` : ''}`));
                     gamesSummary.appendChild(row);
                 });
             }

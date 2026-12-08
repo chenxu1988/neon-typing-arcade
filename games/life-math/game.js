@@ -29,6 +29,7 @@ class LifeSoundManager extends window.ArcadeAudio.BaseSoundManager {
         const btn = document.getElementById('sound-toggle');
         btn.innerText = this.soundEnabled ? '🔊 Sound: On' : '🔇 Sound: Off';
         btn.classList.toggle('active', this.soundEnabled);
+        this.saveAudioPrefs();
         btn.blur();
     }
 
@@ -45,6 +46,7 @@ class LifeSoundManager extends window.ArcadeAudio.BaseSoundManager {
             btn.classList.remove('active');
             this.bgmController.stop();
         }
+        this.saveAudioPrefs();
         btn.blur();
     }
 
@@ -57,6 +59,7 @@ class LifeSoundManager extends window.ArcadeAudio.BaseSoundManager {
             btn.blur();
         }
         if (!this.voiceEnabled) this.stopSpeech();
+        this.saveAudioPrefs();
     }
 }
 
@@ -662,6 +665,7 @@ function finishDash(completed = true) {
         isNewBest = completed && totalAttempts > 0 && score > (prev ? prev.bestScore : 0) && score > 0;
         const res = window.ArcadeProfile.recordSession({
             gameId: 'life_math',
+            grade: gradeSelect ? gradeSelect.value : '3',
             accuracy: acc,
             score,
             wpm: 0,
