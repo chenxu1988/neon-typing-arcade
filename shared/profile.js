@@ -18,7 +18,8 @@
         { id: 'science_whiz', icon: '🔬', name: 'Science Whiz', desc: 'Complete a Science Explorer expedition' },
         { id: 'time_master', icon: '⏰', name: 'Time & Money Pro', desc: 'Complete a Time, Money & Area Dash run' },
         { id: 'castle_hero', icon: '🏰', name: 'Castle Defender', desc: 'Win a Castle Siege battle' },
-        { id: 'streak_3', icon: '🔥', name: '3-Day Streak', desc: 'Play on 3 consecutive days' }
+        { id: 'streak_3', icon: '🔥', name: '3-Day Streak', desc: 'Play on 3 consecutive days' },
+        { id: 'daily_hero', icon: '🌟', name: 'Daily Hero', desc: 'Complete all 3 Daily Quests in one day' }
     ];
 
     const SHOP_ITEMS = [
@@ -42,11 +43,90 @@
         { id: 'castle_dragon', category: 'castle', icon: '🐉', name: 'Dragon Banner', cost: 7 }
     ];
 
+    const DAILY_QUEST_REWARD = 2;
+    const DAILY_CHEST_BONUS = 3;
+
+    const DAILY_QUEST_POOLS = {
+        0: [
+            { id: 'ela_plane', slot: 0, subject: 'ela', title: 'Neon Plane Run', desc: 'Complete a Neon Plane Typing run', targetGame: 'plane', targetGames: ['plane'], minAcc: 0, reward: DAILY_QUEST_REWARD },
+            { id: 'ela_dino', slot: 0, subject: 'ela', title: 'Dino Adventure Run', desc: 'Complete a Dinosaur Adventure run', targetGame: 'dino', targetGames: ['dino'], minAcc: 0, reward: DAILY_QUEST_REWARD },
+            { id: 'ela_word_quest', slot: 0, subject: 'ela', title: 'Word Quest Run', desc: 'Complete a Word Quest run', targetGame: 'word_quest', targetGames: ['word_quest'], minAcc: 0, reward: DAILY_QUEST_REWARD },
+            { id: 'ela_acc_85', slot: 0, subject: 'ela', title: 'ELA Sharp Focus', desc: 'Finish any ELA or Typing game with 85%+ accuracy', targetGame: null, targetGames: ['plane', 'dino', 'word_quest'], minAcc: 85, reward: DAILY_QUEST_REWARD }
+        ],
+        1: [
+            { id: 'math_astro', slot: 1, subject: 'math', title: 'Astro Math Defense', desc: 'Complete an Astro Math Defense run', targetGame: 'astro_math', targetGames: ['astro_math'], minAcc: 0, reward: DAILY_QUEST_REWARD },
+            { id: 'math_fraction', slot: 1, subject: 'math', title: 'Fraction Pizza Dash', desc: 'Complete a Fraction Pizza Dash run', targetGame: 'fraction_dash', targetGames: ['fraction_dash'], minAcc: 0, reward: DAILY_QUEST_REWARD },
+            { id: 'math_life', slot: 1, subject: 'math', title: 'Time, Money & Area', desc: 'Complete a Time, Money & Area Dash run', targetGame: 'life_math', targetGames: ['life_math'], minAcc: 0, reward: DAILY_QUEST_REWARD },
+            { id: 'math_acc_85', slot: 1, subject: 'math', title: 'Math Accuracy Star', desc: 'Finish any Math game with 85%+ accuracy', targetGame: null, targetGames: ['astro_math', 'fraction_dash', 'life_math'], minAcc: 85, reward: DAILY_QUEST_REWARD }
+        ],
+        2: [
+            { id: 'stem_science', slot: 2, subject: 'stem', title: 'Science Expedition', desc: 'Complete a Science Explorer run', targetGame: 'science_explorer', targetGames: ['science_explorer'], minAcc: 0, reward: DAILY_QUEST_REWARD },
+            { id: 'stem_castle', slot: 2, subject: 'stem', title: 'Castle Siege Battle', desc: 'Complete a Castle Siege run', targetGame: 'castle_siege', targetGames: ['castle_siege'], minAcc: 0, reward: DAILY_QUEST_REWARD },
+            { id: 'any_acc_90', slot: 2, subject: 'any', title: 'Precision Master', desc: 'Finish any game with 90%+ accuracy', targetGame: null, targetGames: null, minAcc: 90, reward: DAILY_QUEST_REWARD },
+            { id: 'any_acc_95', slot: 2, subject: 'any', title: 'Sharp Shooter Run', desc: 'Finish any game with 95%+ accuracy', targetGame: null, targetGames: null, minAcc: 95, reward: DAILY_QUEST_REWARD }
+        ]
+    };
+
     function getLocalDateKey(date = new Date()) {
         const y = date.getFullYear();
         const m = String(date.getMonth() + 1).padStart(2, '0');
         const d = String(date.getDate()).padStart(2, '0');
         return `${y}-${m}-${d}`;
+    }
+
+    function diffCalendarDays(fromKey, toKey) {
+        const a = String(fromKey || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        const b = String(toKey || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (!a || !b) return null;
+        const fromMs = Date.UTC(Number(a[1]), Number(a[2]) - 1, Number(a[3]));
+        const toMs = Date.UTC(Number(b[1]), Number(b[2]) - 1, Number(b[3]));
+        return Math.round((toMs - fromMs) / 86400000);
+    }
+
+    function getISOWeekKey(date = new Date()) {
+        const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+        const dayNum = d.getUTCDay() || 7;
+        d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+        const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+        const weekNo = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+        return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+    }
+
+    function hashString(str) {
+        let h = 2166136261;
+        const s = String(str || '');
+        for (let i = 0; i < s.length; i++) {
+            h ^= s.charCodeAt(i);
+            h = Math.imul(h, 16777619);
+        }
+        return h >>> 0;
+    }
+
+    function createDefaultDailyQuests() {
+        return { date: null, quests: [], bonusClaimed: false };
+    }
+
+    function normalizeDailyQuests(raw) {
+        if (!raw || typeof raw !== 'object') return createDefaultDailyQuests();
+        const quests = Array.isArray(raw.quests)
+            ? raw.quests.filter(q => q && typeof q === 'object' && q.id).map(q => ({
+                id: String(q.id),
+                slot: Number(q.slot) || 0,
+                subject: q.subject ? String(q.subject) : 'any',
+                title: String(q.title || ''),
+                desc: String(q.desc || ''),
+                targetGame: q.targetGame ? String(q.targetGame) : null,
+                targetGames: Array.isArray(q.targetGames) ? q.targetGames.map(String) : null,
+                minAcc: Math.max(0, Number(q.minAcc) || 0),
+                reward: Math.max(0, Number(q.reward) || DAILY_QUEST_REWARD),
+                done: Boolean(q.done)
+            }))
+            : [];
+        return {
+            date: raw.date ? String(raw.date) : null,
+            quests,
+            bonusClaimed: Boolean(raw.bonusClaimed)
+        };
     }
 
     function createDefaultProfile() {
@@ -55,8 +135,10 @@
             badges: [],
             unlocks: [],
             equipped: { plane: null, dino: null, explorer: null, pizza: null, astro: null, science: null, life: null, castle: null },
-            streak: { count: 0, lastPlayDate: null },
+            streak: { count: 0, lastPlayDate: null, graceWeek: null },
             sessions: { count: 0, lastPlayedAt: null },
+            questsCompleted: 0,
+            dailyQuests: createDefaultDailyQuests(),
             games: {},
             gameData: {},
             mastery: {},
@@ -70,8 +152,10 @@
         return {
             ...base,
             ...parsed,
-            streak: { count: 0, lastPlayDate: null, ...(parsed.streak || {}) },
+            streak: { count: 0, lastPlayDate: null, graceWeek: null, ...(parsed.streak || {}) },
             sessions: { count: 0, lastPlayedAt: null, ...(parsed.sessions || {}) },
+            questsCompleted: Math.max(0, Number(parsed.questsCompleted) || 0),
+            dailyQuests: normalizeDailyQuests(parsed.dailyQuests),
             equipped: { plane: null, dino: null, explorer: null, pizza: null, astro: null, science: null, life: null, castle: null, ...(parsed.equipped || {}) },
             games: parsed.games || {},
             gameData: (parsed.gameData && typeof parsed.gameData === 'object') ? parsed.gameData : {},
@@ -252,16 +336,26 @@
         }
     }
 
-    function updateStreak(profile) {
-        const today = getLocalDateKey();
+    function updateStreak(profile, now = new Date()) {
+        const today = getLocalDateKey(now);
         const last = profile.streak.lastPlayDate;
         if (last === today) return false;
 
         if (last) {
-            const yesterday = new Date();
-            yesterday.setDate(yesterday.getDate() - 1);
-            const yesterdayKey = getLocalDateKey(yesterday);
-            profile.streak.count = (last === yesterdayKey) ? profile.streak.count + 1 : 1;
+            const gap = diffCalendarDays(last, today);
+            if (gap === 1) {
+                profile.streak.count = (profile.streak.count || 0) + 1;
+            } else if (gap === 2) {
+                const currentWeek = getISOWeekKey(now);
+                if (profile.streak.graceWeek !== currentWeek) {
+                    profile.streak.count = (profile.streak.count || 0) + 1;
+                    profile.streak.graceWeek = currentWeek;
+                } else {
+                    profile.streak.count = 1;
+                }
+            } else {
+                profile.streak.count = 1;
+            }
         } else {
             profile.streak.count = 1;
         }
@@ -272,6 +366,109 @@
             return true;
         }
         return false;
+    }
+
+    function getStreakGraceStatus(now = new Date()) {
+        const profile = loadProfile();
+        const currentWeek = getISOWeekKey(now);
+        const usedThisWeek = Boolean(profile.streak && profile.streak.graceWeek === currentWeek);
+        return {
+            graceWeek: profile.streak ? profile.streak.graceWeek : null,
+            currentWeek,
+            usedThisWeek,
+            available: !usedThisWeek
+        };
+    }
+
+    function ensureDailyQuests(profile, userName, now = new Date()) {
+        const today = getLocalDateKey(now);
+        if (
+            profile.dailyQuests &&
+            profile.dailyQuests.date === today &&
+            Array.isArray(profile.dailyQuests.quests) &&
+            profile.dailyQuests.quests.length === 3
+        ) {
+            return false;
+        }
+        const quests = [0, 1, 2].map(slot => {
+            const pool = DAILY_QUEST_POOLS[slot];
+            const idx = hashString(`${userName}:${today}:slot${slot}`) % pool.length;
+            const tpl = pool[idx];
+            return {
+                ...tpl,
+                targetGames: Array.isArray(tpl.targetGames) ? [...tpl.targetGames] : null,
+                done: false
+            };
+        });
+        profile.dailyQuests = {
+            date: today,
+            quests,
+            bonusClaimed: false
+        };
+        return true;
+    }
+
+    function getDailyQuests(now = new Date()) {
+        const store = loadStore();
+        const activeUser = store.activeUser;
+        const profile = normalizeProfile(store.users[activeUser]);
+        if (ensureDailyQuests(profile, activeUser, now)) {
+            store.users[activeUser] = profile;
+            saveStore(store);
+        }
+        const dq = profile.dailyQuests;
+        const completedCount = dq.quests.filter(q => q.done).length;
+        return {
+            date: dq.date,
+            quests: dq.quests.map(q => ({ ...q, targetGames: Array.isArray(q.targetGames) ? [...q.targetGames] : null })),
+            bonusClaimed: Boolean(dq.bonusClaimed),
+            completedCount,
+            totalCount: dq.quests.length
+        };
+    }
+
+    function evaluateDailyQuests(profile, gameId, effectiveAcc, validRun) {
+        const completedQuests = [];
+        let questStarsEarned = 0;
+        let dailyChestAwarded = false;
+        let dailyHeroUnlocked = false;
+
+        if (!validRun || !profile.dailyQuests || !Array.isArray(profile.dailyQuests.quests)) {
+            return { questStarsEarned, dailyChestAwarded, dailyHeroUnlocked, completedQuests };
+        }
+
+        profile.dailyQuests.quests.forEach(q => {
+            if (!q || q.done) return;
+            let gameMatch = true;
+            if (q.targetGame) {
+                gameMatch = q.targetGame === gameId;
+            } else if (Array.isArray(q.targetGames) && q.targetGames.length > 0) {
+                gameMatch = q.targetGames.includes(gameId);
+            }
+            const accMatch = effectiveAcc >= (Number(q.minAcc) || 0);
+            if (gameMatch && accMatch) {
+                q.done = true;
+                const reward = Math.max(0, Number(q.reward) || DAILY_QUEST_REWARD);
+                profile.stars += reward;
+                questStarsEarned += reward;
+                profile.questsCompleted = (profile.questsCompleted || 0) + 1;
+                completedQuests.push(q.id);
+            }
+        });
+
+        if (
+            !profile.dailyQuests.bonusClaimed &&
+            profile.dailyQuests.quests.length === 3 &&
+            profile.dailyQuests.quests.every(q => q.done)
+        ) {
+            profile.dailyQuests.bonusClaimed = true;
+            profile.stars += DAILY_CHEST_BONUS;
+            questStarsEarned += DAILY_CHEST_BONUS;
+            dailyChestAwarded = true;
+            dailyHeroUnlocked = unlockBadgeInProfile(profile, 'daily_hero');
+        }
+
+        return { questStarsEarned, dailyChestAwarded, dailyHeroUnlocked, completedQuests };
     }
 
     function unlockBadgeInProfile(profile, badgeId) {
@@ -388,18 +585,23 @@
             bossDefeated = false,
             badgeId = null,
             completed = true,
-            attempts = null
+            attempts = null,
+            now = new Date()
         } = options;
 
+        const sessionDate = now instanceof Date ? now : new Date(now);
         const hasAttempts = attempts === null ? true : Number(attempts) > 0;
         const validRun = Boolean(completed) && hasAttempts;
         const effectiveAcc = hasAttempts ? Math.max(0, Math.min(100, Number(accuracy) || 0)) : 0;
 
-        const profile = loadProfile();
-        const streakBadgeUnlocked = updateStreak(profile);
+        const store = loadStore();
+        const activeUser = store.activeUser;
+        const profile = normalizeProfile(store.users[activeUser]);
+        const streakBadgeUnlocked = updateStreak(profile, sessionDate);
+        ensureDailyQuests(profile, activeUser, sessionDate);
 
         profile.sessions.count += 1;
-        profile.sessions.lastPlayedAt = new Date().toISOString();
+        profile.sessions.lastPlayedAt = sessionDate.toISOString();
 
         const starsEarned = computeMasteryStars(effectiveAcc, validRun, attempts);
         profile.stars += starsEarned;
@@ -423,16 +625,27 @@
             }
         }
 
+        const questResult = evaluateDailyQuests(profile, gameId, effectiveAcc, validRun);
+
         const newlyUnlocked = [];
         if (streakBadgeUnlocked) newlyUnlocked.push('streak_3');
+        if (questResult.dailyHeroUnlocked) newlyUnlocked.push('daily_hero');
         if (validRun && badgeId && unlockBadgeInProfile(profile, badgeId)) newlyUnlocked.push(badgeId);
         if (validRun && effectiveAcc >= 95 && unlockBadgeInProfile(profile, 'sharp_shooter')) newlyUnlocked.push('sharp_shooter');
         if (bossDefeated && hasAttempts && unlockBadgeInProfile(profile, 'boss_slayer')) newlyUnlocked.push('boss_slayer');
 
         logMissedItems(profile, gameId, missedItems);
-        saveProfile(profile);
+        store.users[activeUser] = normalizeProfile(profile);
+        saveStore(store);
 
-        return { starsEarned, newlyUnlocked, profile };
+        return {
+            starsEarned,
+            questStarsEarned: questResult.questStarsEarned,
+            dailyChestAwarded: questResult.dailyChestAwarded,
+            completedQuests: questResult.completedQuests,
+            newlyUnlocked,
+            profile: store.users[activeUser]
+        };
     }
 
     function getGameData(gameId, fallback = {}) {
@@ -540,6 +753,10 @@
         exportProfileJSON,
         importProfileJSON,
         recordSession,
+        getDailyQuests,
+        getStreakGraceStatus,
+        getLocalDateKey,
+        getISOWeekKey,
         getMissedItems,
         clearMissedItem,
         getGameData,
@@ -555,4 +772,4 @@
         getMasteryRanks,
         resetProfile
     };
-})(window);
+})(typeof window !== 'undefined' ? window : globalThis);

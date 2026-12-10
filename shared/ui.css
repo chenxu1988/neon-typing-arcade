@@ -321,3 +321,308 @@
     border-color: rgba(255, 215, 0, 0.75);
     color: #fde047;
 }
+
+/* FEN-36 Hero Spotlight (Variant B), 3-Dot Quest Meter, Expandable Drawer & Streak Grace */
+.streak-grace-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 800;
+    border: 1px solid rgba(57, 255, 20, 0.45);
+    background: rgba(57, 255, 20, 0.12);
+    color: #86efac;
+}
+
+.streak-grace-badge.used {
+    border-color: rgba(255, 235, 59, 0.45);
+    background: rgba(255, 235, 59, 0.12);
+    color: #fde68a;
+}
+
+.hero-spotlight {
+    width: min(860px, 100%);
+    margin: 0 auto 22px;
+    padding: 18px 20px;
+    border-radius: 18px;
+    background: linear-gradient(135deg, rgba(15, 10, 42, 0.96) 0%, rgba(28, 16, 68, 0.92) 100%);
+    border: 2px solid rgba(0, 240, 255, 0.55);
+    box-shadow: 0 0 28px rgba(0, 240, 255, 0.2);
+}
+
+.hero-spotlight.all-done {
+    border-color: rgba(255, 235, 59, 0.75);
+    box-shadow: 0 0 30px rgba(255, 235, 59, 0.24);
+}
+
+.spotlight-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.spotlight-heading {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.spotlight-eyebrow {
+    font-size: 0.76rem;
+    font-weight: 900;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: var(--arcade-blue);
+}
+
+.quest-meter {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.quest-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.2);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.quest-dot.done {
+    background: var(--arcade-green);
+    border-color: var(--arcade-green);
+    box-shadow: 0 0 10px rgba(57, 255, 20, 0.75);
+    transform: scale(1.1);
+}
+
+.quest-meter-text {
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: var(--arcade-yellow);
+    margin-left: 2px;
+}
+
+.spotlight-toggle-btn {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(0, 240, 255, 0.45);
+    color: #e2e8f0;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.spotlight-toggle-btn:hover {
+    background: rgba(0, 240, 255, 0.18);
+    border-color: var(--arcade-blue);
+    color: #fff;
+}
+
+.spotlight-main {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.spotlight-info {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex: 1;
+    min-width: 240px;
+}
+
+.spotlight-icon {
+    font-size: 2.1rem;
+    width: 54px;
+    height: 54px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 240, 255, 0.12);
+    border: 1px solid rgba(0, 240, 255, 0.35);
+    flex-shrink: 0;
+}
+
+.spotlight-title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 3px;
+}
+
+.spotlight-tag {
+    font-size: 0.7rem;
+    font-weight: 900;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(255, 0, 127, 0.18);
+    border: 1px solid rgba(255, 0, 127, 0.55);
+    color: #ff80ab;
+}
+
+.spotlight-reward {
+    font-size: 0.76rem;
+    font-weight: 800;
+    color: var(--arcade-yellow);
+    background: rgba(255, 235, 59, 0.12);
+    border: 1px solid rgba(255, 235, 59, 0.4);
+    padding: 2px 8px;
+    border-radius: 999px;
+}
+
+.spotlight-title {
+    margin: 0;
+    font-size: 1.18rem;
+    font-weight: 900;
+    color: #fff;
+}
+
+.spotlight-desc {
+    margin: 2px 0 0;
+    font-size: 0.88rem;
+    color: var(--arcade-muted);
+}
+
+.spotlight-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    text-decoration: none;
+    white-space: nowrap;
+    background: var(--arcade-blue);
+    color: #050214;
+    border: 2px solid var(--arcade-blue);
+    padding: 11px 20px;
+    border-radius: 12px;
+    font-size: 0.94rem;
+    font-weight: 900;
+    letter-spacing: 0.8px;
+    box-shadow: 0 0 18px rgba(0, 240, 255, 0.4);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.spotlight-cta:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0 26px rgba(0, 240, 255, 0.65);
+}
+
+.quest-drawer {
+    display: none;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.quest-drawer.open {
+    display: block;
+}
+
+.quest-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+}
+
+.quest-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(0, 240, 255, 0.28);
+}
+
+.quest-card.done {
+    border-color: rgba(57, 255, 20, 0.55);
+    background: rgba(57, 255, 20, 0.08);
+}
+
+.quest-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.74rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: var(--arcade-muted);
+}
+
+.quest-card-title {
+    font-size: 0.96rem;
+    font-weight: 800;
+    color: #fff;
+}
+
+.quest-card-desc {
+    font-size: 0.82rem;
+    color: var(--arcade-muted);
+    flex: 1;
+}
+
+.quest-launch-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 4px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 800;
+    text-decoration: none;
+    color: var(--arcade-blue);
+    border: 1px solid rgba(0, 240, 255, 0.45);
+    background: rgba(0, 240, 255, 0.1);
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.quest-launch-link:hover {
+    background: var(--arcade-blue);
+    color: #050214;
+}
+
+.quest-done-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 4px;
+    padding: 5px 10px;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: var(--arcade-green);
+    background: rgba(57, 255, 20, 0.12);
+    border: 1px solid rgba(57, 255, 20, 0.4);
+}
+
+@media (max-width: 640px) {
+    .hero-spotlight {
+        padding: 14px;
+    }
+    .spotlight-cta {
+        width: 100%;
+        justify-content: center;
+    }
+}

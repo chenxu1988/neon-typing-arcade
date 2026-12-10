@@ -96,6 +96,15 @@ if (dbRes.status !== 0) {
     console.log(dbRes.stdout.trim());
 }
 
+// 2b. Run ArcadeProfile unit test harness
+const profTestPath = path.join(__dirname, 'test-profile.js');
+if (fs.existsSync(profTestPath)) {
+    const profRes = spawnSync(process.execPath, [profTestPath], { encoding: 'utf8' });
+    if (profRes.status !== 0) {
+        fail(`test-profile.js failed:\n${profRes.stderr || profRes.stdout}`);
+    }
+}
+
 // 3. Static parity & path checks across root index.html and all games/<slug>/
 const rootIndexPath = path.join(rootDir, 'index.html');
 validateHtmlPaths(rootIndexPath);

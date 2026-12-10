@@ -244,7 +244,8 @@
         <button id="open-player-btn" class="arcade-pill" style="cursor:pointer;" type="button">👤 Player: Guest ▾</button>
         <span id="hub-stars" class="arcade-pill arcade-star-pill">⭐ 0 Stars</span>
         <span id="hub-streak" class="arcade-pill arcade-streak-pill">🔥 0-Day Streak</span>
-        <span id="hub-badges-count" class="arcade-pill">🏆 0/11 Badges</span>
+        <span id="hub-streak-grace" class="streak-grace-badge" title="1-day weekly streak grace freeze: missing 1 day keeps your streak alive once per week.">🛡️ Grace Ready</span>
+        <span id="hub-badges-count" class="arcade-pill">🏆 0/12 Badges</span>
         <button id="open-shop-btn" class="arcade-btn secondary" type="button">🛍️ Star Shop</button>
         <button id="open-report-btn" class="arcade-btn" type="button">📊 Parent / Teacher Report</button>
     </div>
@@ -254,6 +255,25 @@
     </div>
 
     <div id="hub-practice-banner" class="practice-banner" aria-label="Practice Missed Items"></div>
+
+    <section id="daily-quests-panel" class="hero-spotlight" aria-label="Daily Quests Hero Spotlight">
+        <div class="spotlight-header">
+            <div class="spotlight-heading">
+                <span class="spotlight-eyebrow">⚡ Daily Quests</span>
+                <div id="quest-meter" class="quest-meter" aria-label="Daily Quest Progress">
+                    <span class="quest-dot"></span>
+                    <span class="quest-dot"></span>
+                    <span class="quest-dot"></span>
+                    <span id="quest-meter-text" class="quest-meter-text">0/3 · +3 ⭐ Chest</span>
+                </div>
+            </div>
+            <button id="quest-drawer-toggle" class="spotlight-toggle-btn" type="button" aria-expanded="false" aria-controls="quest-drawer">View All 3 ▾</button>
+        </div>
+        <div id="spotlight-main" class="spotlight-main"></div>
+        <div id="quest-drawer" class="quest-drawer" aria-hidden="true">
+            <div id="quest-list" class="quest-list"></div>
+        </div>
+    </section>
 
     <div class="filter-row arcade-tabs" role="tablist" aria-label="Subject Filter" style="margin-bottom: 10px;">
         <button class="arcade-tab subject-tab active" data-subject="all" type="button">All Subjects</button>
@@ -481,6 +501,16 @@
             document.getElementById('hub-streak').innerText = `🔥 ${profile.streak.count || 0}-Day Streak`;
             document.getElementById('hub-badges-count').innerText = `🏆 ${profile.badges.length}/${catalog.length} Badges`;
 
+            const graceEl = document.getElementById('hub-streak-grace');
+            if (graceEl && window.ArcadeProfile && window.ArcadeProfile.getStreakGraceStatus) {
+                const grace = window.ArcadeProfile.getStreakGraceStatus();
+                graceEl.classList.toggle('used', grace.usedThisWeek);
+                graceEl.textContent = grace.usedThisWeek ? '🛡️ Grace Used' : '🛡️ Grace Ready';
+                graceEl.title = grace.usedThisWeek
+                    ? `Weekly streak grace freeze used (${grace.currentWeek}). Resets next Monday.`
+                    : `1-day weekly streak grace freeze ready (${grace.currentWeek}). Missing 1 day keeps your streak alive once per week.`;
+            }
+
             const badgesRow = document.getElementById('hub-badges-row');
             badgesRow.innerHTML = '';
             catalog.forEach(badge => {
@@ -529,6 +559,196 @@
             MASTERY_CARDS.forEach(([gameId, elId]) => renderMasteryRow(document.getElementById(elId), gameId));
 
             renderPracticeLauncher(document.getElementById('hub-practice-banner'), profile.missedLog || [], true);
+            renderDailyQuests();
+        }
+
+        const QUEST_GAME_META = {
+            plane: { name: 'Neon Plane Typing', icon: '🌌', href: 'games/plane-game/index.html' },
+            dino: { name: 'Dinosaur Adventure', icon: '🦕', href: 'games/dino-game/index.html' },
+            astro_math: { name: 'Astro Math Defense', icon: '🧮', href: 'games/astro-math/index.html' },
+            word_quest: { name: 'Word Quest', icon: '📖', href: 'games/word-quest/index.html' },
+            fraction_dash: { name: 'Fraction Pizza Dash', icon: '🍕', href: 'games/fraction-dash/index.html' },
+            science_explorer: { name: 'Science Explorer', icon: '🔬', href: 'games/science-explorer/index.html' },
+            life_math: { name: 'Time, Money & Area Dash', icon: '⏰', href: 'games/life-math/index.html' },
+            castle_siege: { name: 'Castle Siege', icon: '🏰', href: 'games/castle-siege/index.html' }
+        };
+
+        const QUEST_SLOT_LABELS = ['ELA & Typing', 'Math', 'STEM / Accuracy'];
+
+        function getQuestLaunchMeta(quest) {
+            if (quest && quest.targetGame && QUEST_GAME_META[quest.targetGame]) {
+                return QUEST_GAME_META[quest.targetGame];
+            }
+            if (quest && Array.isArray(quest.targetGames)) {
+                for (let i = 0; i < quest.targetGames.length; i++) {
+                    if (QUEST_GAME_META[quest.targetGames[i]]) return QUEST_GAME_META[quest.targetGames[i]];
+                }
+            }
+            return QUEST_GAME_META.science_explorer;
+        }
+
+        function withActiveGrade(baseHref) {
+            if (activeGrade === '3' || activeGrade === '4' || activeGrade === '5') {
+                return `${baseHref}?grade=${activeGrade}`;
+            }
+            return baseHref;
+        }
+
+        function renderDailyQuests() {
+            if (!window.ArcadeProfile || !window.ArcadeProfile.getDailyQuests) return;
+            const panel = document.getElementById('daily-quests-panel');
+            const meterEl = document.getElementById('quest-meter');
+            const mainEl = document.getElementById('spotlight-main');
+            const listEl = document.getElementById('quest-list');
+            if (!panel || !meterEl || !mainEl || !listEl) return;
+
+            const dq = window.ArcadeProfile.getDailyQuests();
+            const quests = dq.quests || [];
+            const doneCount = dq.completedCount || 0;
+            const allDone = quests.length > 0 && doneCount >= quests.length;
+
+            panel.classList.toggle('all-done', allDone);
+
+            // 3-dot progress meter
+            const dots = meterEl.querySelectorAll('.quest-dot');
+            dots.forEach((dot, idx) => {
+                dot.classList.toggle('done', Boolean(quests[idx] && quests[idx].done));
+            });
+            const meterText = document.getElementById('quest-meter-text');
+            if (meterText) {
+                meterText.textContent = allDone
+                    ? `${doneCount}/${quests.length} · Chest Claimed! 🌟`
+                    : `${doneCount}/${quests.length} · +3 ⭐ Chest`;
+            }
+
+            // Primary "Up Next" CTA
+            mainEl.innerHTML = '';
+            const nextQuest = quests.find(q => !q.done);
+            if (nextQuest) {
+                const meta = getQuestLaunchMeta(nextQuest);
+                const info = document.createElement('div');
+                info.className = 'spotlight-info';
+
+                const iconEl = document.createElement('div');
+                iconEl.className = 'spotlight-icon';
+                iconEl.textContent = meta.icon;
+
+                const textWrap = document.createElement('div');
+                const titleRow = document.createElement('div');
+                titleRow.className = 'spotlight-title-row';
+
+                const tag = document.createElement('span');
+                tag.className = 'spotlight-tag';
+                tag.textContent = 'Up Next';
+                titleRow.appendChild(tag);
+
+                const reward = document.createElement('span');
+                reward.className = 'spotlight-reward';
+                reward.textContent = `+${nextQuest.reward || 2} ⭐`;
+                titleRow.appendChild(reward);
+
+                const title = document.createElement('h2');
+                title.className = 'spotlight-title';
+                title.textContent = nextQuest.title;
+
+                const desc = document.createElement('p');
+                desc.className = 'spotlight-desc';
+                desc.textContent = nextQuest.desc;
+
+                textWrap.appendChild(titleRow);
+                textWrap.appendChild(title);
+                textWrap.appendChild(desc);
+
+                info.appendChild(iconEl);
+                info.appendChild(textWrap);
+
+                const cta = document.createElement('a');
+                cta.className = 'spotlight-cta daily-quest-link';
+                cta.dataset.baseHref = meta.href;
+                cta.href = withActiveGrade(meta.href);
+                cta.textContent = `PLAY ${meta.name.toUpperCase()} →`;
+
+                mainEl.appendChild(info);
+                mainEl.appendChild(cta);
+            } else {
+                const info = document.createElement('div');
+                info.className = 'spotlight-info';
+
+                const iconEl = document.createElement('div');
+                iconEl.className = 'spotlight-icon';
+                iconEl.textContent = '🎉';
+
+                const textWrap = document.createElement('div');
+                const title = document.createElement('h2');
+                title.className = 'spotlight-title';
+                title.textContent = 'All 3 Daily Quests Complete!';
+
+                const desc = document.createElement('p');
+                desc.className = 'spotlight-desc';
+                desc.textContent = 'You claimed the +3 ⭐ Daily Chest and unlocked Daily Hero. Pick any game below for bonus practice!';
+
+                textWrap.appendChild(title);
+                textWrap.appendChild(desc);
+                info.appendChild(iconEl);
+                info.appendChild(textWrap);
+                mainEl.appendChild(info);
+            }
+
+            // Expandable "View All 3" drawer
+            listEl.innerHTML = '';
+            quests.forEach((q, idx) => {
+                const meta = getQuestLaunchMeta(q);
+                const card = document.createElement('div');
+                card.className = `quest-card${q.done ? ' done' : ''}`;
+
+                const top = document.createElement('div');
+                top.className = 'quest-card-top';
+                const slotSpan = document.createElement('span');
+                slotSpan.textContent = QUEST_SLOT_LABELS[q.slot] || QUEST_SLOT_LABELS[idx] || 'Daily Quest';
+                const rewardSpan = document.createElement('span');
+                rewardSpan.textContent = q.done ? '✓ Done' : `+${q.reward || 2} ⭐`;
+                top.appendChild(slotSpan);
+                top.appendChild(rewardSpan);
+
+                const title = document.createElement('div');
+                title.className = 'quest-card-title';
+                title.textContent = `${meta.icon} ${q.title}`;
+
+                const desc = document.createElement('div');
+                desc.className = 'quest-card-desc';
+                desc.textContent = q.desc;
+
+                card.appendChild(top);
+                card.appendChild(title);
+                card.appendChild(desc);
+
+                if (q.done) {
+                    const donePill = document.createElement('span');
+                    donePill.className = 'quest-done-pill';
+                    donePill.textContent = `✓ Completed (+${q.reward || 2} ⭐)`;
+                    card.appendChild(donePill);
+                } else {
+                    const link = document.createElement('a');
+                    link.className = 'quest-launch-link daily-quest-link';
+                    link.dataset.baseHref = meta.href;
+                    link.href = withActiveGrade(meta.href);
+                    link.textContent = `Launch ${meta.name} →`;
+                    card.appendChild(link);
+                }
+
+                listEl.appendChild(card);
+            });
+        }
+
+        const questDrawerToggle = document.getElementById('quest-drawer-toggle');
+        const questDrawer = document.getElementById('quest-drawer');
+        if (questDrawerToggle && questDrawer) {
+            questDrawerToggle.addEventListener('click', () => {
+                const isOpen = questDrawer.classList.toggle('open');
+                questDrawerToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+                questDrawer.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
+                questDrawerToggle.textContent = isOpen ? 'Hide All 3 ▴' : 'View All 3 ▾';
+            });
         }
 
         const RANK_MEDAL = { bronze: '🥉', silver: '🥈', gold: '🥇' };
@@ -651,6 +871,10 @@
                 card.classList.toggle('hidden', !(gradeOk && subjectOk));
                 const baseHref = card.dataset.baseHref || card.getAttribute('href').split('?')[0];
                 card.setAttribute('href', activeGrade === 'all' ? baseHref : `${baseHref}?grade=${activeGrade}`);
+            });
+            document.querySelectorAll('.daily-quest-link').forEach(link => {
+                const baseHref = link.dataset.baseHref || link.getAttribute('href').split('?')[0];
+                link.setAttribute('href', withActiveGrade(baseHref));
             });
         }
 
