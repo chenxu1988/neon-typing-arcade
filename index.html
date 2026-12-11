@@ -289,7 +289,7 @@
         <span id="hub-stars" class="arcade-pill arcade-star-pill">⭐ 0 Stars</span>
         <span id="hub-streak" class="arcade-pill arcade-streak-pill">🔥 0-Day Streak</span>
         <span id="hub-streak-grace" class="streak-grace-badge" title="1-day weekly streak grace freeze: missing 1 day keeps your streak alive once per week.">🛡️ Grace Ready</span>
-        <span id="hub-badges-count" class="arcade-pill">🏆 0/15 Badges</span>
+        <span id="hub-badges-count" class="arcade-pill">🏆 0/16 Badges</span>
         <button id="open-stickers-btn" class="arcade-btn" type="button">📓 Stickers (0/16)</button>
         <button id="open-shop-btn" class="arcade-btn secondary" type="button">🛍️ Star Shop</button>
         <button id="open-report-btn" class="arcade-btn" type="button">📊 Parent / Teacher Report</button>
@@ -452,6 +452,22 @@
             <div id="castle-mastery" class="mastery-row"></div>
             <div class="play-cta">DEFEND CASTLE →</div>
         </a>
+
+        <a href="games/logic-patterns/index.html" data-base-href="games/logic-patterns/index.html" class="card" data-grades="3,4,5" data-subject="math">
+            <div class="card-preview">
+                <img src="assets/pattern-hero.png" alt="Pattern Factory">
+            </div>
+            <div class="card-tags">
+                <span class="grade-tag">Grade 3–5</span>
+                <span class="grade-tag">Logic &amp; Patterns</span>
+                <span class="grade-tag">Math</span>
+            </div>
+            <h2>⚙️ Pattern Factory</h2>
+            <p>Repair Sequence Conveyors, decode Function Machines, and complete geometric Shape Matrices with step-delta hints across 10 stations.</p>
+            <div id="logic-best" class="stats-pill">TOP SCORE: 0 PTS</div>
+            <div id="logic-mastery" class="mastery-row"></div>
+            <div class="play-cta">START SHIFT →</div>
+        </a>
     </div>
 
     <footer class="hub-footer">
@@ -494,7 +510,7 @@
                 </div>
                 <div class="arcade-stat-box">
                     <div class="label">Badges Earned</div>
-                    <div id="rep-badges" class="value">0/15</div>
+                    <div id="rep-badges" class="value">0/16</div>
                 </div>
                 <div class="arcade-stat-box">
                     <div class="label">Stickers Collected</div>
@@ -670,6 +686,9 @@
             const castleStats = profile.games.castle_siege || { bestScore: 0, bestAcc: 0 };
             document.getElementById('castle-best').innerText = `TOP SCORE: ${castleStats.bestScore} PTS | ${castleStats.bestAcc}% ACC`;
 
+            const logicStats = profile.games.logic_patterns || { bestScore: 0, bestAcc: 0 };
+            document.getElementById('logic-best').innerText = `TOP SCORE: ${logicStats.bestScore} PTS | ${logicStats.bestAcc}% ACC`;
+
             const MASTERY_CARDS = [
                 ['plane', 'plane-mastery'],
                 ['dino', 'dino-mastery'],
@@ -678,7 +697,8 @@
                 ['fraction_dash', 'pizza-mastery'],
                 ['science_explorer', 'sci-mastery'],
                 ['life_math', 'life-mastery'],
-                ['castle_siege', 'castle-mastery']
+                ['castle_siege', 'castle-mastery'],
+                ['logic_patterns', 'logic-mastery']
             ];
             MASTERY_CARDS.forEach(([gameId, elId]) => renderMasteryRow(document.getElementById(elId), gameId));
 
@@ -694,7 +714,8 @@
             fraction_dash: { name: 'Fraction Pizza Dash', icon: '🍕', href: 'games/fraction-dash/index.html' },
             science_explorer: { name: 'Science Explorer', icon: '🔬', href: 'games/science-explorer/index.html' },
             life_math: { name: 'Time, Money & Area Dash', icon: '⏰', href: 'games/life-math/index.html' },
-            castle_siege: { name: 'Castle Siege', icon: '🏰', href: 'games/castle-siege/index.html' }
+            castle_siege: { name: 'Castle Siege', icon: '🏰', href: 'games/castle-siege/index.html' },
+            logic_patterns: { name: 'Pattern Factory', icon: '⚙️', href: 'games/logic-patterns/index.html' }
         };
 
         const QUEST_SLOT_LABELS = ['ELA & Typing', 'Math', 'STEM / Accuracy'];
@@ -953,7 +974,8 @@
             plane: { name: 'Neon Plane', icon: '🌌', href: 'games/plane-game/index.html?practice=missed' },
             word_quest: { name: 'Word Quest', icon: '📖', href: 'games/word-quest/index.html?practice=missed' },
             science_explorer: { name: 'Science Explorer', icon: '🔬', href: 'games/science-explorer/index.html?practice=missed' },
-            castle_siege: { name: 'Castle Siege', icon: '🏰', href: 'games/castle-siege/index.html?practice=missed' }
+            castle_siege: { name: 'Castle Siege', icon: '🏰', href: 'games/castle-siege/index.html?practice=missed' },
+            logic_patterns: { name: 'Pattern Factory', icon: '⚙️', href: 'games/logic-patterns/index.html?practice=missed' }
         };
 
         function renderPracticeLauncher(container, missedLog, isBanner) {

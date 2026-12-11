@@ -118,12 +118,14 @@ if (dbRes.status !== 0) {
     console.log(dbRes.stdout.trim());
 }
 
-// 2b. Run ArcadeProfile unit test harness
-const profTestPath = path.join(__dirname, 'test-profile.js');
-if (fs.existsSync(profTestPath)) {
-    const profRes = spawnSync(process.execPath, [profTestPath], { encoding: 'utf8' });
-    if (profRes.status !== 0) {
-        fail(`test-profile.js failed:\n${profRes.stderr || profRes.stdout}`);
+// 2b. Run ArcadeProfile, ArcadeShell, and Pattern Factory unit test harnesses
+for (const harnessFile of ['test-profile.js', 'test-shell.js', 'test-logic-patterns.js']) {
+    const harnessPath = path.join(__dirname, harnessFile);
+    if (fs.existsSync(harnessPath)) {
+        const res = spawnSync(process.execPath, [harnessPath], { encoding: 'utf8' });
+        if (res.status !== 0) {
+            fail(`${harnessFile} failed:\n${res.stderr || res.stdout}`);
+        }
     }
 }
 
@@ -169,6 +171,17 @@ const legacyNonIifeAllowlist = new Set([
     'word-quest'
 ]);
 
+const legacyNonShellAllowlist = new Set([
+    'astro-math',
+    'castle-siege',
+    'dino-game',
+    'fraction-dash',
+    'life-math',
+    'plane-game',
+    'science-explorer',
+    'word-quest'
+]);
+
 for (const dir of gameDirs) {
     const slug = path.basename(dir);
     const htmlFile = path.join(dir, 'index.html');
@@ -187,6 +200,11 @@ for (const dir of gameDirs) {
     // IIFE encapsulation check (enforced on all new games; allowlist existing legacy scripts)
     if (!legacyNonIifeAllowlist.has(slug) && !/^\s*(?:\/\/[^\n]*\n|\s*\/\*[\s\S]*?\*\/\s*)*(?:['"]use strict['"];\s*)?\(\s*(?:function\s*\(|\(\s*\)\s*=>)/m.test(code)) {
         fail(`games/${slug}/game.js: missing IIFE wrapper`);
+    }
+
+    // Shared Game Shell (ARCH-2) adoption check (enforced on all new games; allowlist 8 legacy games)
+    if (!legacyNonShellAllowlist.has(slug) && !/\bArcadeShell\.create\s*\(/.test(code)) {
+        fail(`games/${slug}/game.js: missing ArcadeShell.create() adoption (ARCH-2 required for new games)`);
     }
 
     // TTS cleanup parity check
@@ -209,6 +227,9 @@ for (const dir of gameDirs) {
         const html = fs.readFileSync(htmlFile, 'utf8');
         if (!/MAIN MENU/i.test(html)) {
             fail(`games/${slug}/index.html: missing MAIN MENU control`);
+        }
+        if (!legacyNonShellAllowlist.has(slug) && !/shared\/game-shell\.js/.test(html)) {
+            fail(`games/${slug}/index.html: missing shared/game-shell.js script include (ARCH-2)`);
         }
         if (/\blocalStorage\b/.test(html)) {
             fail(`games/${slug}/index.html: direct localStorage usage found (route through shared/profile.js)`);

@@ -18,10 +18,11 @@
         { id: 'science_whiz', icon: '🔬', name: 'Science Whiz', desc: 'Complete a Science Explorer expedition' },
         { id: 'time_master', icon: '⏰', name: 'Time & Money Pro', desc: 'Complete a Time, Money & Area Dash run' },
         { id: 'castle_hero', icon: '🏰', name: 'Castle Defender', desc: 'Win a Castle Siege battle' },
+        { id: 'pattern_pro', icon: '⚙️', name: 'Pattern Engineer', desc: 'Complete a Pattern Factory run' },
         { id: 'streak_3', icon: '🔥', name: '3-Day Streak', desc: 'Play on 3 consecutive days' },
         { id: 'streak_7', icon: '⚡', name: '7-Day Streak', desc: 'Play on 7 consecutive days' },
         { id: 'daily_hero', icon: '🌟', name: 'Daily Hero', desc: 'Complete all 3 Daily Quests in one day' },
-        { id: 'all_rounder', icon: '🌍', name: 'All-Rounder', desc: 'Complete a valid run in all 8 Arcade games' },
+        { id: 'all_rounder', icon: '🌍', name: 'All-Rounder', desc: 'Complete a valid run in all 9 Arcade games' },
         { id: 'mastery_8', icon: '🏅', name: 'Mastery Collector', desc: 'Earn 8+ grade mastery medals across games' }
     ];
 
@@ -73,8 +74,8 @@
 
     const DAILY_QUEST_REWARD = 2;
     const DAILY_CHEST_BONUS = 3;
-    const ALL_GAME_IDS = ['plane', 'dino', 'astro_math', 'word_quest', 'fraction_dash', 'science_explorer', 'life_math', 'castle_siege'];
-    const SMART_REVIEW_GAMES = ['plane', 'word_quest', 'science_explorer', 'castle_siege'];
+    const ALL_GAME_IDS = ['plane', 'dino', 'astro_math', 'word_quest', 'fraction_dash', 'science_explorer', 'life_math', 'castle_siege', 'logic_patterns'];
+    const SMART_REVIEW_GAMES = ['plane', 'word_quest', 'science_explorer', 'castle_siege', 'logic_patterns'];
     const SMART_REVIEW_SET = new Set(SMART_REVIEW_GAMES);
 
     const DAILY_QUEST_POOLS = {
@@ -88,7 +89,8 @@
             { id: 'math_astro', slot: 1, subject: 'math', title: 'Astro Math Defense', desc: 'Complete an Astro Math Defense run', targetGame: 'astro_math', targetGames: ['astro_math'], minAcc: 0, reward: DAILY_QUEST_REWARD },
             { id: 'math_fraction', slot: 1, subject: 'math', title: 'Fraction Pizza Dash', desc: 'Complete a Fraction Pizza Dash run', targetGame: 'fraction_dash', targetGames: ['fraction_dash'], minAcc: 0, reward: DAILY_QUEST_REWARD },
             { id: 'math_life', slot: 1, subject: 'math', title: 'Time, Money & Area', desc: 'Complete a Time, Money & Area Dash run', targetGame: 'life_math', targetGames: ['life_math'], minAcc: 0, reward: DAILY_QUEST_REWARD },
-            { id: 'math_acc_85', slot: 1, subject: 'math', title: 'Math Accuracy Star', desc: 'Finish any Math game with 85%+ accuracy', targetGame: null, targetGames: ['astro_math', 'fraction_dash', 'life_math'], minAcc: 85, reward: DAILY_QUEST_REWARD }
+            { id: 'math_logic', slot: 1, subject: 'math', title: 'Pattern Factory Run', desc: 'Complete a Pattern Factory run', targetGame: 'logic_patterns', targetGames: ['logic_patterns'], minAcc: 0, reward: DAILY_QUEST_REWARD },
+            { id: 'math_acc_85', slot: 1, subject: 'math', title: 'Math Accuracy Star', desc: 'Finish any Math game with 85%+ accuracy', targetGame: null, targetGames: ['astro_math', 'fraction_dash', 'life_math', 'logic_patterns'], minAcc: 85, reward: DAILY_QUEST_REWARD }
         ],
         2: [
             { id: 'stem_science', slot: 2, subject: 'stem', title: 'Science Expedition', desc: 'Complete a Science Explorer run', targetGame: 'science_explorer', targetGames: ['science_explorer'], minAcc: 0, reward: DAILY_QUEST_REWARD },
@@ -683,7 +685,11 @@
             const key = String(rawItem.key || baseItem.split(' — ')[0] || '').trim();
             if (!baseItem) return null;
             const display = (answer && !baseItem.includes(' — ')) ? `${baseItem} — ${answer}` : baseItem;
-            return { item: display, key: key || display, answer };
+            const entry = { item: display, key: key || display, answer };
+            if (typeof rawItem.prompt === 'string' && rawItem.prompt.trim()) entry.prompt = rawItem.prompt.trim();
+            if (typeof rawItem.rule === 'string' && rawItem.rule.trim()) entry.rule = rawItem.rule.trim();
+            if (rawItem.meta && typeof rawItem.meta === 'object') entry.meta = rawItem.meta;
+            return entry;
         }
         const str = String(rawItem || '').trim();
         if (!str) return null;
@@ -713,8 +719,15 @@
                 prev.lastSeen = now;
                 if (norm.item.includes(' — ') || !prev.item.includes(' — ')) prev.item = norm.item;
                 if (norm.answer) prev.answer = norm.answer;
+                if (norm.prompt) prev.prompt = norm.prompt;
+                if (norm.rule) prev.rule = norm.rule;
+                if (norm.meta) prev.meta = norm.meta;
             } else {
-                map.set(mapKey, { item: norm.item, key: norm.key, answer: norm.answer, game: gameId, count: 1, lastSeen: now });
+                const nextEntry = { item: norm.item, key: norm.key, answer: norm.answer, game: gameId, count: 1, lastSeen: now };
+                if (norm.prompt) nextEntry.prompt = norm.prompt;
+                if (norm.rule) nextEntry.rule = norm.rule;
+                if (norm.meta) nextEntry.meta = norm.meta;
+                map.set(mapKey, nextEntry);
             }
         });
 

@@ -11,7 +11,7 @@ sandbox.global = sandbox;
 sandbox.globalThis = sandbox;
 sandbox.window = sandbox;
 
-for (const file of ['ela-words.js', 'dino-sentences.js', 'word-quest-bank.js', 'science-bank.js', 'fraction-bank.js', 'history-bank.js']) {
+for (const file of ['ela-words.js', 'dino-sentences.js', 'word-quest-bank.js', 'science-bank.js', 'fraction-bank.js', 'history-bank.js', 'logic-patterns-bank.js']) {
     const code = fs.readFileSync(path.join(dbDir, file), 'utf8');
     vm.runInNewContext(code, sandbox, { filename: file });
 }
@@ -69,6 +69,31 @@ db.fractionBank.compare.forEach((cmp, idx) => {
     const expected = Math.abs(lv - rv) < 1e-6 ? '=' : (lv < rv ? '<' : '>');
     if (cmp.op !== expected) fail(`fractionBank.compare[${idx}] wrong op ${cmp.op}, expected ${expected}`);
 });
+
+// 4. Check Logic & Number Patterns (ArcadeDB.logic) curated templates
+const logicTemplates = (db.logic && Array.isArray(db.logic.templates)) ? db.logic.templates : null;
+if (!logicTemplates || logicTemplates.length === 0) {
+    fail('ArcadeDB.logic.templates missing or empty');
+} else {
+    const logicGrades = { 3: 0, 4: 0, 5: 0 };
+    const seenLogicPrompts = new Set();
+    const seenLogicKeys = new Set();
+    logicTemplates.forEach((q, idx) => {
+        if (![3, 4, 5].includes(q.grade)) fail(`logic.templates[${idx}] invalid grade: ${q.grade}`);
+        else logicGrades[q.grade]++;
+        if (!q.key || seenLogicKeys.has(q.key)) fail(`logic.templates[${idx}] missing or duplicate key: ${q.key}`);
+        seenLogicKeys.add(q.key);
+        if (!q.prompt || !Array.isArray(q.choices) || q.choices.length !== 4 || new Set(q.choices).size !== 4) {
+            fail(`logic.templates[${idx}] invalid or duplicate choices`);
+        }
+        if (!q.choices.includes(q.answer)) fail(`logic.templates[${idx}] answer not in choices: ${q.answer}`);
+        if (seenLogicPrompts.has(q.prompt)) fail(`logic.templates[${idx}] duplicate prompt: ${q.prompt}`);
+        seenLogicPrompts.add(q.prompt);
+    });
+    if (logicGrades[3] === 0 || logicGrades[4] === 0 || logicGrades[5] === 0) {
+        fail(`logic.templates must cover Grades 3, 4, and 5 (got G3:${logicGrades[3]}, G4:${logicGrades[4]}, G5:${logicGrades[5]})`);
+    }
+}
 
 async function checkEnsureBankSeam() {
     if (typeof db.ensureBank !== 'function') {
@@ -129,7 +154,8 @@ checkEnsureBankSeam().then(() => {
     console.log(
         `DB OK: elaWords(G3:${g3.size}, G4:${g4.size}, G5:${g5.size}), ` +
         `wordQuest(${db.wordQuestBank.length}), science(${db.scienceBank.length}), history(${db.historyBank.length}), ` +
-        `fractions(build:${db.fractionBank.build.length}, equiv:${db.fractionBank.equiv.length}, cmp:${db.fractionBank.compare.length})`
+        `fractions(build:${db.fractionBank.build.length}, equiv:${db.fractionBank.equiv.length}, cmp:${db.fractionBank.compare.length}), ` +
+        `logic(${logicTemplates ? logicTemplates.length : 0})`
     );
 }).catch((err) => {
     console.error('FAIL:', err);

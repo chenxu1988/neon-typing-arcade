@@ -562,12 +562,12 @@ test('Milestone badges: BADGE_CATALOG and recordSession unlock all_rounder, stre
     assert.ok(catalogIds.includes('mastery_8'), 'BADGE_CATALOG must include mastery_8');
     assert.ok(catalogIds.includes('daily_hero'), 'BADGE_CATALOG must include daily_hero');
 
-    // 1. all_rounder: requires valid runs in all 8 games (defeat / 0-attempt runs do not count)
+    // 1. all_rounder: requires valid runs in all 9 games (defeat / 0-attempt runs do not count)
     ArcadeProfile.switchUser('AllRounder');
-    const all8Games = ['plane', 'dino', 'astro_math', 'word_quest', 'fraction_dash', 'science_explorer', 'life_math', 'castle_siege'];
-    for (let i = 0; i < 7; i++) {
+    const allGames = ['plane', 'dino', 'astro_math', 'word_quest', 'fraction_dash', 'science_explorer', 'life_math', 'castle_siege', 'logic_patterns'];
+    for (let i = 0; i < allGames.length - 1; i++) {
         const res = ArcadeProfile.recordSession({
-            gameId: all8Games[i],
+            gameId: allGames[i],
             accuracy: 60,
             completed: true,
             attempts: 5,
@@ -575,27 +575,28 @@ test('Milestone badges: BADGE_CATALOG and recordSession unlock all_rounder, stre
         });
         assert.ok(!res.profile.badges.includes('all_rounder'), `all_rounder should not unlock after ${i + 1} games`);
     }
-    // 8th game with defeat (completed: false) -> must NOT unlock
+    const lastGame = allGames[allGames.length - 1];
+    // Final game with defeat (completed: false) -> must NOT unlock
     const defeat8 = ArcadeProfile.recordSession({
-        gameId: all8Games[7],
+        gameId: lastGame,
         accuracy: 100,
         completed: false,
         attempts: 5,
         now: localDate(2026, 12, 1)
     });
-    assert.ok(!defeat8.profile.badges.includes('all_rounder'), 'Defeat run on 8th game must not unlock all_rounder');
-    // 8th game with 0 attempts -> must NOT unlock
+    assert.ok(!defeat8.profile.badges.includes('all_rounder'), 'Defeat run on final game must not unlock all_rounder');
+    // Final game with 0 attempts -> must NOT unlock
     const zero8 = ArcadeProfile.recordSession({
-        gameId: all8Games[7],
+        gameId: lastGame,
         accuracy: 100,
         completed: true,
         attempts: 0,
         now: localDate(2026, 12, 1)
     });
-    assert.ok(!zero8.profile.badges.includes('all_rounder'), 'Zero-attempt run on 8th game must not unlock all_rounder');
-    // 8th game valid run -> unlocks all_rounder
+    assert.ok(!zero8.profile.badges.includes('all_rounder'), 'Zero-attempt run on final game must not unlock all_rounder');
+    // Final game valid run -> unlocks all_rounder
     const valid8 = ArcadeProfile.recordSession({
-        gameId: all8Games[7],
+        gameId: lastGame,
         accuracy: 65,
         completed: true,
         attempts: 5,
@@ -1182,6 +1183,36 @@ test('hasEntitlement: core features always true; Phase 3 premium keys false unle
         hasEntitlement: (key) => key === 'adult_dashboard'
     });
     assert.strictEqual(ArcadeProfile.hasEntitlement('adult_dashboard'), true);
+});
+
+test('logic_patterns registered in SMART_REVIEW_GAMES and routed by getSmartReviewTarget()', () => {
+    const { ArcadeProfile } = createHarness();
+    ArcadeProfile.switchUser('LogicReviewer');
+
+    assert.ok(Array.isArray(ArcadeProfile.SMART_REVIEW_GAMES), 'SMART_REVIEW_GAMES must be an array');
+    assert.ok(ArcadeProfile.SMART_REVIEW_GAMES.includes('logic_patterns'), 'SMART_REVIEW_GAMES must include logic_patterns');
+    assert.strictEqual(ArcadeProfile.hasEntitlement('logic_patterns'), true);
+
+    ArcadeProfile.recordSession({
+        gameId: 'logic_patterns',
+        grade: '4',
+        accuracy: 70,
+        score: 720,
+        completed: true,
+        attempts: 10,
+        missedItems: [
+            { item: 'Fill the missing crate: 3, 4, 6, 9, ?, 18 — 13', key: 'cur_g4_conv_1', prompt: 'Fill the missing crate: 3, 4, 6, 9, ?, 18', rule: 'Growing differences', answer: '13' },
+            { item: 'Decode the Machine rule: IN 4→28, 6→42, 8→56 — ×7', key: 'cur_g4_mach_2', prompt: 'Decode the Machine rule: IN 4→28, 6→42, 8→56', rule: '×7', answer: '×7' }
+        ]
+    });
+
+    const target = ArcadeProfile.getSmartReviewTarget();
+    assert.deepStrictEqual({ ...target }, { gameId: 'logic_patterns', count: 2, total: 2 });
+
+    const missed = ArcadeProfile.getMissedItems('logic_patterns');
+    assert.strictEqual(missed.length, 2);
+    assert.strictEqual(missed[0].rule, 'Growing differences');
+    assert.strictEqual(missed[0].prompt, 'Fill the missing crate: 3, 4, 6, 9, ?, 18');
 });
 
 (async () => {

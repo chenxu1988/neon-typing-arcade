@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pattern Factory — Logic &amp; Number Patterns</title>
+    <link rel="stylesheet" href="../../shared/ui.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="game-root">
+        <header class="hud-bar">
+            <div class="hud-left">
+                <a id="hub-btn" class="arcade-btn secondary hud-link" href="../../index.html">← Hub</a>
+                <button id="pause-btn" class="arcade-btn secondary" type="button">⏸ Pause</button>
+            </div>
+            <div class="hud-center">
+                <span id="hud-grade" class="arcade-pill">Grade 3</span>
+                <span id="hud-mode" class="arcade-pill">🌿 Chill</span>
+                <span id="hud-timer" class="arcade-pill hidden">⏱ 25s</span>
+                <span id="hud-score" class="arcade-pill arcade-star-pill">⚡ 0 PTS</span>
+                <span id="hud-acc" class="arcade-pill">🎯 100%</span>
+            </div>
+            <div class="hud-right">
+                <button id="voice-toggle" class="arcade-btn secondary audio-btn active" type="button">🗣️ Voice: On</button>
+                <button id="bgm-toggle" class="arcade-btn secondary audio-btn active" type="button">🎵 Music: On</button>
+                <button id="sound-toggle" class="arcade-btn secondary audio-btn active" type="button">🔊 Sound: On</button>
+            </div>
+        </header>
+
+        <section class="power-meter-bar" aria-label="Factory Power-Up Meter">
+            <div class="power-meter-head">
+                <span class="power-label">⚙️ FACTORY POWER-UP</span>
+                <span id="power-meter-text" class="power-count">0 / 10</span>
+            </div>
+            <div id="power-segments" class="power-segments" role="progressbar" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0"></div>
+        </section>
+
+        <main class="factory-stage" aria-live="polite">
+            <div class="station-header">
+                <span id="station-badge" class="station-badge">CONVEYOR STATION</span>
+                <span id="station-counter" class="station-counter">Station 1 of 10</span>
+                <span id="retry-pill" class="retry-pill hidden">💡 Hint Active — 1 Retry Left</span>
+            </div>
+
+            <div class="prompt-row">
+                <h2 id="station-prompt" class="station-prompt" title="Click to hear prompt read aloud">Loading station...</h2>
+                <button id="speak-btn" class="arcade-btn secondary speak-btn" type="button" title="Read prompt aloud">🔊 Read</button>
+            </div>
+
+            <div id="station-visual" class="station-visual"></div>
+
+            <div id="hint-banner" class="hint-banner hidden"></div>
+
+            <div id="choices-grid" class="choices-grid" role="group" aria-label="Answer Choices"></div>
+
+            <div id="feedback-bar" class="feedback-bar"></div>
+        </main>
+
+        <!-- Start / Menu Modal -->
+        <div id="menu-screen" class="overlay-modal">
+            <div class="overlay-card menu-card">
+                <img class="hero-sprite" src="../../assets/pattern-hero.png" alt="Pattern Factory Robot Engineer">
+                <h1>⚙️ PATTERN FACTORY</h1>
+                <p class="subtitle">Repair Sequence Conveyors, decode Function Machines, and complete Shape Matrices across 10 factory stations!</p>
+
+                <div id="practice-missed-banner" class="practice-pill hidden"></div>
+                <div id="best-banner" class="best-pill">BEST: 0 PTS | 0% ACC</div>
+
+                <div class="config-group">
+                    <div class="config-label">Select LAUSD Grade</div>
+                    <div class="grade-btn-row" role="group" aria-label="Grade Selection">
+                        <button type="button" class="arcade-tab grade-btn active" data-grade="3">Grade 3</button>
+                        <button type="button" class="arcade-tab grade-btn" data-grade="4">Grade 4</button>
+                        <button type="button" class="arcade-tab grade-btn" data-grade="5">Grade 5</button>
+                    </div>
+                </div>
+
+                <div class="config-group">
+                    <div class="config-label">Factory Pace</div>
+                    <div class="mode-btn-row" role="group" aria-label="Pace Mode">
+                        <button id="mode-chill-btn" type="button" class="arcade-tab mode-btn active" data-mode="chill">🌿 Chill Mode (No Clock)</button>
+                        <button id="mode-timed-btn" type="button" class="arcade-tab mode-btn" data-mode="timed">⚡ Timed Mode (25s/Station)</button>
+                    </div>
+                </div>
+
+                <div class="menu-actions">
+                    <button id="start-btn" class="arcade-btn primary-cta" type="button">START SHIFT (10 STATIONS) →</button>
+                    <a class="arcade-btn secondary" href="../../index.html">← Back to Arcade Hub</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pause Modal -->
+        <div id="pause-modal" class="overlay-modal hidden" role="dialog" aria-modal="true" aria-label="Game Paused">
+            <div class="overlay-card compact-card">
+                <h2>⏸ FACTORY PAUSED</h2>
+                <p class="subtitle">Conveyor belts and timers are safely halted. Press <strong>Esc</strong> or Resume to continue.</p>
+                <div class="modal-btn-stack">
+                    <button id="resume-btn" class="arcade-btn primary-cta" type="button">▶ RESUME SHIFT</button>
+                    <button id="restart-btn" class="arcade-btn secondary" type="button">🔄 RESTART RUN</button>
+                    <button id="pause-menu-btn" class="arcade-btn secondary" type="button">MAIN MENU</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- End Modal -->
+        <div id="end-modal" class="overlay-modal hidden" role="dialog" aria-modal="true" aria-label="Shift Complete">
+            <div class="overlay-card end-card">
+                <div id="end-medal" class="end-medal">🥇</div>
+                <h2 id="end-title">FACTORY POWERED UP!</h2>
+                <p id="end-subtitle" class="subtitle">Great engineering across all 10 stations!</p>
+
+                <div class="end-stats-grid">
+                    <div class="arcade-stat-box">
+                        <div class="label">Power Level</div>
+                        <div id="end-power" class="value">10/10</div>
+                    </div>
+                    <div class="arcade-stat-box">
+                        <div class="label">Score</div>
+                        <div id="end-score" class="value">0</div>
+                    </div>
+                    <div class="arcade-stat-box">
+                        <div class="label">Accuracy</div>
+                        <div id="end-acc" class="value">100%</div>
+                    </div>
+                    <div class="arcade-stat-box">
+                        <div class="label">Mastery / Stars</div>
+                        <div id="end-stars" class="value">+3 ⭐</div>
+                    </div>
+                </div>
+
+                <div id="end-missed-wrap" class="end-missed-wrap hidden">
+                    <div class="missed-title">🔧 Patterns Saved for Smart Review</div>
+                    <div id="end-missed-list" class="end-missed-list"></div>
+                </div>
+
+                <div class="modal-btn-stack">
+                    <button id="end-play-again-btn" class="arcade-btn primary-cta" type="button">⚡ NEW 10-STATION SHIFT</button>
+                    <button id="end-menu-btn" class="arcade-btn secondary" type="button">MAIN MENU</button>
+                    <a class="arcade-btn secondary" href="../../index.html">← Arcade Hub</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="../../shared/profile.js"></script>
+    <script src="../../shared/audio.js"></script>
+    <script src="../../shared/game-shell.js"></script>
+    <script src="../../db/logic-patterns-bank.js"></script>
+    <script src="game.js"></script>
+</body>
+</html>
