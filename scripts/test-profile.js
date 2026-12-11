@@ -294,4 +294,182 @@ test('Weekly streak grace freeze: 1-day gap once per ISO week preserves & increm
     assert.strictEqual(gap3Res.profile.streak.count, 1);
 });
 
+test('getSmartReviewTarget filters to 4 supported games, ignores unsupported games, and tie-breaks deterministically', () => {
+    const { ArcadeProfile } = createHarness();
+    ArcadeProfile.switchUser('Kai');
+
+    // Empty missedLog -> null
+    assert.strictEqual(ArcadeProfile.getSmartReviewTarget(), null);
+
+    // Unsupported games only -> still null
+    ArcadeProfile.recordSession({
+        gameId: 'astro_math',
+        accuracy: 70,
+        completed: true,
+        attempts: 5,
+        missedItems: ['7 × 8 — 56', '6 × 9 — 54', '8 × 8 — 64', '9 × 7 — 63']
+    });
+    ArcadeProfile.recordSession({
+        gameId: 'dino',
+        accuracy: 80,
+        completed: true,
+        attempts: 5,
+        missedItems: ['The swift dinosaur ran fast.']
+    });
+    ArcadeProfile.recordSession({
+        gameId: 'fraction_dash',
+        accuracy: 75,
+        completed: true,
+        attempts: 5,
+        missedItems: ['3/4', '2/5']
+    });
+    ArcadeProfile.recordSession({
+        gameId: 'life_math',
+        accuracy: 75,
+        completed: true,
+        attempts: 5,
+        missedItems: ['3:45', '$1.25']
+    });
+    assert.strictEqual(ArcadeProfile.getSmartReviewTarget(), null);
+
+    // Add missed items in supported games: plane (1) and word_quest (3)
+    ArcadeProfile.recordSession({
+        gameId: 'plane',
+        accuracy: 80,
+        completed: true,
+        attempts: 5,
+        missedItems: ['rhythm']
+    });
+    ArcadeProfile.recordSession({
+        gameId: 'word_quest',
+        accuracy: 75,
+        completed: true,
+        attempts: 6,
+        missedItems: ['abundant — plentiful', 'fragile — delicate', 'vivid — bright']
+    });
+
+    const top = ArcadeProfile.getSmartReviewTarget();
+    assert.deepStrictEqual({ ...top }, { gameId: 'word_quest', count: 3, total: 4 });
+
+    // Tie-break: castle_siege (2) logged before science_explorer (2), both < word_quest (3);
+    // clear 1 from word_quest so word_quest (2), castle_siege (2), science_explorer (2) all tie.
+    // Canonical order: plane, word_quest, science_explorer, castle_siege -> word_quest wins.
+    ArcadeProfile.recordSession({
+        gameId: 'castle_siege',
+        accuracy: 70,
+        completed: true,
+        attempts: 5,
+        missedItems: ['Capital of California — Sacramento', 'First President — George Washington']
+    });
+    ArcadeProfile.recordSession({
+        gameId: 'science_explorer',
+        accuracy: 70,
+        completed: true,
+        attempts: 5,
+        missedItems: ['Photosynthesis', 'Evaporation']
+    });
+    ArcadeProfile.clearMissedItem('word_quest', 'abundant');
+    assert.deepStrictEqual({ ...ArcadeProfile.getSmartReviewTarget() }, { gameId: 'word_quest', count: 2, total: 7 });
+
+    // Clear word_quest completely -> tie between science_explorer (2) and castle_siege (2) -> science_explorer wins
+    ArcadeProfile.clearMissedItem('word_quest', 'fragile');
+    ArcadeProfile.clearMissedItem('word_quest', 'vivid');
+    assert.deepStrictEqual({ ...ArcadeProfile.getSmartReviewTarget() }, { gameId: 'science_explorer', count: 2, total: 5 });
+
+    // Clear remaining supported missed items -> returns null even though unsupported items remain
+    ArcadeProfile.clearMissedItem('plane', 'rhythm');
+    ArcadeProfile.clearMissedItem('science_explorer', 'Photosynthesis');
+    ArcadeProfile.clearMissedItem('science_explorer', 'Evaporation');
+    ArcadeProfile.clearMissedItem('castle_siege', 'Capital of California');
+    ArcadeProfile.clearMissedItem('castle_siege', 'First President');
+    assert.strictEqual(ArcadeProfile.getSmartReviewTarget(), null);
+});
+
+test('Daily Quest Slot 2 includes Smart Review quest option only when supported missed items >= 3', () => {
+    // 1. With 2 supported missed items + 5 unsupported missed items -> NEVER rolls Smart Review across 40 days
+    const hLow = createHarness();
+    hLow.ArcadeProfile.switchUser('Zoe');
+    hLow.ArcadeProfile.recordSession({
+        gameId: 'astro_math',
+        accuracy: 60,
+        completed: true,
+        attempts: 5,
+        missedItems: ['2 × 3', '4 × 5', '6 × 7', '8 × 9', '7 × 7'],
+        now: localDate(2026, 11, 1)
+    });
+    hLow.ArcadeProfile.recordSession({
+        gameId: 'plane',
+        accuracy: 80,
+        completed: true,
+        attempts: 5,
+        missedItems: ['rhythm', 'colonel'],
+        now: localDate(2026, 11, 1)
+    });
+    assert.strictEqual(hLow.ArcadeProfile.getSmartReviewTarget().total, 2);
+
+    let smartRollsLow = 0;
+    for (let day = 2; day <= 41; day++) {
+        const dq = hLow.ArcadeProfile.getDailyQuests(localDate(2026, 11, day));
+        if (dq.quests[2].practice === 'missed' || dq.quests[2].id === 'smart_review') {
+            smartRollsLow++;
+        }
+    }
+    assert.strictEqual(smartRollsLow, 0, 'Slot 2 must not roll Smart Review when supported missed items < 3');
+
+    // 2. With 3 supported missed items (plane: 2, word_quest: 1) -> DOES roll Smart Review across 40 days
+    const hHigh = createHarness();
+    hHigh.ArcadeProfile.switchUser('Zoe');
+    hHigh.ArcadeProfile.recordSession({
+        gameId: 'plane',
+        accuracy: 80,
+        completed: true,
+        attempts: 5,
+        missedItems: ['rhythm', 'colonel'],
+        now: localDate(2026, 11, 1)
+    });
+    hHigh.ArcadeProfile.recordSession({
+        gameId: 'word_quest',
+        accuracy: 80,
+        completed: true,
+        attempts: 5,
+        missedItems: ['vivid — bright'],
+        now: localDate(2026, 11, 1)
+    });
+    assert.strictEqual(hHigh.ArcadeProfile.getSmartReviewTarget().total, 3);
+
+    let rolledSmartDay = null;
+    let rolledQuest = null;
+    for (let day = 2; day <= 41; day++) {
+        const d = localDate(2026, 11, day);
+        const dq = hHigh.ArcadeProfile.getDailyQuests(d);
+        if (dq.quests[2].id === 'smart_review') {
+            rolledSmartDay = d;
+            rolledQuest = dq.quests[2];
+            break;
+        }
+    }
+    assert.ok(rolledQuest, 'Expected Slot 2 to roll smart_review quest when supported missed items >= 3');
+    assert.strictEqual(rolledQuest.practice, 'missed');
+    assert.strictEqual(rolledQuest.targetGame, 'plane');
+
+    // Export/import round-trip preserves practice flag on Smart Review quest
+    const exported = hHigh.ArcadeProfile.exportProfileJSON('Zoe');
+    const hImport = createHarness();
+    const imp = hImport.ArcadeProfile.importProfileJSON(exported);
+    assert.strictEqual(imp.ok, true);
+    assert.strictEqual(imp.profile.dailyQuests.quests[2].practice, 'missed');
+
+    // Completing a valid run in the targetGame completes the Smart Review quest and awards +2 Stars
+    const res = hHigh.ArcadeProfile.recordSession({
+        gameId: 'plane',
+        grade: '4',
+        accuracy: 85,
+        completed: true,
+        attempts: 6,
+        now: rolledSmartDay
+    });
+    assert.ok(res.completedQuests.includes('smart_review'));
+    assert.ok(res.questStarsEarned >= 2);
+});
+
 console.log(`\ntest-profile OK: ${passed} tests passed.`);

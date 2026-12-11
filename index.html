@@ -587,11 +587,14 @@
             return QUEST_GAME_META.science_explorer;
         }
 
-        function withActiveGrade(baseHref) {
+        function buildGameHref(baseHref, isPractice) {
+            const params = new URLSearchParams();
+            if (isPractice) params.set('practice', 'missed');
             if (activeGrade === '3' || activeGrade === '4' || activeGrade === '5') {
-                return `${baseHref}?grade=${activeGrade}`;
+                params.set('grade', activeGrade);
             }
-            return baseHref;
+            const qs = params.toString();
+            return qs ? `${baseHref}?${qs}` : baseHref;
         }
 
         function renderDailyQuests() {
@@ -606,6 +609,12 @@
             const quests = dq.quests || [];
             const doneCount = dq.completedCount || 0;
             const allDone = quests.length > 0 && doneCount >= quests.length;
+            const smartTarget = window.ArcadeProfile.getSmartReviewTarget
+                ? window.ArcadeProfile.getSmartReviewTarget()
+                : null;
+            const smartMeta = (smartTarget && QUEST_GAME_META[smartTarget.gameId])
+                ? QUEST_GAME_META[smartTarget.gameId]
+                : null;
 
             panel.classList.toggle('all-done', allDone);
 
@@ -621,17 +630,18 @@
                     : `${doneCount}/${quests.length} · +3 ⭐ Chest`;
             }
 
-            // Primary "Up Next" CTA
+            // Primary "Up Next" CTA + Smart Review routing
             mainEl.innerHTML = '';
             const nextQuest = quests.find(q => !q.done);
             if (nextQuest) {
                 const meta = getQuestLaunchMeta(nextQuest);
+                const isPracticeQuest = nextQuest.practice === 'missed';
                 const info = document.createElement('div');
                 info.className = 'spotlight-info';
 
                 const iconEl = document.createElement('div');
                 iconEl.className = 'spotlight-icon';
-                iconEl.textContent = meta.icon;
+                iconEl.textContent = isPracticeQuest ? '🎯' : meta.icon;
 
                 const textWrap = document.createElement('div');
                 const titleRow = document.createElement('div');
@@ -639,7 +649,7 @@
 
                 const tag = document.createElement('span');
                 tag.className = 'spotlight-tag';
-                tag.textContent = 'Up Next';
+                tag.textContent = isPracticeQuest ? 'Smart Review' : 'Up Next';
                 titleRow.appendChild(tag);
 
                 const reward = document.createElement('span');
@@ -662,11 +672,72 @@
                 info.appendChild(iconEl);
                 info.appendChild(textWrap);
 
+                const actions = document.createElement('div');
+                actions.className = 'spotlight-actions';
+
                 const cta = document.createElement('a');
                 cta.className = 'spotlight-cta daily-quest-link';
                 cta.dataset.baseHref = meta.href;
-                cta.href = withActiveGrade(meta.href);
-                cta.textContent = `PLAY ${meta.name.toUpperCase()} →`;
+                if (isPracticeQuest) cta.dataset.practice = 'missed';
+                cta.href = buildGameHref(meta.href, isPracticeQuest);
+                cta.textContent = isPracticeQuest
+                    ? `SMART REVIEW ${meta.name.toUpperCase()} →`
+                    : `PLAY ${meta.name.toUpperCase()} →`;
+                actions.appendChild(cta);
+
+                if (smartTarget && smartMeta) {
+                    const srLink = document.createElement('a');
+                    srLink.id = 'spotlight-smart-review';
+                    srLink.className = 'smart-review-link daily-quest-link';
+                    srLink.dataset.baseHref = smartMeta.href;
+                    srLink.dataset.practice = 'missed';
+                    srLink.href = buildGameHref(smartMeta.href, true);
+                    srLink.textContent = `🎯 Smart Review (${smartTarget.total})`;
+                    srLink.title = `Review ${smartTarget.count} missed item${smartTarget.count === 1 ? '' : 's'} in ${smartMeta.name}`;
+                    actions.appendChild(srLink);
+                }
+
+                mainEl.appendChild(info);
+                mainEl.appendChild(actions);
+            } else if (smartTarget && smartMeta) {
+                const info = document.createElement('div');
+                info.className = 'spotlight-info';
+
+                const iconEl = document.createElement('div');
+                iconEl.className = 'spotlight-icon';
+                iconEl.textContent = '🎯';
+
+                const textWrap = document.createElement('div');
+                const titleRow = document.createElement('div');
+                titleRow.className = 'spotlight-title-row';
+
+                const tag = document.createElement('span');
+                tag.className = 'spotlight-tag';
+                tag.textContent = 'Smart Review';
+                titleRow.appendChild(tag);
+
+                const title = document.createElement('h2');
+                title.className = 'spotlight-title';
+                title.textContent = `All 3 Quests Done — Review ${smartMeta.name}!`;
+
+                const desc = document.createElement('p');
+                desc.className = 'spotlight-desc';
+                desc.textContent = `Daily Chest (+3 ⭐) claimed! Practice ${smartTarget.total} missed item${smartTarget.total === 1 ? '' : 's'} starting with ${smartMeta.name} (${smartTarget.count}).`;
+
+                textWrap.appendChild(titleRow);
+                textWrap.appendChild(title);
+                textWrap.appendChild(desc);
+                info.appendChild(iconEl);
+                info.appendChild(textWrap);
+
+                const cta = document.createElement('a');
+                cta.id = 'spotlight-smart-review';
+                cta.className = 'spotlight-cta smart-review-cta daily-quest-link';
+                cta.dataset.baseHref = smartMeta.href;
+                cta.dataset.practice = 'missed';
+                cta.href = buildGameHref(smartMeta.href, true);
+                cta.textContent = `🎯 SMART REVIEW (${smartTarget.total}) →`;
+                cta.title = `Review ${smartTarget.count} missed item${smartTarget.count === 1 ? '' : 's'} in ${smartMeta.name}`;
 
                 mainEl.appendChild(info);
                 mainEl.appendChild(cta);
@@ -698,13 +769,14 @@
             listEl.innerHTML = '';
             quests.forEach((q, idx) => {
                 const meta = getQuestLaunchMeta(q);
+                const isPracticeQuest = q.practice === 'missed';
                 const card = document.createElement('div');
                 card.className = `quest-card${q.done ? ' done' : ''}`;
 
                 const top = document.createElement('div');
                 top.className = 'quest-card-top';
                 const slotSpan = document.createElement('span');
-                slotSpan.textContent = QUEST_SLOT_LABELS[q.slot] || QUEST_SLOT_LABELS[idx] || 'Daily Quest';
+                slotSpan.textContent = isPracticeQuest ? 'Smart Review' : (QUEST_SLOT_LABELS[q.slot] || QUEST_SLOT_LABELS[idx] || 'Daily Quest');
                 const rewardSpan = document.createElement('span');
                 rewardSpan.textContent = q.done ? '✓ Done' : `+${q.reward || 2} ⭐`;
                 top.appendChild(slotSpan);
@@ -712,7 +784,7 @@
 
                 const title = document.createElement('div');
                 title.className = 'quest-card-title';
-                title.textContent = `${meta.icon} ${q.title}`;
+                title.textContent = `${isPracticeQuest ? '🎯' : meta.icon} ${q.title}`;
 
                 const desc = document.createElement('div');
                 desc.className = 'quest-card-desc';
@@ -731,8 +803,9 @@
                     const link = document.createElement('a');
                     link.className = 'quest-launch-link daily-quest-link';
                     link.dataset.baseHref = meta.href;
-                    link.href = withActiveGrade(meta.href);
-                    link.textContent = `Launch ${meta.name} →`;
+                    if (isPracticeQuest) link.dataset.practice = 'missed';
+                    link.href = buildGameHref(meta.href, isPracticeQuest);
+                    link.textContent = isPracticeQuest ? `Smart Review ${meta.name} →` : `Launch ${meta.name} →`;
                     card.appendChild(link);
                 }
 
@@ -760,7 +833,8 @@
             ['3', '4', '5'].forEach(g => {
                 const rank = ranks[g];
                 const chip = document.createElement('span');
-                chip.className = `mastery-chip${rank ? ` rank-${rank}` : ''}`;
+                chip.className = `mastery-chip${rank ? ` rank-${rank}` : ''}${activeGrade === g ? ' active-grade' : ''}`;
+                chip.dataset.grade = g;
                 chip.textContent = rank ? `G${g} ${RANK_MEDAL[rank]}` : `G${g} —`;
                 chip.title = rank ? `Grade ${g}: ${rank.toUpperCase()} Mastery` : `Grade ${g}: Complete a run with 70%+ accuracy to earn a medal`;
                 container.appendChild(chip);
@@ -795,9 +869,12 @@
             container.appendChild(label);
             entries.forEach(([gameId, cnt]) => {
                 const meta = PRACTICE_GAME_MAP[gameId];
+                const baseHref = meta.href.split('?')[0];
                 const a = document.createElement('a');
-                a.className = 'practice-link-btn';
-                a.href = meta.href;
+                a.className = 'practice-link-btn daily-quest-link';
+                a.dataset.baseHref = baseHref;
+                a.dataset.practice = 'missed';
+                a.href = buildGameHref(baseHref, true);
                 a.textContent = `${meta.icon} ${meta.name} (${cnt})`;
                 container.appendChild(a);
             });
@@ -870,11 +947,14 @@
                 const subjectOk = activeSubject === 'all' || subject === activeSubject;
                 card.classList.toggle('hidden', !(gradeOk && subjectOk));
                 const baseHref = card.dataset.baseHref || card.getAttribute('href').split('?')[0];
-                card.setAttribute('href', activeGrade === 'all' ? baseHref : `${baseHref}?grade=${activeGrade}`);
+                card.setAttribute('href', buildGameHref(baseHref, false));
             });
             document.querySelectorAll('.daily-quest-link').forEach(link => {
                 const baseHref = link.dataset.baseHref || link.getAttribute('href').split('?')[0];
-                link.setAttribute('href', withActiveGrade(baseHref));
+                link.setAttribute('href', buildGameHref(baseHref, link.dataset.practice === 'missed'));
+            });
+            document.querySelectorAll('.mastery-chip[data-grade]').forEach(chip => {
+                chip.classList.toggle('active-grade', chip.dataset.grade === activeGrade);
             });
         }
 

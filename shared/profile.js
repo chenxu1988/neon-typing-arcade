@@ -45,6 +45,8 @@
 
     const DAILY_QUEST_REWARD = 2;
     const DAILY_CHEST_BONUS = 3;
+    const SMART_REVIEW_GAMES = ['plane', 'word_quest', 'science_explorer', 'castle_siege'];
+    const SMART_REVIEW_SET = new Set(SMART_REVIEW_GAMES);
 
     const DAILY_QUEST_POOLS = {
         0: [
@@ -117,6 +119,7 @@
                 desc: String(q.desc || ''),
                 targetGame: q.targetGame ? String(q.targetGame) : null,
                 targetGames: Array.isArray(q.targetGames) ? q.targetGames.map(String) : null,
+                practice: q.practice ? String(q.practice) : null,
                 minAcc: Math.max(0, Number(q.minAcc) || 0),
                 reward: Math.max(0, Number(q.reward) || DAILY_QUEST_REWARD),
                 done: Boolean(q.done)
@@ -390,13 +393,32 @@
         ) {
             return false;
         }
+        const smartTarget = computeSmartReviewTarget(profile.missedLog);
         const quests = [0, 1, 2].map(slot => {
-            const pool = DAILY_QUEST_POOLS[slot];
+            let pool = DAILY_QUEST_POOLS[slot];
+            if (slot === 2 && smartTarget && smartTarget.total >= 3) {
+                pool = [
+                    ...pool,
+                    {
+                        id: 'smart_review',
+                        slot: 2,
+                        subject: 'review',
+                        title: 'Smart Review Mission',
+                        desc: 'Practice missed items in a Smart Review run',
+                        targetGame: smartTarget.gameId,
+                        targetGames: [...SMART_REVIEW_GAMES],
+                        practice: 'missed',
+                        minAcc: 0,
+                        reward: DAILY_QUEST_REWARD
+                    }
+                ];
+            }
             const idx = hashString(`${userName}:${today}:slot${slot}`) % pool.length;
             const tpl = pool[idx];
             return {
                 ...tpl,
                 targetGames: Array.isArray(tpl.targetGames) ? [...tpl.targetGames] : null,
+                practice: tpl.practice ? String(tpl.practice) : null,
                 done: false
             };
         });
@@ -555,6 +577,33 @@
             return true;
         }
         return false;
+    }
+
+    function computeSmartReviewTarget(missedLog) {
+        const counts = {};
+        let total = 0;
+        (Array.isArray(missedLog) ? missedLog : []).forEach(entry => {
+            if (!entry || !entry.item || !SMART_REVIEW_SET.has(entry.game)) return;
+            counts[entry.game] = (counts[entry.game] || 0) + 1;
+            total += 1;
+        });
+        if (total === 0) return null;
+        let bestGame = null;
+        let bestCount = 0;
+        for (let i = 0; i < SMART_REVIEW_GAMES.length; i++) {
+            const g = SMART_REVIEW_GAMES[i];
+            const c = counts[g] || 0;
+            if (c > bestCount) {
+                bestCount = c;
+                bestGame = g;
+            }
+        }
+        return bestGame ? { gameId: bestGame, count: bestCount, total } : null;
+    }
+
+    function getSmartReviewTarget() {
+        const profile = loadProfile();
+        return computeSmartReviewTarget(profile.missedLog);
     }
 
     const MASTERY_ORDER = { bronze: 1, silver: 2, gold: 3 };
@@ -745,6 +794,7 @@
     global.ArcadeProfile = {
         BADGE_CATALOG,
         SHOP_ITEMS,
+        SMART_REVIEW_GAMES,
         loadProfile,
         saveProfile,
         getActiveUser,
@@ -759,6 +809,7 @@
         getISOWeekKey,
         getMissedItems,
         clearMissedItem,
+        getSmartReviewTarget,
         getGameData,
         setGameData,
         awardStars,
