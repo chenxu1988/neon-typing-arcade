@@ -996,6 +996,22 @@ test('StorageAdapter: default LocalOnlyAdapter, file:// safety, and custom async
     await new Promise((r) => setImmediate(r));
     assert.strictEqual(pushes.length, 2);
     assert.strictEqual(pushes[1].snap.stars, localBefore.stars + 13);
+
+    // Concurrent local mutation during in-flight pull() is preserved (no lost update)
+    let resolvePull;
+    hCloud.ArcadeProfile.setStorageAdapter({
+        name: 'slow-d1',
+        pull: () => new Promise((res) => { resolvePull = res; }),
+        push: async (pid, snap) => ({ ok: true, updatedAt: snap.updatedAt })
+    });
+    const inFlightSync = hCloud.ArcadeProfile.syncProfile('CloudKid');
+    await Promise.resolve();
+    hCloud.ArcadeProfile.unlockBadge('boss_slayer');
+    resolvePull({ profileId: localBefore.profileId, badges: ['dino_explorer'] });
+    const concurrentRes = await inFlightSync;
+    assert.strictEqual(concurrentRes.ok, true);
+    assert.ok(concurrentRes.profile.badges.includes('boss_slayer'), 'Local mutation during in-flight pull must not be lost');
+    assert.ok(concurrentRes.profile.badges.includes('dino_explorer'), 'Remote badge must still merge');
 });
 
 test('mergeProfiles: monotonic medals, set unions, max stats, daily quests, equipped/settings, and missedLog clears', () => {

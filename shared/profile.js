@@ -192,9 +192,13 @@
         return clean.length === 6 ? clean : null;
     }
 
+    function dedupeStrings(arr) {
+        return Array.isArray(arr) ? Array.from(new Set(arr.filter(Boolean).map(String))) : [];
+    }
+
     function normalizeEntitlements(raw) {
         if (Array.isArray(raw)) {
-            return Array.from(new Set(raw.filter(Boolean).map(String)));
+            return dedupeStrings(raw);
         }
         if (raw && typeof raw === 'object') {
             return Object.keys(raw).filter(k => Boolean(raw[k]));
@@ -261,9 +265,9 @@
             games: parsed.games || {},
             gameData: (parsed.gameData && typeof parsed.gameData === 'object') ? parsed.gameData : {},
             mastery: (parsed.mastery && typeof parsed.mastery === 'object') ? parsed.mastery : {},
-            badges: Array.isArray(parsed.badges) ? Array.from(new Set(parsed.badges.filter(Boolean).map(String))) : [],
-            unlocks: Array.isArray(parsed.unlocks) ? Array.from(new Set(parsed.unlocks.filter(Boolean).map(String))) : [],
-            stickers: Array.isArray(parsed.stickers) ? Array.from(new Set(parsed.stickers.filter(Boolean).map(String))) : [],
+            badges: dedupeStrings(parsed.badges),
+            unlocks: dedupeStrings(parsed.unlocks),
+            stickers: dedupeStrings(parsed.stickers),
             entitlements: normalizeEntitlements(parsed.entitlements),
             missedLog: Array.isArray(parsed.missedLog) ? parsed.missedLog : [],
             clearedMissed: normalizeClearedMissed(parsed.clearedMissed)
@@ -445,14 +449,18 @@
         return normalizeProfile(store.users[store.activeUser]);
     }
 
+    function commitProfile(store, userName, profile) {
+        const saved = normalizeProfile(profile);
+        saved.updatedAt = new Date().toISOString();
+        store.users[userName] = saved;
+        saveStore(store);
+        scheduleAdapterPush(saved);
+        return saved;
+    }
+
     function saveProfile(profile) {
         const store = loadStore();
-        const next = normalizeProfile(profile);
-        next.updatedAt = new Date().toISOString();
-        store.users[store.activeUser] = next;
-        saveStore(store);
-        scheduleAdapterPush(next);
-        return next;
+        return commitProfile(store, store.activeUser, profile);
     }
 
     function getActiveUser() {
@@ -935,11 +943,7 @@
         if (validRun && summarizeMastery(profile).count >= 8 && unlockBadgeInProfile(profile, 'mastery_8')) newlyUnlocked.push('mastery_8');
 
         logMissedItems(profile, gameId, missedItems);
-        const saved = normalizeProfile(profile);
-        saved.updatedAt = new Date().toISOString();
-        store.users[activeUser] = saved;
-        saveStore(store);
-        scheduleAdapterPush(saved);
+        commitProfile(store, activeUser, profile);
 
         return {
             starsEarned,
@@ -1066,6 +1070,11 @@
         if (!iso || typeof iso !== 'string') return 0;
         const t = Date.parse(iso);
         return Number.isNaN(t) ? 0 : t;
+    }
+
+    function maxString(a, b) {
+        if (a && b) return b > a ? b : a;
+        return a || b || null;
     }
 
     function maxIsoTimestamp(a, b) {
@@ -1206,19 +1215,14 @@
             .filter(([mapKey, entry]) => {
                 const clearedAt = clearedMissed[mapKey];
                 if (!clearedAt) return true;
-                return parseTimestamp(entry.lastSeen) >= parseTimestamp(clearedAt);
+                return parseTimestamp(entry.lastSeen) > parseTimestamp(clearedAt);
             })
             .map(([, entry]) => entry)
             .sort((a, b) => b.count - a.count)
             .slice(0, 50);
 
-        const lastPlayDate = (local.streak.lastPlayDate && remote.streak.lastPlayDate)
-            ? (remote.streak.lastPlayDate > local.streak.lastPlayDate ? remote.streak.lastPlayDate : local.streak.lastPlayDate)
-            : (local.streak.lastPlayDate || remote.streak.lastPlayDate || null);
-
-        const graceWeek = (local.streak.graceWeek && remote.streak.graceWeek)
-            ? (remote.streak.graceWeek > local.streak.graceWeek ? remote.streak.graceWeek : local.streak.graceWeek)
-            : (local.streak.graceWeek || remote.streak.graceWeek || null);
+        const lastPlayDate = maxString(local.streak.lastPlayDate, remote.streak.lastPlayDate);
+        const graceWeek = maxString(local.streak.graceWeek, remote.streak.graceWeek);
 
         const newerClassCode = remoteIsNewer ? (remote.classCode || local.classCode) : (local.classCode || remote.classCode);
 
@@ -1267,9 +1271,10 @@
         return Promise.resolve()
             .then(() => activeStorageAdapter.pull(localProfile.profileId))
             .then((remote) => {
-                const hasRemote = Boolean(remote && typeof remote === 'object');
-                const merged = hasRemote ? mergeProfiles(localProfile, remote) : localProfile;
                 const latestStore = loadStore();
+                const currentLocal = normalizeProfile(latestStore.users[targetUser] || localProfile);
+                const hasRemote = Boolean(remote && typeof remote === 'object');
+                const merged = hasRemote ? mergeProfiles(currentLocal, remote) : currentLocal;
                 latestStore.users[targetUser] = merged;
                 saveStore(latestStore);
                 return Promise.resolve(activeStorageAdapter.push(merged.profileId, cloneSnapshot(merged)))

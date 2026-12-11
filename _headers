@@ -5,7 +5,13 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), interest-cohort=()
   Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'
 
+/
+  Cache-Control: public, max-age=0, must-revalidate
+
 /*.html
+  Cache-Control: public, max-age=0, must-revalidate
+
+/games/*/
   Cache-Control: public, max-age=0, must-revalidate
 
 /games/*/*.html
@@ -22,6 +28,15 @@
 
 /games/*/*.css
   Cache-Control: public, max-age=3600
+
+/games/*/*.ogg
+  Cache-Control: public, max-age=2592000, immutable
+
+/games/*/*.mp3
+  Cache-Control: public, max-age=2592000, immutable
+
+/games/*/*.wav
+  Cache-Control: public, max-age=2592000, immutable
 
 /assets/*
   Cache-Control: public, max-age=2592000, immutable

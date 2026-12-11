@@ -63,6 +63,23 @@ function validateCssPaths(cssFile) {
     }
 }
 
+const AD_TRACKER_URL_RE = /https?:\/\/[^\s'"`]*(?:googlesyndication|doubleclick|googletagmanager|google-analytics|facebook\.net|connect\.facebook|adservice|adnxs|taboola|outbrain|hotjar|mixpanel|segment\.com|amplitude\.com)[^\s'"`]*/gi;
+
+function validateJsSafety(jsFile) {
+    const js = fs.readFileSync(jsFile, 'utf8');
+    const rel = path.relative(rootDir, jsFile);
+    let m;
+    AD_TRACKER_URL_RE.lastIndex = 0;
+    while ((m = AD_TRACKER_URL_RE.exec(js)) !== null) {
+        fail(`${rel}: external ad/tracker URL blocked (COPPA / zero-tracker rule): ${m[0]}`);
+    }
+    const isProfileModule = rel === path.join('shared', 'profile.js');
+    const isScriptTool = rel.startsWith(`scripts${path.sep}`);
+    if (!isProfileModule && !isScriptTool && /\blocalStorage\b/.test(js)) {
+        fail(`${rel}: direct localStorage usage found (route through shared/profile.js)`);
+    }
+}
+
 function validateJsPaths(jsFile) {
     const js = fs.readFileSync(jsFile, 'utf8');
     let m;
@@ -90,6 +107,7 @@ for (const file of jsFiles) {
     if (res.status !== 0) {
         fail(`node --check failed for ${path.relative(rootDir, file)}\n${res.stderr || res.stdout}`);
     }
+    validateJsSafety(file);
 }
 
 // 2. Run DB validator
@@ -191,6 +209,9 @@ for (const dir of gameDirs) {
         const html = fs.readFileSync(htmlFile, 'utf8');
         if (!/MAIN MENU/i.test(html)) {
             fail(`games/${slug}/index.html: missing MAIN MENU control`);
+        }
+        if (/\blocalStorage\b/.test(html)) {
+            fail(`games/${slug}/index.html: direct localStorage usage found (route through shared/profile.js)`);
         }
         validateHtmlPaths(htmlFile);
     }
