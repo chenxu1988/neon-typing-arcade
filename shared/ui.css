@@ -305,6 +305,24 @@
     transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease, background 0.15s ease;
 }
 
+.mastery-chip.rank-bronze {
+    background: rgba(205, 127, 50, 0.18);
+    border-color: rgba(205, 127, 50, 0.6);
+    color: #f3c694;
+}
+
+.mastery-chip.rank-silver {
+    background: rgba(203, 213, 225, 0.18);
+    border-color: rgba(203, 213, 225, 0.65);
+    color: #e2e8f0;
+}
+
+.mastery-chip.rank-gold {
+    background: rgba(255, 215, 0, 0.2);
+    border-color: rgba(255, 215, 0, 0.75);
+    color: #fde047;
+}
+
 .mastery-chip.active-grade {
     border-color: var(--arcade-blue);
     box-shadow: 0 0 12px rgba(0, 240, 255, 0.55);
@@ -326,24 +344,6 @@
 .mastery-chip.rank-gold.active-grade {
     background: rgba(255, 215, 0, 0.32);
     color: #fef08a;
-}
-
-.mastery-chip.rank-bronze {
-    background: rgba(205, 127, 50, 0.18);
-    border-color: rgba(205, 127, 50, 0.6);
-    color: #f3c694;
-}
-
-.mastery-chip.rank-silver {
-    background: rgba(203, 213, 225, 0.18);
-    border-color: rgba(203, 213, 225, 0.65);
-    color: #e2e8f0;
-}
-
-.mastery-chip.rank-gold {
-    background: rgba(255, 215, 0, 0.2);
-    border-color: rgba(255, 215, 0, 0.75);
-    color: #fde047;
 }
 
 /* FEN-36 Hero Spotlight (Variant B), 3-Dot Quest Meter, Expandable Drawer & Streak Grace */

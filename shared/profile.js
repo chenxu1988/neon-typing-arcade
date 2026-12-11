@@ -406,7 +406,7 @@
                         title: 'Smart Review Mission',
                         desc: 'Practice missed items in a Smart Review run',
                         targetGame: smartTarget.gameId,
-                        targetGames: [...SMART_REVIEW_GAMES],
+                        targetGames: [smartTarget.gameId],
                         practice: 'missed',
                         minAcc: 0,
                         reward: DAILY_QUEST_REWARD
