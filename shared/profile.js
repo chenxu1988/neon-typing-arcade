@@ -865,6 +865,13 @@
         return profile;
     }
 
+    function getEquippedAvatar(profileInput) {
+        const profile = (profileInput && typeof profileInput === 'object') ? profileInput : loadProfile();
+        const avatarId = profile.equipped && profile.equipped.avatar;
+        if (!avatarId) return null;
+        return SHOP_ITEMS.find(item => item.category === 'avatar' && item.id === avatarId) || null;
+    }
+
     function purchaseSticker(stickerId) {
         const sticker = STICKER_CATALOG.find(s => s.id === stickerId);
         if (!sticker) return { ok: false, reason: 'Sticker not found' };
@@ -945,6 +952,7 @@
         unlockBadge,
         purchaseItem,
         equipItem,
+        getEquippedAvatar,
         purchaseSticker,
         getGradeParam,
         getPracticeParam,

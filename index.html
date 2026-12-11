@@ -542,19 +542,13 @@
             if (barEl) barEl.setAttribute('aria-valuenow', String(rank.progressPct));
         }
 
-        function getEquippedAvatarIcon(profile) {
-            const avatarId = profile && profile.equipped ? profile.equipped.avatar : null;
-            if (!avatarId || !window.ArcadeProfile || !Array.isArray(window.ArcadeProfile.SHOP_ITEMS)) return '👤';
-            const match = window.ArcadeProfile.SHOP_ITEMS.find(item => item.category === 'avatar' && item.id === avatarId);
-            return match ? match.icon : '👤';
-        }
-
         function renderHub() {
             const activeUser = window.ArcadeProfile ? window.ArcadeProfile.getActiveUser() : 'Guest';
             const profile = window.ArcadeProfile ? window.ArcadeProfile.loadProfile() : { stars: 0, badges: [], stickers: [], equipped: { avatar: null }, streak: { count: 0 }, sessions: { count: 0 }, games: {}, missedLog: [] };
             const catalog = window.ArcadeProfile ? window.ArcadeProfile.BADGE_CATALOG : [];
             const stickerCatalog = (window.ArcadeProfile && Array.isArray(window.ArcadeProfile.STICKER_CATALOG)) ? window.ArcadeProfile.STICKER_CATALOG : [];
-            const avatarIcon = getEquippedAvatarIcon(profile);
+            const equippedAvatar = (window.ArcadeProfile && window.ArcadeProfile.getEquippedAvatar) ? window.ArcadeProfile.getEquippedAvatar(profile) : null;
+            const avatarIcon = equippedAvatar ? equippedAvatar.icon : '👤';
             const stickerCount = Array.isArray(profile.stickers) ? profile.stickers.length : 0;
 
             document.getElementById('open-player-btn').innerText = `${avatarIcon} Player: ${activeUser} ▾`;

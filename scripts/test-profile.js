@@ -714,11 +714,14 @@ test('Hub Profile Avatars: 6 avatars in SHOP_ITEMS, purchasable & equippable in 
     assert.strictEqual(rebuyRes.ok, true);
     assert.strictEqual(rebuyRes.profile.stars, 20 - first.cost);
 
-    // equipItem toggles unequip and re-equip
+    // equipItem toggles unequip and re-equip; getEquippedAvatar tracks active item
+    assert.strictEqual(ArcadeProfile.getEquippedAvatar().id, first.id);
     const unequipped = ArcadeProfile.equipItem('avatar', first.id);
     assert.strictEqual(unequipped.equipped.avatar, null);
+    assert.strictEqual(ArcadeProfile.getEquippedAvatar(unequipped), null);
     const reequipped = ArcadeProfile.equipItem('avatar', first.id);
     assert.strictEqual(reequipped.equipped.avatar, first.id);
+    assert.strictEqual(ArcadeProfile.getEquippedAvatar(reequipped).icon, first.icon);
 });
 
 test('Collectible Sticker Album: 16 stickers in STICKER_CATALOG and purchaseSticker() idempotency & star deduction', () => {
