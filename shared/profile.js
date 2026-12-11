@@ -75,7 +75,7 @@
     const DAILY_QUEST_REWARD = 2;
     const DAILY_CHEST_BONUS = 3;
     const ALL_GAME_IDS = ['plane', 'dino', 'astro_math', 'word_quest', 'fraction_dash', 'science_explorer', 'life_math', 'castle_siege', 'logic_patterns'];
-    const SMART_REVIEW_GAMES = ['plane', 'word_quest', 'science_explorer', 'castle_siege', 'logic_patterns'];
+    const SMART_REVIEW_GAMES = ['plane', 'dino', 'astro_math', 'word_quest', 'fraction_dash', 'science_explorer', 'life_math', 'castle_siege', 'logic_patterns'];
     const SMART_REVIEW_SET = new Set(SMART_REVIEW_GAMES);
 
     const DAILY_QUEST_POOLS = {

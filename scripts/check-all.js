@@ -118,8 +118,8 @@ if (dbRes.status !== 0) {
     console.log(dbRes.stdout.trim());
 }
 
-// 2b. Run ArcadeProfile, ArcadeShell, and Pattern Factory unit test harnesses
-for (const harnessFile of ['test-profile.js', 'test-shell.js', 'test-logic-patterns.js']) {
+// 2b. Run ArcadeProfile, ArcadeShell, Pattern Factory, and Smart Review unit test harnesses
+for (const harnessFile of ['test-profile.js', 'test-shell.js', 'test-logic-patterns.js', 'test-smart-review.js']) {
     const harnessPath = path.join(__dirname, harnessFile);
     if (fs.existsSync(harnessPath)) {
         const res = spawnSync(process.execPath, [harnessPath], { encoding: 'utf8' });

@@ -138,9 +138,30 @@ function loadBestStats() {
     return stats ? { bestWpm: stats.bestWpm || 0, bestAcc: stats.bestAcc || 0 } : { bestWpm: 0, bestAcc: 0 };
 }
 
+const practiceMissedMode = Boolean(window.ArcadeProfile && window.ArcadeProfile.getPracticeParam && window.ArcadeProfile.getPracticeParam());
+let smartReviewRun = false;
+let sentenceMissedWords = new Set();
+
+function updatePracticeBanner() {
+    const banner = document.getElementById('practice-missed-banner');
+    if (!banner) return;
+    if (!practiceMissedMode) {
+        banner.classList.add('hidden');
+        return;
+    }
+    const count = (window.ArcadeProfile && window.ArcadeProfile.getMissedItems)
+        ? window.ArcadeProfile.getMissedItems('dino').length
+        : 0;
+    banner.innerText = count > 0
+        ? `🎯 Smart Review (${count} to review)`
+        : '🎯 Smart Review (All caught up!)';
+    banner.classList.remove('hidden');
+}
+
 function updateBestBanner() {
     const stats = loadBestStats();
     bestStatsBanner.innerText = `BEST: ${stats.bestWpm} WPM | ${stats.bestAcc}% ACCURACY`;
+    updatePracticeBanner();
 }
 
 // --- Animations & Scenery ---
@@ -294,6 +315,7 @@ function startGame(drillWords = null) {
     if (sounds.playGameStart) sounds.playGameStart('roar');
     applyDinoHat();
     practiceDrillMode = Array.isArray(drillWords) && drillWords.length > 0;
+    smartReviewRun = false;
     activeGrade = gradeSelect ? gradeSelect.value : 'grade3';
     currentLevel = 1;
     currentSentenceIndex = 0;
@@ -306,6 +328,7 @@ function startGame(drillWords = null) {
     gamePaused = false;
     gameActive = true;
     missedWords = new Set();
+    sentenceMissedWords = new Set();
 
     wpmVal.innerText = '0';
     accuracyVal.innerText = '100';
@@ -320,6 +343,14 @@ function startGame(drillWords = null) {
             chunks.push(drillWords.slice(i, i + 4).join(' '));
         }
         activeLevelSentences = chunks;
+    } else if (practiceMissedMode && window.ArcadeProfile && window.ArcadeProfile.getMissedItems) {
+        const review = buildMissedQueue(window.ArcadeProfile.getMissedItems('dino'));
+        if (review.sentences.length > 0) {
+            smartReviewRun = true;
+            activeLevelSentences = review.sentences;
+        } else {
+            activeLevelSentences = pickLevelSentences(currentLevel);
+        }
     } else {
         activeLevelSentences = pickLevelSentences(currentLevel);
     }
@@ -406,6 +437,9 @@ function loadSentence() {
 
     charIndex = 0;
     wrongStreak = 0;
+    sentenceMissedWords = new Set();
+    const reviewTag = document.getElementById('smart-review-tag');
+    if (reviewTag) reviewTag.classList.toggle('hidden', !smartReviewRun);
     updateDinoPosition();
     updateKeyCue();
     sounds.speakSentence(sentence);
@@ -552,6 +586,9 @@ function updateDinoPosition() {
 }
 
 function finishSentence() {
+    const completedSentence = activeLevelSentences[currentSentenceIndex] || '';
+    clearMissedWordsForSentence(completedSentence, sentenceMissedWords);
+
     if (sounds.playAction) sounds.playAction('dino_jump');
     sounds.playFanfare([523.25, 659.25, 783.99]);
     spawnConfetti();
@@ -564,7 +601,7 @@ function finishSentence() {
 }
 
 function nextLevel() {
-    if (practiceDrillMode) {
+    if (practiceDrillMode || smartReviewRun) {
         showVictory();
         return;
     }
@@ -588,6 +625,7 @@ function recordMissedWordAt(sentence, idx) {
     const word = sentence.slice(start, end).toLowerCase().replace(/^['-]+|['-]+$/g, '');
     if (word.length >= 2) {
         missedWords.add(word);
+        sentenceMissedWords.add(word);
     }
 }
 
@@ -595,6 +633,66 @@ function formatMissedWord(word) {
     const defs = window.ArcadeDB && window.ArcadeDB.elaWords && window.ArcadeDB.elaWords.definitions;
     const def = defs && defs[String(word || '').toLowerCase()];
     return def ? `${word} — ${def}` : `Spell: ${word}`;
+}
+
+function serializeMissedWord(word) {
+    const clean = String(word || '').trim().toLowerCase().replace(/^['-]+|['-]+$/g, '');
+    const defs = window.ArcadeDB && window.ArcadeDB.elaWords && window.ArcadeDB.elaWords.definitions;
+    const def = defs && defs[clean];
+    return {
+        item: def ? `${clean} — ${def}` : `Spell: ${clean}`,
+        key: clean,
+        answer: def || clean,
+        meta: { word: clean }
+    };
+}
+
+function parseMissedWordEntry(entry) {
+    if (!entry) return null;
+    let raw = '';
+    if (entry.meta && entry.meta.word) {
+        raw = String(entry.meta.word);
+    } else if (typeof entry === 'string') {
+        raw = entry.split(' — ')[0];
+    } else {
+        raw = String(entry.key || entry.item || '').split(' — ')[0];
+    }
+    const clean = raw.replace(/^Spell:\s*/i, '').trim().toLowerCase().replace(/^[^a-z]+|[^a-z'-]+$/g, '');
+    return clean.length >= 2 ? clean : null;
+}
+
+const MAX_SMART_REVIEW_WORDS = 16;
+
+function buildMissedQueue(entries) {
+    if (!Array.isArray(entries)) return { words: [], sentences: [] };
+    const seen = new Set();
+    const words = [];
+    for (const entry of entries) {
+        const w = parseMissedWordEntry(entry);
+        if (!w || seen.has(w)) continue;
+        seen.add(w);
+        words.push(w);
+        if (words.length >= MAX_SMART_REVIEW_WORDS) break;
+    }
+    const sentences = [];
+    for (let i = 0; i < words.length; i += 4) {
+        sentences.push(words.slice(i, i + 4).join(' '));
+    }
+    return { words, sentences };
+}
+
+function clearMissedWordsForSentence(sentence, erroredWords) {
+    if (!sentence || !window.ArcadeProfile || !window.ArcadeProfile.clearMissedItem) return;
+    const tokens = String(sentence).match(/[a-zA-Z'-]+/g) || [];
+    const errored = erroredWords instanceof Set ? erroredWords : new Set();
+    const seen = new Set();
+    for (const raw of tokens) {
+        const w = raw.toLowerCase().replace(/^['-]+|['-]+$/g, '');
+        if (w.length < 2 || seen.has(w) || errored.has(w)) continue;
+        seen.add(w);
+        window.ArcadeProfile.clearMissedItem('dino', w);
+        window.ArcadeProfile.clearMissedItem('dino', `Spell: ${w}`);
+    }
 }
 
 function renderPracticeSummary(completed = true) {
@@ -662,7 +760,7 @@ function showVictory(completed = true) {
             accuracy: finalAcc,
             score: finalWpm * 10,
             wpm: finalWpm,
-            missedItems: lastMissedWords.map(w => formatMissedWord(w)),
+            missedItems: lastMissedWords.map(w => serializeMissedWord(w)),
             badgeId: completed ? 'dino_explorer' : null,
             completed,
             attempts: totalTyped
@@ -680,7 +778,9 @@ function showVictory(completed = true) {
             victoryTitle.style.color = '';
             victorySubtitle.innerText = practiceDrillMode
                 ? 'Practice drill complete! Great job mastering those tricky words.'
-                : 'Rex explored all 5 biomes and collected every treat!';
+                : smartReviewRun
+                    ? 'Smart Review complete! Great job mastering your missed words.'
+                    : 'Rex explored all 5 biomes and collected every treat!';
         } else {
             victoryTitle.innerText = "⏱️ TIME'S UP!";
             victoryTitle.classList.remove('victory');
@@ -721,3 +821,11 @@ if (urlGrade && gradeSelect) {
     gradeSelect.value = `grade${urlGrade}`;
 }
 updateBestBanner();
+
+window.ArcadeSmartReview = window.ArcadeSmartReview || {};
+window.ArcadeSmartReview.dino = {
+    serializeMissedItem: serializeMissedWord,
+    parseMissedEntry: parseMissedWordEntry,
+    buildMissedQueue,
+    clearMissedWordsForSentence
+};

@@ -145,6 +145,8 @@ let currentInput = '';
 let meteors = [];
 let meteorIdCounter = 0;
 let missedFacts = new Map();
+let missedQueue = [];
+const practiceMissedMode = Boolean(window.ArcadeProfile && window.ArcadeProfile.getPracticeParam && window.ArcadeProfile.getPracticeParam());
 let activeDifficulty = DIFFICULTY_PRESETS.normal;
 let baseSpeed = 0.65;
 let spawnDelay = 2900;
@@ -183,18 +185,129 @@ const comboVal = document.getElementById('combo-val');
 const multVal = document.getElementById('mult-val');
 const livesContainer = document.getElementById('lives-container');
 
-function formatMissedFact(m) {
-    const cleanEq = String(m.text || '')
+function cleanEquationKey(text) {
+    return String(text || '')
         .replace(/^BOSS:\s*/i, '')
         .replace(/\s*=\s*\?$/, '')
         .trim();
-    return `${cleanEq} — ${m.answer}`;
+}
+
+function serializeMissedFact(m) {
+    const cleanEq = cleanEquationKey(m && m.text);
+    const ansNum = Number(m && m.answer);
+    const ansStr = Number.isFinite(ansNum) ? String(ansNum) : String((m && m.answer) ?? '');
+    const displayText = cleanEq.includes('?') ? cleanEq : `${cleanEq} = ?`;
+    return {
+        item: `${cleanEq} — ${ansStr}`,
+        key: cleanEq,
+        answer: ansStr,
+        meta: {
+            text: displayText,
+            answer: ansNum,
+            rows: Number(m && m.rows) || 0,
+            cols: Number(m && m.cols) || 0,
+            hint: (m && m.hint) ? String(m.hint) : ''
+        }
+    };
+}
+
+function deriveHintForEquation(cleanEq, answer) {
+    const mulMatch = cleanEq.match(/^(\d+)\s*[×x*]\s*(\d+)$/i);
+    if (mulMatch) {
+        const a = parseInt(mulMatch[1], 10);
+        const b = parseInt(mulMatch[2], 10);
+        return { rows: a, cols: b, hint: `Hint: ${a} rows of ${b} dots` };
+    }
+    const divMatch = cleanEq.match(/^(\d+)\s*[÷/]\s*(\d+)$/);
+    if (divMatch) {
+        const a = parseInt(divMatch[1], 10);
+        const b = parseInt(divMatch[2], 10);
+        return { rows: b, cols: answer, hint: `Hint: Think ${b} × ? = ${a}` };
+    }
+    return { rows: 0, cols: 0, hint: `Hint: Solve ${cleanEq}` };
+}
+
+function parseMissedFactEntry(entry) {
+    if (!entry) return null;
+    if (entry.meta && entry.meta.text && Number.isFinite(Number(entry.meta.answer))) {
+        const ans = Number(entry.meta.answer);
+        const cleanEq = cleanEquationKey(entry.key || entry.meta.text);
+        const derived = deriveHintForEquation(cleanEq, ans);
+        return {
+            text: entry.meta.text,
+            answer: ans,
+            rows: Number(entry.meta.rows) || derived.rows,
+            cols: Number(entry.meta.cols) || derived.cols,
+            hint: entry.meta.hint || derived.hint,
+            missedKey: entry.key || cleanEq,
+            isMissedReplay: true
+        };
+    }
+    const rawItem = typeof entry === 'string' ? entry : String(entry.item || '');
+    const parts = rawItem.split(' — ');
+    const cleanEq = cleanEquationKey((entry && entry.key) || parts[0] || '');
+    const rawAns = (entry && entry.answer !== undefined && entry.answer !== '') ? entry.answer : (parts[1] || '');
+    const ans = parseInt(String(rawAns).trim(), 10);
+    if (!cleanEq || Number.isNaN(ans)) return null;
+    const derived = deriveHintForEquation(cleanEq, ans);
+    return {
+        text: cleanEq.includes('?') ? cleanEq : `${cleanEq} = ?`,
+        answer: ans,
+        rows: derived.rows,
+        cols: derived.cols,
+        hint: derived.hint,
+        missedKey: (entry && entry.key) || cleanEq,
+        isMissedReplay: true
+    };
+}
+
+function buildMissedQueue(entries) {
+    if (!Array.isArray(entries)) return [];
+    const seen = new Set();
+    const out = [];
+    for (const entry of entries) {
+        const parsed = parseMissedFactEntry(entry);
+        if (!parsed) continue;
+        const dedupeKey = String(parsed.missedKey || cleanEquationKey(parsed.text)).toLowerCase();
+        if (seen.has(dedupeKey)) continue;
+        seen.add(dedupeKey);
+        out.push(parsed);
+    }
+    return out;
+}
+
+function clearMissedMatch(m) {
+    if (!m || !window.ArcadeProfile || !window.ArcadeProfile.clearMissedItem) return false;
+    const cleanEq = cleanEquationKey(m.text);
+    let cleared = false;
+    if (cleanEq) cleared = window.ArcadeProfile.clearMissedItem('astro_math', cleanEq) || cleared;
+    if (m.missedKey && m.missedKey.toLowerCase() !== cleanEq.toLowerCase()) {
+        cleared = window.ArcadeProfile.clearMissedItem('astro_math', m.missedKey) || cleared;
+    }
+    return cleared;
+}
+
+function updatePracticeBanner() {
+    const banner = document.getElementById('practice-missed-banner');
+    if (!banner) return;
+    if (!practiceMissedMode) {
+        banner.classList.add('hidden');
+        return;
+    }
+    const count = (window.ArcadeProfile && window.ArcadeProfile.getMissedItems)
+        ? window.ArcadeProfile.getMissedItems('astro_math').length
+        : 0;
+    banner.innerText = count > 0
+        ? `🎯 Smart Review (${count} to review)`
+        : '🎯 Smart Review (All caught up!)';
+    banner.classList.remove('hidden');
 }
 
 function updateTopicBanner() {
     const profile = window.ArcadeProfile ? window.ArcadeProfile.loadProfile() : { games: {} };
     const stats = profile.games.astro_math || { bestScore: 0, bestAcc: 0 };
     document.getElementById('topic-best-banner').innerText = `BEST: ${stats.bestScore} PTS | ${stats.bestAcc}% ACC`;
+    updatePracticeBanner();
 }
 
 function updateLivesUI() {
@@ -315,16 +428,17 @@ function generateBossProblem(topic) {
 
 function spawnMeteor() {
     if (!gameActive || gamePaused || bossActive) return;
-    const prob = generateMathProblem(topicSelect.value);
+    const prob = missedQueue.length > 0 ? missedQueue.shift() : generateMathProblem(topicSelect.value);
     const id = meteorIdCounter++;
     const xPercent = 14 + Math.random() * 72;
     const yPx = -28;
 
     const el = document.createElement('div');
-    el.className = 'meteor-card';
+    el.className = prob.isMissedReplay ? 'meteor-card smart-review-meteor' : 'meteor-card';
     el.style.left = `${xPercent}%`;
     el.style.top = `${yPx}px`;
-    el.innerHTML = `<img src="../../assets/astro-meteor.png" style="width:30px;height:30px;object-fit:contain;filter:drop-shadow(0 0 4px rgba(0,240,255,0.55));" alt=""><span class="meteor-eq">${prob.text}</span>`;
+    const badgeHtml = prob.isMissedReplay ? '<span class="smart-review-badge">🎯 SMART REVIEW</span>' : '';
+    el.innerHTML = `${badgeHtml}<img src="../../assets/astro-meteor.png" style="width:30px;height:30px;object-fit:contain;filter:drop-shadow(0 0 4px rgba(0,240,255,0.55));" alt=""><span class="meteor-eq">${prob.text}</span>`;
     meteorsContainer.appendChild(el);
 
     meteors.push({
@@ -334,6 +448,8 @@ function spawnMeteor() {
         rows: prob.rows || 0,
         cols: prob.cols || 0,
         hint: prob.hint,
+        missedKey: prob.missedKey || cleanEquationKey(prob.text),
+        isMissedReplay: Boolean(prob.isMissedReplay),
         element: el,
         x: xPercent,
         y: yPx,
@@ -437,8 +553,8 @@ function gameLoop(timestamp) {
 
         if (m.y >= hitThreshold) {
             const wasBoss = m.isBossProblem;
-            const factLabel = formatMissedFact(m);
-            missedFacts.set(factLabel, (missedFacts.get(factLabel) || 0) + 1);
+            const serialized = serializeMissedFact(m);
+            missedFacts.set(serialized.key, serialized);
             showHint(`${m.text.replace('?', m.answer)} — ${m.hint}`);
             m.element.remove();
             meteors.splice(i, 1);
@@ -501,6 +617,7 @@ function submitAnswer() {
         spawnFloatingText(pos.x, pos.y, `+${pts}`);
 
         const wasBoss = target.isBossProblem;
+        clearMissedMatch(target);
         target.element.remove();
         meteors = meteors.filter(m => m.id !== target.id);
 
@@ -529,8 +646,8 @@ function submitAnswer() {
         sounds.playError();
         if (meteors.length > 0) {
             const lowest = [...meteors].sort((a, b) => b.y - a.y)[0];
-            const factLabel = formatMissedFact(lowest);
-            missedFacts.set(factLabel, (missedFacts.get(factLabel) || 0) + 1);
+            const serialized = serializeMissedFact(lowest);
+            missedFacts.set(serialized.key, serialized);
             showHint(lowest.hint, lowest.rows, lowest.cols);
         }
     }
@@ -560,6 +677,9 @@ function startGame() {
     currentInput = '';
     meteors = [];
     missedFacts = new Map();
+    missedQueue = (practiceMissedMode && window.ArcadeProfile && window.ArcadeProfile.getMissedItems)
+        ? buildMissedQueue(window.ArcadeProfile.getMissedItems('astro_math'))
+        : [];
     gameActive = true;
     gamePaused = false;
 
@@ -625,7 +745,7 @@ function endGame() {
     sounds.bgmController.stop();
 
     const acc = totalAttempts === 0 ? 0 : Math.max(0, Math.round(((totalAttempts - wrongAttempts) / totalAttempts) * 100));
-    const missedList = Array.from(missedFacts.keys());
+    const missedList = Array.from(missedFacts.values());
 
     let isNewBest = false;
     if (window.ArcadeProfile) {
@@ -662,7 +782,7 @@ function endGame() {
         missedList.slice(0, 8).forEach(fact => {
             const p = document.createElement('span');
             p.className = 'practice-pill';
-            p.innerText = fact;
+            p.innerText = typeof fact === 'string' ? fact : fact.item;
             pills.appendChild(p);
         });
         container.appendChild(pills);
@@ -729,3 +849,11 @@ if (urlGrade && topicSelect) {
     if (gradeTopicMap[urlGrade]) topicSelect.value = gradeTopicMap[urlGrade];
 }
 updateTopicBanner();
+
+window.ArcadeSmartReview = window.ArcadeSmartReview || {};
+window.ArcadeSmartReview.astro_math = {
+    serializeMissedItem: serializeMissedFact,
+    parseMissedEntry: parseMissedFactEntry,
+    buildMissedQueue,
+    clearMissedMatch
+};

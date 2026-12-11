@@ -296,42 +296,44 @@ test('Weekly streak grace freeze: 1-day gap once per ISO week preserves & increm
     assert.strictEqual(gap3Res.profile.streak.count, 1);
 });
 
-test('getSmartReviewTarget filters to 4 supported games, ignores unsupported games, and tie-breaks deterministically', () => {
+test('getSmartReviewTarget covers all 9 games, ignores unknown games, and tie-breaks deterministically', () => {
     const { ArcadeProfile } = createHarness();
     ArcadeProfile.switchUser('Kai');
 
     // Empty missedLog -> null
     assert.strictEqual(ArcadeProfile.getSmartReviewTarget(), null);
 
-    // Unsupported games only -> still null
+    // Unknown/unsupported game only -> still null
+    ArcadeProfile.recordSession({
+        gameId: 'unknown_minigame',
+        accuracy: 70,
+        completed: true,
+        attempts: 5,
+        missedItems: ['mystery 1', 'mystery 2', 'mystery 3', 'mystery 4']
+    });
+    assert.strictEqual(ArcadeProfile.getSmartReviewTarget(), null);
+
+    // Add missed items in newly registered FEN-34 games: astro_math (2) and fraction_dash (1)
     ArcadeProfile.recordSession({
         gameId: 'astro_math',
         accuracy: 70,
         completed: true,
         attempts: 5,
-        missedItems: ['7 × 8 — 56', '6 × 9 — 54', '8 × 8 — 64', '9 × 7 — 63']
-    });
-    ArcadeProfile.recordSession({
-        gameId: 'dino',
-        accuracy: 80,
-        completed: true,
-        attempts: 5,
-        missedItems: ['The swift dinosaur ran fast.']
+        missedItems: ['7 × 8 — 56', '6 × 9 — 54']
     });
     ArcadeProfile.recordSession({
         gameId: 'fraction_dash',
         accuracy: 75,
         completed: true,
         attempts: 5,
-        missedItems: ['3/4', '2/5']
+        missedItems: [{ item: 'Build 3/4 — 3/4', key: 'Build 3/4', answer: '3/4' }]
     });
-    ArcadeProfile.recordSession({
-        gameId: 'life_math',
-        accuracy: 75,
-        completed: true,
-        attempts: 5,
-        missedItems: ['3:45', '$1.25']
-    });
+    assert.deepStrictEqual({ ...ArcadeProfile.getSmartReviewTarget() }, { gameId: 'astro_math', count: 2, total: 3 });
+
+    // Clear those before testing tie-break across plane/word_quest/science_explorer/castle_siege
+    ArcadeProfile.clearMissedItem('astro_math', '7 × 8');
+    ArcadeProfile.clearMissedItem('astro_math', '6 × 9');
+    ArcadeProfile.clearMissedItem('fraction_dash', 'Build 3/4');
     assert.strictEqual(ArcadeProfile.getSmartReviewTarget(), null);
 
     // Add missed items in supported games: plane (1) and word_quest (3)
@@ -388,11 +390,11 @@ test('getSmartReviewTarget filters to 4 supported games, ignores unsupported gam
 });
 
 test('Daily Quest Slot 2 includes Smart Review quest option only when supported missed items >= 3', () => {
-    // 1. With 2 supported missed items + 5 unsupported missed items -> NEVER rolls Smart Review across 40 days
+    // 1. With 2 supported missed items + 5 unsupported (unknown) missed items -> NEVER rolls Smart Review across 40 days
     const hLow = createHarness();
     hLow.ArcadeProfile.switchUser('Zoe');
     hLow.ArcadeProfile.recordSession({
-        gameId: 'astro_math',
+        gameId: 'unknown_minigame',
         accuracy: 60,
         completed: true,
         attempts: 5,

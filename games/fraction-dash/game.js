@@ -91,9 +91,12 @@ function formatFractionLabel(num, denom, preferMixed = false) {
     return `${num}/${denom}`;
 }
 
-function syncDenomButtonsForGrade(grade) {
+function syncDenomButtonsForGrade(grade, order = null) {
+    const needsGrade4Plus = grade >= 4 || Boolean(
+        order && order.type !== 'compare' && [order.denom, order.targetDenom].some(d => d === 5 || d === 10 || d === 12)
+    );
     document.querySelectorAll('.denom-btn[data-grade4plus="1"]').forEach(btn => {
-        btn.style.display = grade >= 4 ? '' : 'none';
+        btn.style.display = needsGrade4Plus ? '' : 'none';
     });
 }
 
@@ -117,8 +120,10 @@ let selectedSlices = new Set();
 let currentOrder = null;
 let orderLocked = false;
 let awaitingNext = false;
-let missedOrders = new Set();
+let missedOrders = new Map();
+let missedQueue = [];
 let usedOrderLabels = new Set();
+const practiceMissedMode = Boolean(window.ArcadeProfile && window.ArcadeProfile.getPracticeParam && window.ArcadeProfile.getPracticeParam());
 const gradeSelect = document.getElementById('grade-select');
 const ORDER_TIME_MS = 18000;
 let orderRemainingMs = ORDER_TIME_MS;
@@ -355,18 +360,212 @@ function generateOrder() {
     }
 }
 
-function formatMissedOrder(order) {
-    if (!order) return '';
+function parseFractionString(str) {
+    const s = String(str || '').trim();
+    const mixed = s.match(/^(\d+)\s+(\d+)\s*\/\s*(\d+)$/);
+    if (mixed) {
+        const w = parseInt(mixed[1], 10);
+        const n = parseInt(mixed[2], 10);
+        const d = parseInt(mixed[3], 10);
+        return d > 0 ? [w * d + n, d] : null;
+    }
+    const simple = s.match(/^(\d+)\s*\/\s*(\d+)$/);
+    if (simple) {
+        const n = parseInt(simple[1], 10);
+        const d = parseInt(simple[2], 10);
+        return d > 0 ? [n, d] : null;
+    }
+    return null;
+}
+
+function buildOrderObjectFromSpec(spec, extra = {}) {
+    if (!spec || !spec.type) return null;
+    if (spec.type === 'build') {
+        const num = Number(spec.num);
+        const denom = Number(spec.denom);
+        if (!Number.isFinite(num) || !Number.isFinite(denom) || denom <= 1 || num < 1 || num >= denom) return null;
+        return {
+            type: 'build',
+            tag: 'BUILD FRACTION',
+            label: `${num}/${denom}`,
+            prompt: `Serve me ${num}/${denom} of a pizza!`,
+            num,
+            denom,
+            ...extra
+        };
+    }
+    if (spec.type === 'equiv') {
+        const num = Number(spec.num);
+        const denom = Number(spec.denom);
+        const targetDenom = Number(spec.targetDenom);
+        if (!Number.isFinite(num) || !Number.isFinite(denom) || !Number.isFinite(targetDenom) || denom <= 1 || targetDenom <= 1) return null;
+        if ((num * targetDenom) % denom !== 0) return null;
+        const actionVerb = targetDenom < denom ? 'Simplify' : 'Build';
+        return {
+            type: 'equiv',
+            tag: targetDenom < denom ? 'SIMPLIFY FRACTION' : 'EQUIVALENT FRACTION',
+            label: `${num}/${denom} = ?/${targetDenom}`,
+            prompt: `${actionVerb} a pizza with ${targetDenom} slices equal to ${num}/${denom}!`,
+            num,
+            denom,
+            targetDenom,
+            ...extra
+        };
+    }
+    if (spec.type === 'compare' && Array.isArray(spec.a) && Array.isArray(spec.b)) {
+        const [aNum, aDen] = spec.a.map(Number);
+        const [bNum, bDen] = spec.b.map(Number);
+        if (!aDen || !bDen || Number.isNaN(aNum) || Number.isNaN(bNum)) return null;
+        const lv = aNum / aDen;
+        const rv = bNum / bDen;
+        const op = spec.op || (Math.abs(lv - rv) < 1e-6 ? '=' : (lv < rv ? '<' : '>'));
+        const aText = spec.aText || `${aNum}/${aDen}`;
+        const bText = spec.bText || `${bNum}/${bDen}`;
+        return {
+            type: 'compare',
+            tag: (aNum > aDen || bNum > bDen) ? 'COMPARE MIXED & IMPROPER' : 'COMPARE FRACTIONS',
+            label: `${aText} ? ${bText}`,
+            prompt: `Compare: ${aText}  [ ? ]  ${bText}`,
+            a: [aNum, aDen],
+            b: [bNum, bDen],
+            aText,
+            bText,
+            op,
+            ...extra
+        };
+    }
+    return null;
+}
+
+function serializeMissedOrder(order) {
+    if (!order) return null;
     if (order.type === 'equiv') {
         const targetNum = (order.num * order.targetDenom) / order.denom;
-        return `${order.num}/${order.denom} = ?/${order.targetDenom} — ${targetNum}/${order.targetDenom}`;
+        const key = `${order.num}/${order.denom} = ?/${order.targetDenom}`;
+        const ans = `${targetNum}/${order.targetDenom}`;
+        return {
+            item: `${key} — ${ans}`,
+            key,
+            answer: ans,
+            meta: { type: 'equiv', num: order.num, denom: order.denom, targetDenom: order.targetDenom }
+        };
     }
     if (order.type === 'compare') {
         const aLbl = order.aText || `${order.a[0]}/${order.a[1]}`;
         const bLbl = order.bText || `${order.b[0]}/${order.b[1]}`;
-        return `${aLbl} ? ${bLbl} — ${aLbl} ${order.op} ${bLbl}`;
+        const key = `${aLbl} ? ${bLbl}`;
+        const ans = `${aLbl} ${order.op} ${bLbl}`;
+        return {
+            item: `${key} — ${ans}`,
+            key,
+            answer: ans,
+            meta: { type: 'compare', a: order.a, b: order.b, aText: aLbl, bText: bLbl, op: order.op }
+        };
     }
-    return `Build — ${order.num}/${order.denom}`;
+    const key = `Build ${order.num}/${order.denom}`;
+    const ans = `${order.num}/${order.denom}`;
+    return {
+        item: `${key} — ${ans}`,
+        key,
+        answer: ans,
+        meta: { type: 'build', num: order.num, denom: order.denom }
+    };
+}
+
+function parseMissedOrderEntry(entry) {
+    if (!entry) return null;
+    if (entry.meta && entry.meta.type) {
+        return buildOrderObjectFromSpec(entry.meta, {
+            missedKey: entry.key || null,
+            isMissedReplay: true
+        });
+    }
+    const rawItem = typeof entry === 'string' ? entry : String(entry.item || '');
+    const parts = rawItem.split(' — ');
+    const keyPart = String((entry && entry.key) || parts[0] || '').trim();
+    const ansPart = String((entry && entry.answer) || parts[1] || '').trim();
+
+    // Legacy "Build — 3/4" or structured "Build 3/4 — 3/4"
+    if (/^build\b/i.test(keyPart)) {
+        const fracStr = keyPart.replace(/^build\s*/i, '').trim() || ansPart;
+        const parsed = parseFractionString(fracStr);
+        if (!parsed) return null;
+        return buildOrderObjectFromSpec(
+            { type: 'build', num: parsed[0], denom: parsed[1] },
+            { missedKey: `Build ${parsed[0]}/${parsed[1]}`, legacyKey: keyPart.toLowerCase() === 'build' ? 'Build' : null, isMissedReplay: true }
+        );
+    }
+
+    // Equiv: "2/3 = ?/6"
+    const eqMatch = keyPart.match(/^(\d+)\s*\/\s*(\d+)\s*=\s*\?\s*\/\s*(\d+)$/);
+    if (eqMatch) {
+        return buildOrderObjectFromSpec(
+            { type: 'equiv', num: parseInt(eqMatch[1], 10), denom: parseInt(eqMatch[2], 10), targetDenom: parseInt(eqMatch[3], 10) },
+            { missedKey: keyPart, isMissedReplay: true }
+        );
+    }
+
+    // Compare: "1 1/2 ? 5/4"
+    const cmpMatch = keyPart.match(/^(.+?)\s*\?\s*(.+)$/);
+    if (cmpMatch) {
+        const aText = cmpMatch[1].trim();
+        const bText = cmpMatch[2].trim();
+        const a = parseFractionString(aText);
+        const b = parseFractionString(bText);
+        if (a && b) {
+            return buildOrderObjectFromSpec(
+                { type: 'compare', a, b, aText, bText },
+                { missedKey: keyPart, isMissedReplay: true }
+            );
+        }
+    }
+    return null;
+}
+
+function buildMissedQueue(entries) {
+    if (!Array.isArray(entries)) return [];
+    const seen = new Set();
+    const out = [];
+    for (const entry of entries) {
+        const parsed = parseMissedOrderEntry(entry);
+        if (!parsed) continue;
+        const dedupeKey = String(parsed.missedKey || parsed.label).toLowerCase();
+        if (seen.has(dedupeKey)) continue;
+        seen.add(dedupeKey);
+        out.push(parsed);
+        if (out.length >= TOTAL_ORDERS) break;
+    }
+    return out;
+}
+
+function clearMissedMatch(order) {
+    if (!order || !window.ArcadeProfile || !window.ArcadeProfile.clearMissedItem) return false;
+    const ser = serializeMissedOrder(order);
+    let cleared = false;
+    if (ser && ser.key) {
+        cleared = window.ArcadeProfile.clearMissedItem('fraction_dash', ser.key) || cleared;
+    }
+    if (order.missedKey && (!ser || order.missedKey.toLowerCase() !== ser.key.toLowerCase())) {
+        cleared = window.ArcadeProfile.clearMissedItem('fraction_dash', order.missedKey) || cleared;
+    }
+    if (order.type === 'build') {
+        const targetAns = `${order.num}/${order.denom}`;
+        const hasMatchingLegacy = order.legacyKey === 'Build' || (
+            window.ArcadeProfile.getMissedItems &&
+            window.ArcadeProfile.getMissedItems('fraction_dash').some(
+                e => String(e.key || '').toLowerCase() === 'build' && String(e.answer || '').trim() === targetAns
+            )
+        );
+        if (hasMatchingLegacy) {
+            cleared = window.ArcadeProfile.clearMissedItem('fraction_dash', 'Build') || cleared;
+        }
+    }
+    return cleared;
+}
+
+function formatMissedOrder(order) {
+    const ser = serializeMissedOrder(order);
+    return ser ? ser.item : '';
 }
 
 function startOrderTimer() {
@@ -392,7 +591,7 @@ function loadNextOrder() {
     }
 
     if (orderIndex === 0) usedOrderLabels = new Set();
-    currentOrder = generateOrder();
+    currentOrder = missedQueue.length > 0 ? missedQueue.shift() : generateOrder();
     orderLocked = false;
     awaitingNext = false;
     const CUSTOMER_SPRITES = [
@@ -403,7 +602,7 @@ function loadNextOrder() {
     ];
     const cust = CUSTOMER_SPRITES[orderIndex % CUSTOMER_SPRITES.length];
     customerAvatar.innerHTML = `<img src="${cust.src}" style="width:52px;height:52px;object-fit:contain;filter:drop-shadow(0 3px 6px rgba(0,0,0,0.45));" alt="${cust.alt}">`;
-    orderTag.innerText = currentOrder.tag;
+    orderTag.innerText = currentOrder.isMissedReplay ? `🎯 SMART REVIEW · ${currentOrder.tag}` : currentOrder.tag;
     orderPrompt.innerText = currentOrder.prompt;
     feedbackBar.innerHTML = '';
     updateHUD();
@@ -442,6 +641,8 @@ function loadNextOrder() {
         pizzaSvg.style.display = '';
         compareControls.style.display = 'none';
         builderControls.style.display = 'flex';
+        const grade = gradeSelect ? Number(gradeSelect.value) : 4;
+        syncDenomButtonsForGrade(grade, currentOrder);
         setActiveDenominator(1);
     }
 }
@@ -487,6 +688,7 @@ function handleOrderResult(isCorrect, hintText) {
     let delayMs = 1150;
     if (isCorrect) {
         awaitingNext = false;
+        clearMissedMatch(currentOrder);
         sounds.playSuccess();
         streak++;
         score += 100 + streak * 15;
@@ -495,7 +697,8 @@ function handleOrderResult(isCorrect, hintText) {
         sounds.playError();
         wrongAttempts++;
         streak = 0;
-        missedOrders.add(formatMissedOrder(currentOrder));
+        const ser = serializeMissedOrder(currentOrder);
+        if (ser) missedOrders.set(ser.key, ser);
         awaitingNext = true;
         delayMs = 5000;
         if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -554,10 +757,27 @@ function submitCompare(op) {
     handleOrderResult(ok, `${currentOrder.a[0]}/${currentOrder.a[1]} ${currentOrder.op} ${currentOrder.b[0]}/${currentOrder.b[1]}`);
 }
 
+function updatePracticeBanner() {
+    const banner = document.getElementById('practice-missed-banner');
+    if (!banner) return;
+    if (!practiceMissedMode) {
+        banner.classList.add('hidden');
+        return;
+    }
+    const count = (window.ArcadeProfile && window.ArcadeProfile.getMissedItems)
+        ? window.ArcadeProfile.getMissedItems('fraction_dash').length
+        : 0;
+    banner.innerText = count > 0
+        ? `🎯 Smart Review (${count} to review)`
+        : '🎯 Smart Review (All caught up!)';
+    banner.classList.remove('hidden');
+}
+
 function updatePizzaBanner() {
     const profile = window.ArcadeProfile ? window.ArcadeProfile.loadProfile() : { games: {} };
     const stats = profile.games.fraction_dash || { bestScore: 0, bestAcc: 0 };
     document.getElementById('pizza-best-banner').innerText = `BEST: ${stats.bestScore} PTS | ${stats.bestAcc}% ACC`;
+    updatePracticeBanner();
 }
 
 let nextOrderTimer = null;
@@ -612,7 +832,10 @@ function startGame() {
     streak = 0;
     totalAttempts = 0;
     wrongAttempts = 0;
-    missedOrders = new Set();
+    missedOrders = new Map();
+    missedQueue = (practiceMissedMode && window.ArcadeProfile && window.ArcadeProfile.getMissedItems)
+        ? buildMissedQueue(window.ArcadeProfile.getMissedItems('fraction_dash'))
+        : [];
     gameActive = true;
     gamePaused = false;
 
@@ -668,7 +891,7 @@ function finishShift(rushExpired = false) {
             accuracy: acc,
             score,
             wpm: 0,
-            missedItems: Array.from(missedOrders),
+            missedItems: Array.from(missedOrders.values()),
             badgeId: 'fraction_chef',
             completed: totalAttempts > 0,
             attempts: totalAttempts
@@ -684,10 +907,10 @@ function finishShift(rushExpired = false) {
     if (missedOrders.size === 0) {
         review.innerHTML = '<span class="missed-pill" style="border-color:#4caf50;background:rgba(76,175,80,0.2)">✨ Master Fraction Chef!</span>';
     } else {
-        Array.from(missedOrders).slice(0, 8).forEach(lbl => {
+        Array.from(missedOrders.values()).slice(0, 8).forEach(entry => {
             const p = document.createElement('span');
             p.className = 'missed-pill';
-            p.innerText = lbl;
+            p.innerText = typeof entry === 'string' ? entry : entry.item;
             review.appendChild(p);
         });
     }
@@ -789,3 +1012,11 @@ if (urlGrade && gradeSelect) {
 }
 renderPizzaSVG(totalSlices, selectedSlices, true);
 updatePizzaBanner();
+
+window.ArcadeSmartReview = window.ArcadeSmartReview || {};
+window.ArcadeSmartReview.fraction_dash = {
+    serializeMissedItem: serializeMissedOrder,
+    parseMissedEntry: parseMissedOrderEntry,
+    buildMissedQueue,
+    clearMissedMatch
+};
