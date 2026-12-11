@@ -173,6 +173,16 @@ test('?practice=missed reconstructs exact { key, prompt, rule, answer } stations
     const cleared = ArcadeProfile.clearMissedItem('logic_patterns', first.key);
     assert.strictEqual(cleared, true);
     assert.strictEqual(ArcadeProfile.getMissedItems('logic_patterns').length, 0);
+
+    // Fallback reconstruction without meta never leaks the answer into sequence
+    const fallback = logic.buildMissedStation({
+        key: 'legacy_seq',
+        prompt: 'Fill the missing crate: 5, 9, 13, ?, 21',
+        rule: '+4 each step',
+        answer: '17'
+    }, 3);
+    assert.ok(!fallback.sequence.includes('17'), 'Fallback sequence must not leak answer');
+    assert.strictEqual(fallback.sequence[fallback.missingIndex], '?');
 });
 
 (async () => {

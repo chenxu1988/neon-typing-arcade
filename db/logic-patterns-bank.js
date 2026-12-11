@@ -20,6 +20,11 @@
         emerald: 'Green'
     };
 
+    function normalizeGrade(grade) {
+        const n = Number(grade);
+        return (n === 3 || n === 4 || n === 5) ? n : 3;
+    }
+
     function createRng(seedOrRng) {
         if (typeof seedOrRng === 'function') return seedOrRng;
         if (seedOrRng === undefined || seedOrRng === null) return () => Math.random();
@@ -461,7 +466,7 @@
     // Procedural Generators (Grades 3, 4, 5 × conveyor, machine, matrix)
     // -------------------------------------------------------------------------
     function generateConveyor(grade, rng) {
-        const g = [3, 4, 5].includes(Number(grade)) ? Number(grade) : 3;
+        const g = normalizeGrade(grade);
 
         if (g === 3) {
             const variant = randInt(rng, 0, 2);
@@ -673,7 +678,7 @@
     }
 
     function generateMachine(grade, rng) {
-        const g = [3, 4, 5].includes(Number(grade)) ? Number(grade) : 3;
+        const g = normalizeGrade(grade);
         const mode = rng() < 0.6 ? 'predict_out' : 'find_rule';
 
         if (g === 3) {
@@ -817,7 +822,7 @@
     }
 
     function generateMatrix(grade, rng) {
-        const g = [3, 4, 5].includes(Number(grade)) ? Number(grade) : 3;
+        const g = normalizeGrade(grade);
         const pickedShapes = shuffle(rng, SHAPES).slice(0, 3);
         const pickedColors = shuffle(rng, COLORS).slice(0, 3);
 
@@ -977,7 +982,7 @@
 
     function generateStation(grade, stationType, seedOrRng) {
         const rng = createRng(seedOrRng);
-        const g = [3, 4, 5].includes(Number(grade)) ? Number(grade) : 3;
+        const g = normalizeGrade(grade);
         if (stationType === 'conveyor') return generateConveyor(g, rng);
         if (stationType === 'machine') return generateMachine(g, rng);
         return generateMatrix(g, rng);
@@ -1031,7 +1036,7 @@
         if (meta && Array.isArray(meta.choices) && meta.choices.length === 4 && entry.prompt && entry.answer) {
             return {
                 key: eKey || entry.prompt,
-                grade: [3, 4, 5].includes(Number(meta.grade)) ? Number(meta.grade) : fallbackGrade,
+                grade: normalizeGrade(meta.grade || fallbackGrade),
                 station: meta.station || 'conveyor',
                 prompt: entry.prompt,
                 rule: entry.rule || 'Decode the pattern rule',
@@ -1058,15 +1063,22 @@
         const choices = !Number.isNaN(numAns) && rawAnswer.trim() !== ''
             ? buildNumericChoices(rng, numAns, [-4, -2, -1, 1, 2, 4])
             : buildRuleChoices(rng, rawAnswer, ['+2', '+5', '×2', '×3']);
+        const seqMatch = rawPrompt.match(/:\s*([^.]+)$/);
+        const parsedSeq = seqMatch
+            ? seqMatch[1].split(',').map(s => s.trim()).filter(Boolean)
+            : [];
+        const hasValidSeq = parsedSeq.length >= 2 && parsedSeq.includes('?');
+        const sequence = hasValidSeq ? parsedSeq : ['?'];
+        const missingIndex = hasValidSeq ? parsedSeq.indexOf('?') : 0;
         return {
             key: eKey || rawPrompt,
-            grade: fallbackGrade,
+            grade: normalizeGrade(fallbackGrade),
             station: 'conveyor',
             prompt: rawPrompt,
             rule: entry.rule || 'Find the pattern rule',
             hint: entry.rule ? `Rule hint: ${entry.rule}` : 'Check the step between terms.',
-            sequence: ['?', rawAnswer],
-            missingIndex: 0,
+            sequence,
+            missingIndex,
             deltas: [entry.rule || '?'],
             choices,
             answer: rawAnswer,
@@ -1075,7 +1087,7 @@
     }
 
     function generateRun(grade, options = {}) {
-        const g = [3, 4, 5].includes(Number(grade)) ? Number(grade) : 3;
+        const g = normalizeGrade(grade);
         const count = Math.max(1, Number(options.count) || 10);
         const rng = createRng(options.seed);
         const recentSet = new Set(Array.isArray(options.recentKeys) ? options.recentKeys : []);

@@ -17,6 +17,13 @@
         emerald: '#4ade80'
     };
 
+    const POLYGON_POINTS = {
+        triangle: '20,5 35,33 5,33',
+        diamond: '20,4 35,20 20,36 5,20',
+        star: '20,4 24.5,14.5 36,15.5 27,23 29.8,34.5 20,28.2 10.2,34.5 13,23 4,15.5 15.5,14.5',
+        hex: '20,4 34,12 34,28 20,36 6,28 6,12'
+    };
+
     const TRACKS = {
         factory: {
             bpm: 124,
@@ -122,18 +129,9 @@
             shapeEl.setAttribute('width', '26');
             shapeEl.setAttribute('height', '26');
             shapeEl.setAttribute('rx', '4');
-        } else if (tile.shape === 'triangle') {
-            shapeEl = document.createElementNS(svgNS, 'polygon');
-            shapeEl.setAttribute('points', '20,5 35,33 5,33');
-        } else if (tile.shape === 'diamond') {
-            shapeEl = document.createElementNS(svgNS, 'polygon');
-            shapeEl.setAttribute('points', '20,4 35,20 20,36 5,20');
-        } else if (tile.shape === 'star') {
-            shapeEl = document.createElementNS(svgNS, 'polygon');
-            shapeEl.setAttribute('points', '20,4 24.5,14.5 36,15.5 27,23 29.8,34.5 20,28.2 10.2,34.5 13,23 4,15.5 15.5,14.5');
         } else {
             shapeEl = document.createElementNS(svgNS, 'polygon');
-            shapeEl.setAttribute('points', '20,4 34,12 34,28 20,36 6,28 6,12');
+            shapeEl.setAttribute('points', POLYGON_POINTS[tile.shape] || POLYGON_POINTS.hex);
         }
         shapeEl.setAttribute('fill', fill);
         shapeEl.setAttribute('stroke', '#ffffff');
@@ -203,11 +201,15 @@
         renderPowerMeter();
     }
 
-    function armStationTimer() {
+    function clearStationTimer() {
         if (state.timerHandle) {
             shell.clearTimer(state.timerHandle);
             state.timerHandle = null;
         }
+    }
+
+    function armStationTimer() {
+        clearStationTimer();
         if (state.mode !== 'timed' || shell.getState() !== 'PLAYING' || state.locked) return;
         state.timerHandle = shell.setInterval(() => {
             if (shell.getState() !== 'PLAYING' || state.locked) return;
@@ -271,7 +273,15 @@
                 inEl.textContent = `IN ${pair.in}`;
                 const core = document.createElement('span');
                 core.className = 'io-core';
-                core.textContent = showHint && station.mode === 'predict_out' ? `[ ${station.rule} ]` : '[ ? ]';
+                if (showHint && station.mode === 'predict_out') {
+                    core.textContent = `[ ${station.rule} ]`;
+                } else if (showHint && station.mode === 'find_rule') {
+                    const diff = Number(pair.out) - Number(pair.in);
+                    const diffLabel = Number.isFinite(diff) ? (diff >= 0 ? `Δ +${diff}` : `Δ ${diff}`) : 'Δ ?';
+                    core.textContent = `[ ${diffLabel} ]`;
+                } else {
+                    core.textContent = '[ ? ]';
+                }
                 const outEl = document.createElement('span');
                 outEl.className = 'io-box io-out';
                 outEl.textContent = `OUT ${pair.out}`;
@@ -417,10 +427,7 @@
         const station = state.stations[state.stationIndex];
         if (!station || state.locked) return;
         state.locked = true;
-        if (state.timerHandle) {
-            shell.clearTimer(state.timerHandle);
-            state.timerHandle = null;
-        }
+        clearStationTimer();
         state.attempts++;
         state.outcomes[state.stationIndex] = 'miss';
         recordMissedStation(station);
@@ -441,10 +448,7 @@
 
         if (choice === station.answer) {
             state.locked = true;
-            if (state.timerHandle) {
-                shell.clearTimer(state.timerHandle);
-                state.timerHandle = null;
-            }
+            clearStationTimer();
             state.correct++;
             state.powerCount++;
             state.outcomes[state.stationIndex] = 'ok';
@@ -486,10 +490,7 @@
 
         // 2nd wrong -> reveal answer, log missed, advance
         state.locked = true;
-        if (state.timerHandle) {
-            shell.clearTimer(state.timerHandle);
-            state.timerHandle = null;
-        }
+        clearStationTimer();
         state.outcomes[state.stationIndex] = 'miss';
         recordMissedStation(station);
         disableAllChoices();
@@ -563,6 +564,7 @@
 
     const shell = window.ArcadeShell.create({
         sound,
+        canPause: () => !state.locked,
         elements: {
             menuScreen: els.menuScreen,
             pauseModal: els.pauseModal,
@@ -628,7 +630,8 @@
                     missedItems: result.missed,
                     badgeId: 'pattern_pro',
                     completed: true,
-                    attempts: result.attempts
+                    attempts: result.attempts,
+                    masteryThresholds: { bronze: 0, silver: 75, gold: 90 }
                 });
                 starsEarned = (rec.starsEarned || 0) + (rec.questStarsEarned || 0);
             }

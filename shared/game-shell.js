@@ -115,37 +115,31 @@
             return { type: 'raf', id };
         }
 
+        function clearFromPool(pool, id, clearFn) {
+            if (!pool.has(id)) return false;
+            pool.delete(id);
+            if (typeof clearFn === 'function') {
+                try { clearFn(id); } catch {}
+            }
+            return true;
+        }
+
+        const timerPools = {
+            timeout: { pool: timeouts, clear: (id) => global.clearTimeout(id) },
+            interval: { pool: intervals, clear: (id) => global.clearInterval(id) },
+            raf: { pool: rafs, clear: (id) => { if (typeof global.cancelAnimationFrame === 'function') global.cancelAnimationFrame(id); } }
+        };
+
         function clearTimer(handle) {
             if (handle === null || handle === undefined) return;
-            if (typeof handle === 'object' && handle.type) {
-                if (handle.type === 'timeout') {
-                    timeouts.delete(handle.id);
-                    try { global.clearTimeout(handle.id); } catch {}
-                } else if (handle.type === 'interval') {
-                    intervals.delete(handle.id);
-                    try { global.clearInterval(handle.id); } catch {}
-                } else if (handle.type === 'raf') {
-                    rafs.delete(handle.id);
-                    if (typeof global.cancelAnimationFrame === 'function') {
-                        try { global.cancelAnimationFrame(handle.id); } catch {}
-                    }
-                }
+            if (typeof handle === 'object' && handle.type && timerPools[handle.type]) {
+                const entry = timerPools[handle.type];
+                clearFromPool(entry.pool, handle.id, entry.clear);
                 return;
             }
-            if (timeouts.has(handle)) {
-                timeouts.delete(handle);
-                try { global.clearTimeout(handle); } catch {}
-            }
-            if (intervals.has(handle)) {
-                intervals.delete(handle);
-                try { global.clearInterval(handle); } catch {}
-            }
-            if (rafs.has(handle)) {
-                rafs.delete(handle);
-                if (typeof global.cancelAnimationFrame === 'function') {
-                    try { global.cancelAnimationFrame(handle); } catch {}
-                }
-            }
+            Object.values(timerPools).forEach(entry => {
+                clearFromPool(entry.pool, handle, entry.clear);
+            });
         }
 
         function syncModalVisibility() {

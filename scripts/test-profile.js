@@ -1213,6 +1213,15 @@ test('logic_patterns registered in SMART_REVIEW_GAMES and routed by getSmartRevi
     assert.strictEqual(missed.length, 2);
     assert.strictEqual(missed[0].rule, 'Growing differences');
     assert.strictEqual(missed[0].prompt, 'Fill the missing crate: 3, 4, 6, 9, ?, 18');
+
+    // Pattern Factory 3-Star mastery thresholds: Bronze on completion, Silver >= 75%, Gold >= 90%
+    const thresholds = { bronze: 0, silver: 75, gold: 90 };
+    ArcadeProfile.recordSession({ gameId: 'logic_patterns', grade: '3', accuracy: 60, completed: true, attempts: 10, masteryThresholds: thresholds });
+    assert.strictEqual(ArcadeProfile.getMasteryRanks('logic_patterns')['3'], 'bronze');
+    ArcadeProfile.recordSession({ gameId: 'logic_patterns', grade: '3', accuracy: 75, completed: true, attempts: 10, masteryThresholds: thresholds });
+    assert.strictEqual(ArcadeProfile.getMasteryRanks('logic_patterns')['3'], 'silver');
+    ArcadeProfile.recordSession({ gameId: 'logic_patterns', grade: '3', accuracy: 90, completed: true, attempts: 10, masteryThresholds: thresholds });
+    assert.strictEqual(ArcadeProfile.getMasteryRanks('logic_patterns')['3'], 'gold');
 });
 
 (async () => {

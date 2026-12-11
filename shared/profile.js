@@ -867,12 +867,15 @@
         };
     }
 
-    function computeMasteryRank(accuracy, completed = true, attempts = null) {
+    function computeMasteryRank(accuracy, completed = true, attempts = null, thresholds = null) {
         if (!completed || (attempts !== null && Number(attempts) <= 0)) return null;
         const acc = Number(accuracy) || 0;
-        if (acc >= 95) return 'gold';
-        if (acc >= 85) return 'silver';
-        if (acc >= 70) return 'bronze';
+        const goldMin = (thresholds && typeof thresholds.gold === 'number') ? thresholds.gold : 95;
+        const silverMin = (thresholds && typeof thresholds.silver === 'number') ? thresholds.silver : 85;
+        const bronzeMin = (thresholds && typeof thresholds.bronze === 'number') ? thresholds.bronze : 70;
+        if (acc >= goldMin) return 'gold';
+        if (acc >= silverMin) return 'silver';
+        if (acc >= bronzeMin) return 'bronze';
         return null;
     }
 
@@ -904,6 +907,7 @@
             badgeId = null,
             completed = true,
             attempts = null,
+            masteryThresholds = null,
             now = new Date()
         } = options;
 
@@ -934,7 +938,7 @@
         };
 
         const gradeKey = normalizeGradeKey(grade);
-        const earnedRank = computeMasteryRank(effectiveAcc, validRun, attempts);
+        const earnedRank = computeMasteryRank(effectiveAcc, validRun, attempts, masteryThresholds);
         if (gradeKey && earnedRank) {
             if (!profile.mastery || typeof profile.mastery !== 'object') profile.mastery = {};
             if (!profile.mastery[gameId] || typeof profile.mastery[gameId] !== 'object') profile.mastery[gameId] = {};
