@@ -252,6 +252,10 @@ test('dino: HTML banner, structured serialize, legacy Spell: parse, 16-word cap,
     });
 
     const entries = ArcadeProfile.getMissedItems('dino');
+    const dinoEntry = entries.find(e => e.key.toLowerCase() === 'dinosaur');
+    assert.ok(dinoEntry, 'dinosaur entry should be stored');
+    assert.strictEqual(dinoEntry.item, 'Spell: dinosaur', 'word without definition must not duplicate "— word"');
+
     const queue = api.buildMissedQueue(entries);
     assert.strictEqual(queue.words.length, 16, 'dino Smart Review should cap at 16 words');
     assert.strictEqual(queue.sentences.length, 4, '16 words chunked by 4 = 4 lines');
@@ -260,7 +264,7 @@ test('dino: HTML banner, structured serialize, legacy Spell: parse, 16-word cap,
     assert.ok(queue.words.includes('raptor'));
 
     // Per-word clearing: typo on 'raptor' keeps 'raptor', clears 'dinosaur' and legacy 'Spell: friend'
-    api.clearMissedWordsForSentence('dinosaur friend raptor', new Set(['raptor']));
+    api.clearMissedMatch('dinosaur friend raptor', new Set(['raptor']));
     const remainingKeys = ArcadeProfile.getMissedItems('dino').map(e => e.key.toLowerCase());
     assert.ok(!remainingKeys.includes('dinosaur'), 'dinosaur should be cleared');
     assert.ok(!remainingKeys.includes('spell: friend'), 'legacy Spell: friend should be cleared');

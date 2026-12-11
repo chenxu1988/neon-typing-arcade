@@ -642,7 +642,7 @@ function serializeMissedWord(word) {
     return {
         item: def ? `${clean} — ${def}` : `Spell: ${clean}`,
         key: clean,
-        answer: def || clean,
+        answer: def || '',
         meta: { word: clean }
     };
 }
@@ -827,5 +827,5 @@ window.ArcadeSmartReview.dino = {
     serializeMissedItem: serializeMissedWord,
     parseMissedEntry: parseMissedWordEntry,
     buildMissedQueue,
-    clearMissedWordsForSentence
+    clearMissedMatch: clearMissedWordsForSentence
 };
