@@ -678,4 +678,180 @@ test('Milestone badges: BADGE_CATALOG and recordSession unlock all_rounder, stre
     );
 });
 
+test('Hub Profile Avatars: 6 avatars in SHOP_ITEMS, purchasable & equippable in equipped.avatar', () => {
+    const { ArcadeProfile } = createHarness();
+    ArcadeProfile.switchUser('AvatarKid');
+
+    const avatars = ArcadeProfile.SHOP_ITEMS.filter(item => item.category === 'avatar');
+    assert.strictEqual(avatars.length, 6, 'Expected exactly 6 Hub Profile Avatars in SHOP_ITEMS');
+    const ids = new Set();
+    avatars.forEach(a => {
+        assert.ok(a.id && !ids.has(a.id), `Duplicate or missing avatar id: ${a.id}`);
+        ids.add(a.id);
+        assert.ok(a.icon && a.name, `Avatar ${a.id} missing icon or name`);
+        assert.ok(a.cost >= 4 && a.cost <= 10, `Avatar ${a.id} cost ${a.cost} outside 4..10`);
+    });
+
+    const initial = ArcadeProfile.loadProfile();
+    assert.strictEqual(initial.equipped.avatar, null);
+
+    const first = avatars[0];
+    // Cannot buy with 0 stars
+    const failBuy = ArcadeProfile.purchaseItem(first.id);
+    assert.strictEqual(failBuy.ok, false);
+    assert.strictEqual(ArcadeProfile.loadProfile().equipped.avatar, null);
+
+    // Purchase with enough stars deducts cost once and equips avatar
+    ArcadeProfile.awardStars(20);
+    const buyRes = ArcadeProfile.purchaseItem(first.id);
+    assert.strictEqual(buyRes.ok, true);
+    assert.strictEqual(buyRes.profile.stars, 20 - first.cost);
+    assert.ok(buyRes.profile.unlocks.includes(first.id));
+    assert.strictEqual(buyRes.profile.equipped.avatar, first.id);
+
+    // Re-purchasing owned avatar does not deduct stars again
+    const rebuyRes = ArcadeProfile.purchaseItem(first.id);
+    assert.strictEqual(rebuyRes.ok, true);
+    assert.strictEqual(rebuyRes.profile.stars, 20 - first.cost);
+
+    // equipItem toggles unequip and re-equip
+    const unequipped = ArcadeProfile.equipItem('avatar', first.id);
+    assert.strictEqual(unequipped.equipped.avatar, null);
+    const reequipped = ArcadeProfile.equipItem('avatar', first.id);
+    assert.strictEqual(reequipped.equipped.avatar, first.id);
+});
+
+test('Collectible Sticker Album: 16 stickers in STICKER_CATALOG and purchaseSticker() idempotency & star deduction', () => {
+    const { ArcadeProfile } = createHarness();
+    ArcadeProfile.switchUser('StickerKid');
+
+    const catalog = ArcadeProfile.STICKER_CATALOG;
+    assert.ok(Array.isArray(catalog), 'Expected STICKER_CATALOG array on ArcadeProfile');
+    assert.strictEqual(catalog.length, 16, 'Expected 16 LAUSD Grade 3-5 stickers in STICKER_CATALOG');
+
+    const ids = new Set();
+    catalog.forEach(s => {
+        assert.ok(s.id && !ids.has(s.id), `Duplicate or missing sticker id: ${s.id}`);
+        ids.add(s.id);
+        assert.ok(s.icon && s.name, `Sticker ${s.id} missing icon or name`);
+        assert.ok(s.cost >= 3 && s.cost <= 5, `Sticker ${s.id} cost ${s.cost} outside 3..5`);
+    });
+
+    assert.deepStrictEqual(Array.from(ArcadeProfile.loadProfile().stickers), []);
+
+    // Invalid sticker id rejected
+    const missingRes = ArcadeProfile.purchaseSticker('sticker_does_not_exist');
+    assert.strictEqual(missingRes.ok, false);
+
+    // Insufficient stars rejected with no state mutation
+    const first = catalog[0];
+    const poorRes = ArcadeProfile.purchaseSticker(first.id);
+    assert.strictEqual(poorRes.ok, false);
+    assert.strictEqual(ArcadeProfile.loadProfile().stars, 0);
+    assert.deepStrictEqual(Array.from(ArcadeProfile.loadProfile().stickers), []);
+
+    // Valid purchase deducts stars once and persists sticker ID
+    ArcadeProfile.awardStars(12);
+    const buy1 = ArcadeProfile.purchaseSticker(first.id);
+    assert.strictEqual(buy1.ok, true);
+    assert.strictEqual(buy1.profile.stars, 12 - first.cost);
+    assert.deepStrictEqual(Array.from(buy1.profile.stickers), [first.id]);
+
+    // Duplicate purchase prevented (idempotent, no second star deduction, no duplicate ID)
+    const dup = ArcadeProfile.purchaseSticker(first.id);
+    assert.strictEqual(dup.ok, false);
+    const afterDup = ArcadeProfile.loadProfile();
+    assert.strictEqual(afterDup.stars, 12 - first.cost);
+    assert.deepStrictEqual(Array.from(afterDup.stickers), [first.id]);
+
+    // Buying a second distinct sticker works and appends cleanly
+    const second = catalog[1];
+    const buy2 = ArcadeProfile.purchaseSticker(second.id);
+    assert.strictEqual(buy2.ok, true);
+    assert.strictEqual(buy2.profile.stars, 12 - first.cost - second.cost);
+    assert.deepStrictEqual(Array.from(buy2.profile.stickers), [first.id, second.id]);
+});
+
+test('Legacy profile normalization preserves all existing data and JSON export/import round-trips all meta-loop fields', () => {
+    // 1. Legacy profile lacking equipped.avatar, stickers, questsCompleted, dailyQuests, streak.graceWeek
+    const hLegacy = createHarness();
+    const legacyPayload = {
+        activeUser: 'OldStudent',
+        users: {
+            OldStudent: {
+                stars: 14,
+                badges: ['first_flight', 'math_whiz'],
+                unlocks: ['plane_gold'],
+                equipped: { plane: 'plane_gold', dino: null },
+                streak: { count: 4, lastPlayDate: '2026-12-08' },
+                sessions: { count: 9, lastPlayedAt: '2026-12-08T18:00:00.000Z' },
+                games: { plane: { plays: 5, bestScore: 2400, bestWpm: 38, bestAcc: 94 } },
+                gameData: { plane: { customWords: 'galaxy,orbit' } },
+                mastery: { plane: { '4': 'silver' } },
+                missedLog: [{ item: 'rhythm', key: 'rhythm', answer: '', game: 'plane', count: 2, lastSeen: '2026-12-08T18:00:00.000Z' }]
+            }
+        }
+    };
+    hLegacy.localStorage.setItem('arcadeProfiles', JSON.stringify(legacyPayload));
+
+    const norm = hLegacy.ArcadeProfile.loadProfile();
+    assert.strictEqual(norm.stars, 14);
+    assert.deepStrictEqual(Array.from(norm.badges), ['first_flight', 'math_whiz']);
+    assert.deepStrictEqual(Array.from(norm.unlocks), ['plane_gold']);
+    assert.strictEqual(norm.equipped.plane, 'plane_gold');
+    assert.strictEqual(norm.equipped.avatar, null);
+    assert.deepStrictEqual(Array.from(norm.stickers), []);
+    assert.strictEqual(norm.questsCompleted, 0);
+    assert.strictEqual(norm.dailyQuests.date, null);
+    assert.deepStrictEqual(Array.from(norm.dailyQuests.quests), []);
+    assert.strictEqual(norm.dailyQuests.bonusClaimed, false);
+    assert.strictEqual(norm.streak.count, 4);
+    assert.strictEqual(norm.streak.lastPlayDate, '2026-12-08');
+    assert.strictEqual(norm.streak.graceWeek, null);
+    assert.strictEqual(norm.games.plane.bestScore, 2400);
+    assert.strictEqual(norm.gameData.plane.customWords, 'galaxy,orbit');
+    assert.strictEqual(norm.mastery.plane['4'], 'silver');
+    assert.strictEqual(norm.missedLog.length, 1);
+
+    // 2. Full meta-loop profile export/import round-trip
+    const hFull = createHarness();
+    hFull.ArcadeProfile.switchUser('MetaExplorer');
+    // Trigger graceWeek via 2-day gap
+    hFull.ArcadeProfile.recordSession({ gameId: 'plane', grade: '4', accuracy: 92, completed: true, attempts: 10, now: localDate(2026, 12, 7) });
+    const day3 = localDate(2026, 12, 9);
+    const dq = hFull.ArcadeProfile.getDailyQuests(day3);
+    hFull.ArcadeProfile.recordSession({
+        gameId: pickGameForQuest(dq.quests[0]),
+        grade: '4',
+        accuracy: 96,
+        completed: true,
+        attempts: 10,
+        now: day3
+    });
+    hFull.ArcadeProfile.awardStars(30);
+    const avatarId = hFull.ArcadeProfile.SHOP_ITEMS.find(i => i.category === 'avatar').id;
+    hFull.ArcadeProfile.purchaseItem(avatarId);
+    const stk1 = hFull.ArcadeProfile.STICKER_CATALOG[0].id;
+    const stk2 = hFull.ArcadeProfile.STICKER_CATALOG[5].id;
+    hFull.ArcadeProfile.purchaseSticker(stk1);
+    hFull.ArcadeProfile.purchaseSticker(stk2);
+
+    const beforeExport = hFull.ArcadeProfile.loadProfile();
+    assert.strictEqual(beforeExport.equipped.avatar, avatarId);
+    assert.deepStrictEqual(Array.from(beforeExport.stickers), [stk1, stk2]);
+    assert.ok(beforeExport.questsCompleted >= 1);
+    assert.strictEqual(beforeExport.dailyQuests.date, '2026-12-09');
+    assert.strictEqual(beforeExport.streak.graceWeek, hFull.ArcadeProfile.getISOWeekKey(day3));
+
+    const exportedJson = hFull.ArcadeProfile.exportProfileJSON('MetaExplorer');
+    const hTarget = createHarness();
+    const importRes = hTarget.ArcadeProfile.importProfileJSON(exportedJson);
+    assert.strictEqual(importRes.ok, true);
+    assert.strictEqual(importRes.name, 'MetaExplorer');
+    assert.deepStrictEqual(
+        JSON.parse(JSON.stringify(importRes.profile)),
+        JSON.parse(JSON.stringify(beforeExport))
+    );
+});
+
 console.log(`\ntest-profile OK: ${passed} tests passed.`);

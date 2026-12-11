@@ -773,3 +773,108 @@
     font-weight: 800;
     color: var(--arcade-blue);
 }
+
+/* FEN-39 Hub Profile Avatar & Collectible Sticker Album */
+.player-avatar-icon {
+    display: inline-block;
+    font-size: 1.05rem;
+    line-height: 1;
+}
+
+.sticker-album-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.sticker-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.sticker-card {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1.5px solid rgba(255, 255, 255, 0.16);
+    border-radius: 14px;
+    padding: 12px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    text-align: center;
+    transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.sticker-card.unlocked {
+    background: linear-gradient(145deg, rgba(255, 235, 59, 0.12), rgba(0, 240, 255, 0.08));
+    border-color: rgba(255, 235, 59, 0.65);
+    box-shadow: 0 0 14px rgba(255, 235, 59, 0.22);
+}
+
+.sticker-card.unlocked:hover {
+    transform: translateY(-2px);
+}
+
+.sticker-card.locked {
+    border-style: dashed;
+    border-color: rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.03);
+}
+
+.sticker-icon {
+    font-size: 2rem;
+    line-height: 1.1;
+}
+
+.sticker-card.locked .sticker-icon {
+    filter: grayscale(85%) opacity(0.55);
+}
+
+.sticker-name {
+    font-size: 0.86rem;
+    font-weight: 800;
+    color: #fff;
+}
+
+.sticker-card.locked .sticker-name {
+    color: var(--arcade-muted);
+}
+
+.sticker-theme {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--arcade-blue);
+    opacity: 0.85;
+}
+
+.sticker-owned-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 800;
+    color: var(--arcade-green);
+    background: rgba(57, 255, 20, 0.12);
+    border: 1px solid rgba(57, 255, 20, 0.4);
+}
+
+.shop-section-title {
+    grid-column: 1 / -1;
+    font-size: 0.8rem;
+    font-weight: 800;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--arcade-blue);
+    margin-top: 8px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid rgba(0, 240, 255, 0.22);
+    text-align: left;
+}

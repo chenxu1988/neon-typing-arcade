@@ -43,7 +43,32 @@
         { id: 'life_gold', category: 'life', icon: '🪙', name: 'Golden Clock', cost: 4 },
         { id: 'life_cyber', category: 'life', icon: '💎', name: 'Neon Clock', cost: 7 },
         { id: 'castle_paladin', category: 'castle', icon: '⚔️', name: 'Paladin Crest', cost: 4 },
-        { id: 'castle_dragon', category: 'castle', icon: '🐉', name: 'Dragon Banner', cost: 7 }
+        { id: 'castle_dragon', category: 'castle', icon: '🐉', name: 'Dragon Banner', cost: 7 },
+        { id: 'avatar_astronaut', category: 'avatar', icon: '🧑‍🚀', name: 'Star Astronaut', cost: 4 },
+        { id: 'avatar_scientist', category: 'avatar', icon: '🧑‍🔬', name: 'Lab Scientist', cost: 5 },
+        { id: 'avatar_wizard', category: 'avatar', icon: '🧙‍♂️', name: 'Arcane Scholar', cost: 6 },
+        { id: 'avatar_robot', category: 'avatar', icon: '🤖', name: 'Cyber Bot', cost: 7 },
+        { id: 'avatar_ninja', category: 'avatar', icon: '🥷', name: 'Typing Ninja', cost: 8 },
+        { id: 'avatar_dragon', category: 'avatar', icon: '🐲', name: 'Arcade Dragon', cost: 10 }
+    ];
+
+    const STICKER_CATALOG = [
+        { id: 'stk_la_bear', icon: '🐻', name: 'California Grizzly', theme: 'History', cost: 3 },
+        { id: 'stk_golden_poppy', icon: '🌼', name: 'California Poppy', theme: 'Science', cost: 3 },
+        { id: 'stk_redwood', icon: '🌲', name: 'Giant Redwood', theme: 'Science', cost: 3 },
+        { id: 'stk_spelling_bee', icon: '🐝', name: 'Spelling Bee Champ', theme: 'ELA', cost: 3 },
+        { id: 'stk_story_book', icon: '📚', name: 'Chapter Bookworm', theme: 'ELA', cost: 3 },
+        { id: 'stk_fraction_pie', icon: '🥧', name: 'Fraction Slice Pro', theme: 'Math', cost: 3 },
+        { id: 'stk_solar_ring', icon: '🪐', name: 'Saturn Explorer', theme: 'Science', cost: 4 },
+        { id: 'stk_water_cycle', icon: '🌧️', name: 'Water Cycle Cloud', theme: 'Science', cost: 4 },
+        { id: 'stk_volcano', icon: '🌋', name: 'Tectonic Volcano', theme: 'Science', cost: 4 },
+        { id: 'stk_gold_rush', icon: '⛏️', name: '49er Gold Pan', theme: 'History', cost: 4 },
+        { id: 'stk_mission_bell', icon: '🔔', name: 'Mission Bell', theme: 'History', cost: 4 },
+        { id: 'stk_compass', icon: '🧭', name: 'Navigator Compass', theme: 'History', cost: 4 },
+        { id: 'stk_abacus', icon: '🧮', name: 'Multiplication Ace', theme: 'Math', cost: 4 },
+        { id: 'stk_geometry_cube', icon: '🧊', name: 'Area & Volume Cube', theme: 'Math', cost: 5 },
+        { id: 'stk_liberty_quill', icon: '🪶', name: 'Constitution Quill', theme: 'History', cost: 5 },
+        { id: 'stk_rocket_trophy', icon: '🏆', name: 'LAUSD Honor Star', theme: 'Arcade', cost: 5 }
     ];
 
     const DAILY_QUEST_REWARD = 2;
@@ -141,7 +166,8 @@
             stars: 0,
             badges: [],
             unlocks: [],
-            equipped: { plane: null, dino: null, explorer: null, pizza: null, astro: null, science: null, life: null, castle: null },
+            stickers: [],
+            equipped: { avatar: null, plane: null, dino: null, explorer: null, pizza: null, astro: null, science: null, life: null, castle: null },
             streak: { count: 0, lastPlayDate: null, graceWeek: null },
             sessions: { count: 0, lastPlayedAt: null },
             questsCompleted: 0,
@@ -163,12 +189,13 @@
             sessions: { count: 0, lastPlayedAt: null, ...(parsed.sessions || {}) },
             questsCompleted: Math.max(0, Number(parsed.questsCompleted) || 0),
             dailyQuests: normalizeDailyQuests(parsed.dailyQuests),
-            equipped: { plane: null, dino: null, explorer: null, pizza: null, astro: null, science: null, life: null, castle: null, ...(parsed.equipped || {}) },
+            equipped: { avatar: null, plane: null, dino: null, explorer: null, pizza: null, astro: null, science: null, life: null, castle: null, ...(parsed.equipped || {}) },
             games: parsed.games || {},
             gameData: (parsed.gameData && typeof parsed.gameData === 'object') ? parsed.gameData : {},
             mastery: (parsed.mastery && typeof parsed.mastery === 'object') ? parsed.mastery : {},
             badges: Array.isArray(parsed.badges) ? parsed.badges : [],
             unlocks: Array.isArray(parsed.unlocks) ? parsed.unlocks : [],
+            stickers: Array.isArray(parsed.stickers) ? Array.from(new Set(parsed.stickers.filter(Boolean).map(String))) : [],
             missedLog: Array.isArray(parsed.missedLog) ? parsed.missedLog : []
         };
     }
@@ -836,6 +863,22 @@
         return profile;
     }
 
+    function purchaseSticker(stickerId) {
+        const sticker = STICKER_CATALOG.find(s => s.id === stickerId);
+        if (!sticker) return { ok: false, reason: 'Sticker not found' };
+        const profile = loadProfile();
+        if (profile.stickers.includes(stickerId)) {
+            return { ok: false, reason: 'Already owned', profile };
+        }
+        if (profile.stars < sticker.cost) {
+            return { ok: false, reason: 'Not enough stars', profile };
+        }
+        profile.stars -= sticker.cost;
+        profile.stickers.push(stickerId);
+        saveProfile(profile);
+        return { ok: true, profile };
+    }
+
     function getMasteryRanks(gameId) {
         const profile = loadProfile();
         const m = (profile.mastery && profile.mastery[gameId]) || {};
@@ -876,6 +919,7 @@
     global.ArcadeProfile = {
         BADGE_CATALOG,
         SHOP_ITEMS,
+        STICKER_CATALOG,
         SMART_REVIEW_GAMES,
         EXPLORER_RANKS,
         loadProfile,
@@ -899,6 +943,7 @@
         unlockBadge,
         purchaseItem,
         equipItem,
+        purchaseSticker,
         getGradeParam,
         getPracticeParam,
         computeMasteryStars,

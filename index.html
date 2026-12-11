@@ -253,6 +253,7 @@
         <span id="hub-streak" class="arcade-pill arcade-streak-pill">🔥 0-Day Streak</span>
         <span id="hub-streak-grace" class="streak-grace-badge" title="1-day weekly streak grace freeze: missing 1 day keeps your streak alive once per week.">🛡️ Grace Ready</span>
         <span id="hub-badges-count" class="arcade-pill">🏆 0/15 Badges</span>
+        <button id="open-stickers-btn" class="arcade-btn" type="button">📓 Stickers (0/16)</button>
         <button id="open-shop-btn" class="arcade-btn secondary" type="button">🛍️ Star Shop</button>
         <button id="open-report-btn" class="arcade-btn" type="button">📊 Parent / Teacher Report</button>
     </div>
@@ -453,6 +454,10 @@
                     <div class="label">Badges Earned</div>
                     <div id="rep-badges" class="value">0/15</div>
                 </div>
+                <div class="arcade-stat-box">
+                    <div class="label">Stickers Collected</div>
+                    <div id="rep-stickers" class="value">0/16</div>
+                </div>
             </div>
 
             <div class="report-section-title">Game Highlights</div>
@@ -475,10 +480,28 @@
                 <h2 style="margin: 0; color: var(--arcade-yellow);">🛍️ Star Shop</h2>
                 <span id="shop-stars-pill" class="arcade-pill arcade-star-pill">⭐ 0 Stars</span>
             </div>
-            <p style="margin: 6px 0 0; color: var(--arcade-muted); font-size: 0.9rem;">Spend Stars earned in any game to unlock &amp; equip fun cosmetics!</p>
+            <p style="margin: 6px 0 0; color: var(--arcade-muted); font-size: 0.9rem;">Spend Stars earned in any game to unlock &amp; equip Hub Profile Avatars and game cosmetics!</p>
             <div id="shop-grid" class="shop-grid"></div>
             <div class="modal-actions" style="justify-content: flex-end;">
                 <button id="close-shop-btn" class="arcade-btn" type="button">Done</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Collectible Sticker Album Modal -->
+    <div id="sticker-modal" class="arcade-modal" aria-hidden="true">
+        <div class="arcade-modal-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+                <h2 style="margin: 0; color: var(--arcade-blue);">📓 Collectible Sticker Album</h2>
+                <span id="sticker-stars-pill" class="arcade-pill arcade-star-pill">⭐ 0 Stars</span>
+            </div>
+            <div class="sticker-album-summary">
+                <p style="margin: 0; color: var(--arcade-muted); font-size: 0.9rem;">Collect LAUSD Grade 3–5 themed stickers with your Stars!</p>
+                <span id="sticker-progress-pill" class="arcade-pill">0/16 Collected</span>
+            </div>
+            <div id="sticker-grid" class="sticker-grid"></div>
+            <div class="modal-actions" style="justify-content: flex-end;">
+                <button id="close-sticker-btn" class="arcade-btn" type="button">Done</button>
             </div>
         </div>
     </div>
@@ -519,15 +542,27 @@
             if (barEl) barEl.setAttribute('aria-valuenow', String(rank.progressPct));
         }
 
+        function getEquippedAvatarIcon(profile) {
+            const avatarId = profile && profile.equipped ? profile.equipped.avatar : null;
+            if (!avatarId || !window.ArcadeProfile || !Array.isArray(window.ArcadeProfile.SHOP_ITEMS)) return '👤';
+            const match = window.ArcadeProfile.SHOP_ITEMS.find(item => item.category === 'avatar' && item.id === avatarId);
+            return match ? match.icon : '👤';
+        }
+
         function renderHub() {
             const activeUser = window.ArcadeProfile ? window.ArcadeProfile.getActiveUser() : 'Guest';
-            const profile = window.ArcadeProfile ? window.ArcadeProfile.loadProfile() : { stars: 0, badges: [], streak: { count: 0 }, sessions: { count: 0 }, games: {}, missedLog: [] };
+            const profile = window.ArcadeProfile ? window.ArcadeProfile.loadProfile() : { stars: 0, badges: [], stickers: [], equipped: { avatar: null }, streak: { count: 0 }, sessions: { count: 0 }, games: {}, missedLog: [] };
             const catalog = window.ArcadeProfile ? window.ArcadeProfile.BADGE_CATALOG : [];
+            const stickerCatalog = (window.ArcadeProfile && Array.isArray(window.ArcadeProfile.STICKER_CATALOG)) ? window.ArcadeProfile.STICKER_CATALOG : [];
+            const avatarIcon = getEquippedAvatarIcon(profile);
+            const stickerCount = Array.isArray(profile.stickers) ? profile.stickers.length : 0;
 
-            document.getElementById('open-player-btn').innerText = `👤 Player: ${activeUser} ▾`;
+            document.getElementById('open-player-btn').innerText = `${avatarIcon} Player: ${activeUser} ▾`;
             document.getElementById('hub-stars').innerText = `⭐ ${profile.stars} Stars`;
             document.getElementById('hub-streak').innerText = `🔥 ${profile.streak.count || 0}-Day Streak`;
             document.getElementById('hub-badges-count').innerText = `🏆 ${profile.badges.length}/${catalog.length} Badges`;
+            const stickersBtn = document.getElementById('open-stickers-btn');
+            if (stickersBtn) stickersBtn.innerText = `📓 Stickers (${stickerCount}/${stickerCatalog.length})`;
 
             if (window.ArcadeProfile && window.ArcadeProfile.computeExplorerRank) {
                 const rank = window.ArcadeProfile.computeExplorerRank(profile);
@@ -910,11 +945,16 @@
             const profile = window.ArcadeProfile.loadProfile();
             const catalog = window.ArcadeProfile.BADGE_CATALOG;
 
+            const stickerCatalog = Array.isArray(window.ArcadeProfile.STICKER_CATALOG) ? window.ArcadeProfile.STICKER_CATALOG : [];
+            const stickerCount = Array.isArray(profile.stickers) ? profile.stickers.length : 0;
+
             document.getElementById('rep-stars').innerText = profile.stars;
             document.getElementById('rep-sessions').innerText = profile.sessions.count || 0;
             document.getElementById('rep-streak').innerText = `${profile.streak.count || 0}d`;
             document.getElementById('rep-quests').innerText = profile.questsCompleted || 0;
             document.getElementById('rep-badges').innerText = `${profile.badges.length}/${catalog.length}`;
+            const repStickers = document.getElementById('rep-stickers');
+            if (repStickers) repStickers.innerText = `${stickerCount}/${stickerCatalog.length}`;
 
             if (window.ArcadeProfile.computeExplorerRank) {
                 const rank = window.ArcadeProfile.computeExplorerRank(profile);
@@ -1037,22 +1077,31 @@
         });
 
         const shopModal = document.getElementById('shop-modal');
-        function renderShopModal() {
-            const profile = window.ArcadeProfile.loadProfile();
-            document.getElementById('shop-stars-pill').innerText = `⭐ ${profile.stars} Stars`;
-            const grid = document.getElementById('shop-grid');
-            grid.innerHTML = '';
+        function renderShopSection(grid, headingText, items, profile) {
+            if (!items.length) return;
+            const heading = document.createElement('div');
+            heading.className = 'shop-section-title';
+            heading.textContent = headingText;
+            grid.appendChild(heading);
 
-            window.ArcadeProfile.SHOP_ITEMS.forEach(item => {
+            items.forEach(item => {
                 const owned = profile.unlocks.includes(item.id);
                 const equipped = profile.equipped[item.category] === item.id;
                 const card = document.createElement('div');
                 card.className = `shop-item${equipped ? ' equipped' : ''}`;
-                card.innerHTML = `
-                    <div class="shop-icon">${item.icon}</div>
-                    <div class="shop-name">${item.name}</div>
-                    <div class="shop-cat">${item.category}</div>
-                `;
+
+                const iconEl = document.createElement('div');
+                iconEl.className = 'shop-icon';
+                iconEl.textContent = item.icon;
+                const nameEl = document.createElement('div');
+                nameEl.className = 'shop-name';
+                nameEl.textContent = item.name;
+                const catEl = document.createElement('div');
+                catEl.className = 'shop-cat';
+                catEl.textContent = item.category === 'avatar' ? 'Hub Avatar' : item.category;
+                card.appendChild(iconEl);
+                card.appendChild(nameEl);
+                card.appendChild(catEl);
 
                 const btn = document.createElement('button');
                 btn.type = 'button';
@@ -1064,12 +1113,14 @@
                     btn.innerText = 'Equipped ✓';
                     btn.addEventListener('click', () => {
                         window.ArcadeProfile.equipItem(item.category, item.id);
+                        renderHub();
                         renderShopModal();
                     });
                 } else if (owned) {
                     btn.innerText = 'Equip';
                     btn.addEventListener('click', () => {
                         window.ArcadeProfile.equipItem(item.category, item.id);
+                        renderHub();
                         renderShopModal();
                     });
                 } else {
@@ -1088,6 +1139,18 @@
             });
         }
 
+        function renderShopModal() {
+            const profile = window.ArcadeProfile.loadProfile();
+            document.getElementById('shop-stars-pill').innerText = `⭐ ${profile.stars} Stars`;
+            const grid = document.getElementById('shop-grid');
+            grid.innerHTML = '';
+
+            const avatars = window.ArcadeProfile.SHOP_ITEMS.filter(item => item.category === 'avatar');
+            const gameCosmetics = window.ArcadeProfile.SHOP_ITEMS.filter(item => item.category !== 'avatar');
+            renderShopSection(grid, 'Hub Profile Avatars', avatars, profile);
+            renderShopSection(grid, 'Game Cosmetics', gameCosmetics, profile);
+        }
+
         document.getElementById('open-shop-btn').addEventListener('click', () => {
             renderShopModal();
             shopModal.classList.add('active');
@@ -1096,6 +1159,77 @@
         document.getElementById('close-shop-btn').addEventListener('click', () => {
             shopModal.classList.remove('active');
             shopModal.setAttribute('aria-hidden', 'true');
+        });
+
+        const stickerModal = document.getElementById('sticker-modal');
+        function renderStickerModal() {
+            const profile = window.ArcadeProfile.loadProfile();
+            const catalog = Array.isArray(window.ArcadeProfile.STICKER_CATALOG) ? window.ArcadeProfile.STICKER_CATALOG : [];
+            const ownedSet = new Set(Array.isArray(profile.stickers) ? profile.stickers : []);
+
+            document.getElementById('sticker-stars-pill').innerText = `⭐ ${profile.stars} Stars`;
+            document.getElementById('sticker-progress-pill').innerText = `${ownedSet.size}/${catalog.length} Collected`;
+
+            const grid = document.getElementById('sticker-grid');
+            grid.innerHTML = '';
+
+            catalog.forEach(sticker => {
+                const unlocked = ownedSet.has(sticker.id);
+                const card = document.createElement('div');
+                card.className = `sticker-card ${unlocked ? 'unlocked' : 'locked'}`;
+
+                const iconEl = document.createElement('div');
+                iconEl.className = 'sticker-icon';
+                iconEl.textContent = sticker.icon;
+
+                const nameEl = document.createElement('div');
+                nameEl.className = 'sticker-name';
+                nameEl.textContent = sticker.name;
+
+                const themeEl = document.createElement('div');
+                themeEl.className = 'sticker-theme';
+                themeEl.textContent = sticker.theme || 'LAUSD';
+
+                card.appendChild(iconEl);
+                card.appendChild(nameEl);
+                card.appendChild(themeEl);
+
+                if (unlocked) {
+                    const ownedPill = document.createElement('span');
+                    ownedPill.className = 'sticker-owned-pill';
+                    ownedPill.textContent = 'Collected ✓';
+                    card.appendChild(ownedPill);
+                } else {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'arcade-btn secondary';
+                    btn.style.padding = '5px 11px';
+                    btn.style.fontSize = '0.78rem';
+                    btn.textContent = `Buy (${sticker.cost} ⭐)`;
+                    btn.disabled = profile.stars < sticker.cost;
+                    if (btn.disabled) btn.style.opacity = '0.45';
+                    btn.addEventListener('click', () => {
+                        const res = window.ArcadeProfile.purchaseSticker(sticker.id);
+                        if (res && res.ok) {
+                            renderHub();
+                            renderStickerModal();
+                        }
+                    });
+                    card.appendChild(btn);
+                }
+
+                grid.appendChild(card);
+            });
+        }
+
+        document.getElementById('open-stickers-btn').addEventListener('click', () => {
+            renderStickerModal();
+            stickerModal.classList.add('active');
+            stickerModal.setAttribute('aria-hidden', 'false');
+        });
+        document.getElementById('close-sticker-btn').addEventListener('click', () => {
+            stickerModal.classList.remove('active');
+            stickerModal.setAttribute('aria-hidden', 'true');
         });
 
         const playerModal = document.getElementById('player-modal');
