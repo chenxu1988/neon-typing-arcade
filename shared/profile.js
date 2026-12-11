@@ -19,7 +19,10 @@
         { id: 'time_master', icon: '⏰', name: 'Time & Money Pro', desc: 'Complete a Time, Money & Area Dash run' },
         { id: 'castle_hero', icon: '🏰', name: 'Castle Defender', desc: 'Win a Castle Siege battle' },
         { id: 'streak_3', icon: '🔥', name: '3-Day Streak', desc: 'Play on 3 consecutive days' },
-        { id: 'daily_hero', icon: '🌟', name: 'Daily Hero', desc: 'Complete all 3 Daily Quests in one day' }
+        { id: 'streak_7', icon: '⚡', name: '7-Day Streak', desc: 'Play on 7 consecutive days' },
+        { id: 'daily_hero', icon: '🌟', name: 'Daily Hero', desc: 'Complete all 3 Daily Quests in one day' },
+        { id: 'all_rounder', icon: '🌍', name: 'All-Rounder', desc: 'Complete a valid run in all 8 Arcade games' },
+        { id: 'mastery_8', icon: '🏅', name: 'Mastery Collector', desc: 'Earn 8+ grade mastery medals across games' }
     ];
 
     const SHOP_ITEMS = [
@@ -45,6 +48,7 @@
 
     const DAILY_QUEST_REWARD = 2;
     const DAILY_CHEST_BONUS = 3;
+    const ALL_GAME_IDS = ['plane', 'dino', 'astro_math', 'word_quest', 'fraction_dash', 'science_explorer', 'life_math', 'castle_siege'];
     const SMART_REVIEW_GAMES = ['plane', 'word_quest', 'science_explorer', 'castle_siege'];
     const SMART_REVIEW_SET = new Set(SMART_REVIEW_GAMES);
 
@@ -342,7 +346,7 @@
     function updateStreak(profile, now = new Date()) {
         const today = getLocalDateKey(now);
         const last = profile.streak.lastPlayDate;
-        if (last === today) return false;
+        if (last === today) return [];
 
         if (last) {
             const gap = diffCalendarDays(last, today);
@@ -364,11 +368,14 @@
         }
         profile.streak.lastPlayDate = today;
 
-        if (profile.streak.count >= 3 && !profile.badges.includes('streak_3')) {
-            profile.badges.push('streak_3');
-            return true;
+        const unlocked = [];
+        if (profile.streak.count >= 3 && unlockBadgeInProfile(profile, 'streak_3')) {
+            unlocked.push('streak_3');
         }
-        return false;
+        if (profile.streak.count >= 7 && unlockBadgeInProfile(profile, 'streak_7')) {
+            unlocked.push('streak_7');
+        }
+        return unlocked;
     }
 
     function getStreakGraceStatus(now = new Date()) {
@@ -607,6 +614,77 @@
     }
 
     const MASTERY_ORDER = { bronze: 1, silver: 2, gold: 3 };
+    const MASTERY_XP = { bronze: 10, silver: 20, gold: 30 };
+
+    const EXPLORER_RANKS = [
+        { tier: 1, name: 'Rookie Cadet', icon: '🚀', minXp: 0, nextXp: 80 },
+        { tier: 2, name: 'Star Explorer', icon: '🌟', minXp: 80, nextXp: 200 },
+        { tier: 3, name: 'Galactic Scholar', icon: '🔭', minXp: 200, nextXp: 400 },
+        { tier: 4, name: 'Master Architect', icon: '🏛️', minXp: 400, nextXp: 700 },
+        { tier: 5, name: 'Arcade Legend', icon: '👑', minXp: 700, nextXp: null }
+    ];
+
+    function computeExplorerRank(profileInput) {
+        const profile = (profileInput && typeof profileInput === 'object') ? profileInput : loadProfile();
+        let masteryXp = 0;
+        let masteryCount = 0;
+        const mastery = (profile.mastery && typeof profile.mastery === 'object') ? profile.mastery : {};
+        Object.values(mastery).forEach(gradeMap => {
+            if (!gradeMap || typeof gradeMap !== 'object') return;
+            Object.values(gradeMap).forEach(rank => {
+                const pts = MASTERY_XP[rank];
+                if (pts) {
+                    masteryXp += pts;
+                    masteryCount += 1;
+                }
+            });
+        });
+
+        const badgeCount = Array.isArray(profile.badges) ? profile.badges.length : 0;
+        const badgeXp = badgeCount * 15;
+        const questsCompleted = Math.max(0, Number(profile.questsCompleted) || 0);
+        const questXp = questsCompleted * 10;
+        const sessionsCount = Math.max(0, Number(profile.sessions && profile.sessions.count) || 0);
+        const sessionXp = sessionsCount * 2;
+        const xp = masteryXp + badgeXp + questXp + sessionXp;
+
+        let rank = EXPLORER_RANKS[0];
+        for (let i = EXPLORER_RANKS.length - 1; i >= 0; i--) {
+            if (xp >= EXPLORER_RANKS[i].minXp) {
+                rank = EXPLORER_RANKS[i];
+                break;
+            }
+        }
+
+        const isMaxRank = rank.nextXp === null;
+        const xpInTier = xp - rank.minXp;
+        const tierSpan = isMaxRank ? 0 : (rank.nextXp - rank.minXp);
+        const progressPct = isMaxRank
+            ? 100
+            : Math.max(0, Math.min(100, Math.round((xpInTier / tierSpan) * 100)));
+        const nextRank = isMaxRank ? null : EXPLORER_RANKS[rank.tier] || null;
+
+        return {
+            xp,
+            tier: rank.tier,
+            name: rank.name,
+            icon: rank.icon,
+            minXp: rank.minXp,
+            nextXp: rank.nextXp,
+            xpInTier,
+            tierSpan,
+            progressPct,
+            isMaxRank,
+            nextRankName: nextRank ? nextRank.name : null,
+            breakdown: {
+                masteryXp,
+                masteryCount,
+                badgeXp,
+                questXp,
+                sessionXp
+            }
+        };
+    }
 
     function computeMasteryRank(accuracy, completed = true, attempts = null) {
         if (!completed || (attempts !== null && Number(attempts) <= 0)) return null;
@@ -621,6 +699,27 @@
         if (grade === null || grade === undefined) return null;
         const m = String(grade).match(/[345]/);
         return m ? m[0] : null;
+    }
+
+    function countEarnedMasteryMedals(profile) {
+        let count = 0;
+        const mastery = (profile && profile.mastery && typeof profile.mastery === 'object') ? profile.mastery : {};
+        Object.values(mastery).forEach(gradeMap => {
+            if (!gradeMap || typeof gradeMap !== 'object') return;
+            Object.values(gradeMap).forEach(rank => {
+                if (MASTERY_ORDER[rank]) count += 1;
+            });
+        });
+        return count;
+    }
+
+    function hasValidRunInAllGames(profile) {
+        const games = (profile && profile.games && typeof profile.games === 'object') ? profile.games : {};
+        return ALL_GAME_IDS.every(id => {
+            const g = games[id];
+            if (!g || typeof g !== 'object') return false;
+            return typeof g.validPlays === 'number' ? g.validPlays > 0 : (Number(g.plays) || 0) > 0;
+        });
     }
 
     function recordSession(options = {}) {
@@ -646,7 +745,7 @@
         const store = loadStore();
         const activeUser = store.activeUser;
         const profile = normalizeProfile(store.users[activeUser]);
-        const streakBadgeUnlocked = updateStreak(profile, sessionDate);
+        const streakBadgesUnlocked = updateStreak(profile, sessionDate);
         ensureDailyQuests(profile, activeUser, sessionDate);
 
         profile.sessions.count += 1;
@@ -655,12 +754,14 @@
         const starsEarned = computeMasteryStars(effectiveAcc, validRun, attempts);
         profile.stars += starsEarned;
 
-        const prevGame = profile.games[gameId] || { plays: 0, bestScore: 0, bestWpm: 0, bestAcc: 0 };
+        const prevGame = profile.games[gameId] || { plays: 0, validPlays: 0, bestScore: 0, bestWpm: 0, bestAcc: 0 };
+        const prevValidPlays = typeof prevGame.validPlays === 'number' ? prevGame.validPlays : (Number(prevGame.plays) || 0);
         profile.games[gameId] = {
-            plays: prevGame.plays + 1,
-            bestScore: Math.max(prevGame.bestScore, score),
-            bestWpm: Math.max(prevGame.bestWpm, wpm),
-            bestAcc: Math.max(prevGame.bestAcc, hasAttempts ? effectiveAcc : 0)
+            plays: (Number(prevGame.plays) || 0) + 1,
+            validPlays: prevValidPlays + (validRun ? 1 : 0),
+            bestScore: Math.max(prevGame.bestScore || 0, score),
+            bestWpm: Math.max(prevGame.bestWpm || 0, wpm),
+            bestAcc: Math.max(prevGame.bestAcc || 0, hasAttempts ? effectiveAcc : 0)
         };
 
         const gradeKey = normalizeGradeKey(grade);
@@ -677,11 +778,13 @@
         const questResult = evaluateDailyQuests(profile, gameId, effectiveAcc, validRun);
 
         const newlyUnlocked = [];
-        if (streakBadgeUnlocked) newlyUnlocked.push('streak_3');
+        streakBadgesUnlocked.forEach(id => newlyUnlocked.push(id));
         if (questResult.dailyHeroUnlocked) newlyUnlocked.push('daily_hero');
         if (validRun && badgeId && unlockBadgeInProfile(profile, badgeId)) newlyUnlocked.push(badgeId);
         if (validRun && effectiveAcc >= 95 && unlockBadgeInProfile(profile, 'sharp_shooter')) newlyUnlocked.push('sharp_shooter');
         if (bossDefeated && hasAttempts && unlockBadgeInProfile(profile, 'boss_slayer')) newlyUnlocked.push('boss_slayer');
+        if (validRun && hasValidRunInAllGames(profile) && unlockBadgeInProfile(profile, 'all_rounder')) newlyUnlocked.push('all_rounder');
+        if (validRun && countEarnedMasteryMedals(profile) >= 8 && unlockBadgeInProfile(profile, 'mastery_8')) newlyUnlocked.push('mastery_8');
 
         logMissedItems(profile, gameId, missedItems);
         store.users[activeUser] = normalizeProfile(profile);
@@ -795,6 +898,7 @@
         BADGE_CATALOG,
         SHOP_ITEMS,
         SMART_REVIEW_GAMES,
+        EXPLORER_RANKS,
         loadProfile,
         saveProfile,
         getActiveUser,
@@ -820,6 +924,7 @@
         getPracticeParam,
         computeMasteryStars,
         computeMasteryRank,
+        computeExplorerRank,
         getMasteryRanks,
         resetProfile
     };

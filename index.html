@@ -242,10 +242,17 @@
 
     <div class="profile-bar">
         <button id="open-player-btn" class="arcade-pill" style="cursor:pointer;" type="button">👤 Player: Guest ▾</button>
+        <div id="hub-rank-pill" class="arcade-pill arcade-rank-pill" title="Explorer Rank &amp; XP Progress">
+            <span id="hub-rank-label" class="rank-label">🚀 Rookie Cadet</span>
+            <span id="hub-rank-bar" class="arcade-xp-bar" role="progressbar" aria-label="Explorer Rank XP Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <span id="hub-rank-bar-fill" class="arcade-xp-fill" style="width: 0%;"></span>
+            </span>
+            <span id="hub-rank-xp" class="rank-xp-text">0/80 XP</span>
+        </div>
         <span id="hub-stars" class="arcade-pill arcade-star-pill">⭐ 0 Stars</span>
         <span id="hub-streak" class="arcade-pill arcade-streak-pill">🔥 0-Day Streak</span>
         <span id="hub-streak-grace" class="streak-grace-badge" title="1-day weekly streak grace freeze: missing 1 day keeps your streak alive once per week.">🛡️ Grace Ready</span>
-        <span id="hub-badges-count" class="arcade-pill">🏆 0/12 Badges</span>
+        <span id="hub-badges-count" class="arcade-pill">🏆 0/15 Badges</span>
         <button id="open-shop-btn" class="arcade-btn secondary" type="button">🛍️ Star Shop</button>
         <button id="open-report-btn" class="arcade-btn" type="button">📊 Parent / Teacher Report</button>
     </div>
@@ -415,6 +422,16 @@
             <h2 style="margin: 0 0 6px; color: var(--arcade-blue);">📊 Parent &amp; Teacher Progress Report</h2>
             <p style="margin: 0; color: var(--arcade-muted); font-size: 0.9rem;">Local progress saved in this browser across all Arcade games.</p>
 
+            <div class="report-rank-card">
+                <div class="report-rank-top">
+                    <span id="rep-rank-name" class="report-rank-name">🚀 Rookie Cadet</span>
+                    <span id="rep-rank-xp" class="report-rank-xp">0 / 80 XP · Next: Star Explorer</span>
+                </div>
+                <div id="rep-rank-bar" class="arcade-xp-bar large" role="progressbar" aria-label="Explorer Rank XP Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                    <span id="rep-rank-bar-fill" class="arcade-xp-fill" style="width: 0%;"></span>
+                </div>
+            </div>
+
             <div class="arcade-report-grid">
                 <div class="arcade-stat-box">
                     <div class="label">Total Stars</div>
@@ -429,8 +446,12 @@
                     <div id="rep-streak" class="value">0d</div>
                 </div>
                 <div class="arcade-stat-box">
+                    <div class="label">Daily Quests Done</div>
+                    <div id="rep-quests" class="value">0</div>
+                </div>
+                <div class="arcade-stat-box">
                     <div class="label">Badges Earned</div>
-                    <div id="rep-badges" class="value">0/11</div>
+                    <div id="rep-badges" class="value">0/15</div>
                 </div>
             </div>
 
@@ -500,6 +521,24 @@
             document.getElementById('hub-stars').innerText = `⭐ ${profile.stars} Stars`;
             document.getElementById('hub-streak').innerText = `🔥 ${profile.streak.count || 0}-Day Streak`;
             document.getElementById('hub-badges-count').innerText = `🏆 ${profile.badges.length}/${catalog.length} Badges`;
+
+            if (window.ArcadeProfile && window.ArcadeProfile.computeExplorerRank) {
+                const rank = window.ArcadeProfile.computeExplorerRank(profile);
+                const rankPill = document.getElementById('hub-rank-pill');
+                const rankLabel = document.getElementById('hub-rank-label');
+                const rankXp = document.getElementById('hub-rank-xp');
+                const rankBar = document.getElementById('hub-rank-bar');
+                const rankFill = document.getElementById('hub-rank-bar-fill');
+                if (rankLabel) rankLabel.textContent = `${rank.icon} ${rank.name}`;
+                if (rankXp) rankXp.textContent = rank.isMaxRank ? `${rank.xp} XP · MAX` : `${rank.xp}/${rank.nextXp} XP`;
+                if (rankFill) rankFill.style.width = `${rank.progressPct}%`;
+                if (rankBar) rankBar.setAttribute('aria-valuenow', String(rank.progressPct));
+                if (rankPill) {
+                    rankPill.title = rank.isMaxRank
+                        ? `Explorer Rank: ${rank.name} (${rank.xp} XP — Top Tier!)`
+                        : `Explorer Rank: ${rank.name} (${rank.xp}/${rank.nextXp} XP toward ${rank.nextRankName})`;
+                }
+            }
 
             const graceEl = document.getElementById('hub-streak-grace');
             if (graceEl && window.ArcadeProfile && window.ArcadeProfile.getStreakGraceStatus) {
@@ -868,7 +907,24 @@
             document.getElementById('rep-stars').innerText = profile.stars;
             document.getElementById('rep-sessions').innerText = profile.sessions.count || 0;
             document.getElementById('rep-streak').innerText = `${profile.streak.count || 0}d`;
+            document.getElementById('rep-quests').innerText = profile.questsCompleted || 0;
             document.getElementById('rep-badges').innerText = `${profile.badges.length}/${catalog.length}`;
+
+            if (window.ArcadeProfile.computeExplorerRank) {
+                const rank = window.ArcadeProfile.computeExplorerRank(profile);
+                const repRankName = document.getElementById('rep-rank-name');
+                const repRankXp = document.getElementById('rep-rank-xp');
+                const repRankBar = document.getElementById('rep-rank-bar');
+                const repRankFill = document.getElementById('rep-rank-bar-fill');
+                if (repRankName) repRankName.textContent = `${rank.icon} ${rank.name}`;
+                if (repRankXp) {
+                    repRankXp.textContent = rank.isMaxRank
+                        ? `${rank.xp} XP · Max Rank Reached!`
+                        : `${rank.xp} / ${rank.nextXp} XP · Next: ${rank.nextRankName}`;
+                }
+                if (repRankFill) repRankFill.style.width = `${rank.progressPct}%`;
+                if (repRankBar) repRankBar.setAttribute('aria-valuenow', String(rank.progressPct));
+            }
 
             const gamesSummary = document.getElementById('rep-games-summary');
             const gameEntries = Object.entries(profile.games || {});

@@ -472,4 +472,198 @@ test('Daily Quest Slot 2 includes Smart Review quest option only when supported 
     assert.ok(res.questStarsEarned >= 2);
 });
 
+test('computeExplorerRank computes XP formula and maps all 5 rank tier boundaries', () => {
+    const { ArcadeProfile } = createHarness();
+    assert.strictEqual(typeof ArcadeProfile.computeExplorerRank, 'function');
+
+    // Empty / default profile -> 0 XP -> Rookie Cadet
+    const emptyRank = ArcadeProfile.computeExplorerRank({});
+    assert.strictEqual(emptyRank.xp, 0);
+    assert.strictEqual(emptyRank.name, 'Rookie Cadet');
+    assert.strictEqual(emptyRank.icon, '🚀');
+    assert.strictEqual(emptyRank.minXp, 0);
+    assert.strictEqual(emptyRank.nextXp, 80);
+    assert.strictEqual(emptyRank.progressPct, 0);
+    assert.strictEqual(emptyRank.isMaxRank, false);
+
+    // Exact XP formula verification:
+    // Mastery: 2 bronze (20) + 1 silver (20) + 2 gold (60) = 100
+    // Badges: 3 * 15 = 45
+    // Quests: 4 * 10 = 40
+    // Sessions: 7 * 2 = 14
+    // Total = 199 -> Star Explorer (upper boundary)
+    const formulaProfile = {
+        mastery: {
+            plane: { '3': 'bronze', '4': 'silver', '5': 'gold' },
+            dino: { '3': 'bronze', '4': 'gold' }
+        },
+        badges: ['first_flight', 'dino_explorer', 'sharp_shooter'],
+        questsCompleted: 4,
+        sessions: { count: 7 }
+    };
+    const formulaRank = ArcadeProfile.computeExplorerRank(formulaProfile);
+    assert.strictEqual(formulaRank.xp, 199);
+    assert.strictEqual(formulaRank.name, 'Star Explorer');
+    assert.strictEqual(formulaRank.icon, '🌟');
+    assert.strictEqual(formulaRank.nextXp, 200);
+    assert.strictEqual(formulaRank.isMaxRank, false);
+
+    // Helper to build a profile with exact XP using badges (15), quests (10), and sessions (2) + gold (30)
+    // For any even XP >= 0: sessions = XP / 2; for odd XP >= 15: 1 badge (15) + (XP - 15) / 2 sessions
+    function profileWithXp(targetXp) {
+        if (targetXp % 2 === 0) {
+            return { mastery: {}, badges: [], questsCompleted: 0, sessions: { count: targetXp / 2 } };
+        }
+        return { mastery: {}, badges: ['first_flight'], questsCompleted: 0, sessions: { count: (targetXp - 15) / 2 } };
+    }
+
+    const boundaries = [
+        { xp: 0, name: 'Rookie Cadet', icon: '🚀', minXp: 0, nextXp: 80, isMaxRank: false },
+        { xp: 79, name: 'Rookie Cadet', icon: '🚀', minXp: 0, nextXp: 80, isMaxRank: false },
+        { xp: 80, name: 'Star Explorer', icon: '🌟', minXp: 80, nextXp: 200, isMaxRank: false },
+        { xp: 199, name: 'Star Explorer', icon: '🌟', minXp: 80, nextXp: 200, isMaxRank: false },
+        { xp: 200, name: 'Galactic Scholar', icon: '🔭', minXp: 200, nextXp: 400, isMaxRank: false },
+        { xp: 399, name: 'Galactic Scholar', icon: '🔭', minXp: 200, nextXp: 400, isMaxRank: false },
+        { xp: 400, name: 'Master Architect', icon: '🏛️', minXp: 400, nextXp: 700, isMaxRank: false },
+        { xp: 699, name: 'Master Architect', icon: '🏛️', minXp: 400, nextXp: 700, isMaxRank: false },
+        { xp: 700, name: 'Arcade Legend', icon: '👑', minXp: 700, nextXp: null, isMaxRank: true },
+        { xp: 950, name: 'Arcade Legend', icon: '👑', minXp: 700, nextXp: null, isMaxRank: true }
+    ];
+
+    boundaries.forEach(b => {
+        const r = ArcadeProfile.computeExplorerRank(profileWithXp(b.xp));
+        assert.strictEqual(r.xp, b.xp, `XP mismatch for ${b.xp}`);
+        assert.strictEqual(r.name, b.name, `Tier mismatch at XP ${b.xp}`);
+        assert.strictEqual(r.icon, b.icon, `Icon mismatch at XP ${b.xp}`);
+        assert.strictEqual(r.minXp, b.minXp, `minXp mismatch at XP ${b.xp}`);
+        assert.strictEqual(r.nextXp, b.nextXp, `nextXp mismatch at XP ${b.xp}`);
+        assert.strictEqual(r.isMaxRank, b.isMaxRank, `isMaxRank mismatch at XP ${b.xp}`);
+        if (b.isMaxRank) {
+            assert.strictEqual(r.progressPct, 100);
+        } else {
+            assert.ok(r.progressPct >= 0 && r.progressPct <= 100);
+        }
+    });
+
+    // Calling computeExplorerRank() without argument reads active profile
+    ArcadeProfile.switchUser('RankUser');
+    ArcadeProfile.recordSession({ gameId: 'plane', grade: '3', accuracy: 96, completed: true, attempts: 10 });
+    const activeRank = ArcadeProfile.computeExplorerRank();
+    assert.ok(activeRank.xp >= 32, 'Expected active profile XP from gold medal (30) + session (2) + badges');
+});
+
+test('Milestone badges: BADGE_CATALOG and recordSession unlock all_rounder, streak_7, mastery_8', () => {
+    const { ArcadeProfile } = createHarness();
+    const catalogIds = ArcadeProfile.BADGE_CATALOG.map(b => b.id);
+    assert.ok(catalogIds.includes('all_rounder'), 'BADGE_CATALOG must include all_rounder');
+    assert.ok(catalogIds.includes('streak_7'), 'BADGE_CATALOG must include streak_7');
+    assert.ok(catalogIds.includes('mastery_8'), 'BADGE_CATALOG must include mastery_8');
+    assert.ok(catalogIds.includes('daily_hero'), 'BADGE_CATALOG must include daily_hero');
+
+    // 1. all_rounder: requires valid runs in all 8 games (defeat / 0-attempt runs do not count)
+    ArcadeProfile.switchUser('AllRounder');
+    const all8Games = ['plane', 'dino', 'astro_math', 'word_quest', 'fraction_dash', 'science_explorer', 'life_math', 'castle_siege'];
+    for (let i = 0; i < 7; i++) {
+        const res = ArcadeProfile.recordSession({
+            gameId: all8Games[i],
+            accuracy: 60,
+            completed: true,
+            attempts: 5,
+            now: localDate(2026, 12, 1)
+        });
+        assert.ok(!res.profile.badges.includes('all_rounder'), `all_rounder should not unlock after ${i + 1} games`);
+    }
+    // 8th game with defeat (completed: false) -> must NOT unlock
+    const defeat8 = ArcadeProfile.recordSession({
+        gameId: all8Games[7],
+        accuracy: 100,
+        completed: false,
+        attempts: 5,
+        now: localDate(2026, 12, 1)
+    });
+    assert.ok(!defeat8.profile.badges.includes('all_rounder'), 'Defeat run on 8th game must not unlock all_rounder');
+    // 8th game with 0 attempts -> must NOT unlock
+    const zero8 = ArcadeProfile.recordSession({
+        gameId: all8Games[7],
+        accuracy: 100,
+        completed: true,
+        attempts: 0,
+        now: localDate(2026, 12, 1)
+    });
+    assert.ok(!zero8.profile.badges.includes('all_rounder'), 'Zero-attempt run on 8th game must not unlock all_rounder');
+    // 8th game valid run -> unlocks all_rounder
+    const valid8 = ArcadeProfile.recordSession({
+        gameId: all8Games[7],
+        accuracy: 65,
+        completed: true,
+        attempts: 5,
+        now: localDate(2026, 12, 1)
+    });
+    assert.ok(valid8.newlyUnlocked.includes('all_rounder'), 'Expected all_rounder in newlyUnlocked');
+    assert.ok(valid8.profile.badges.includes('all_rounder'));
+
+    // 2. streak_7: unlocks on 7-day play streak
+    ArcadeProfile.switchUser('StreakHero');
+    for (let d = 1; d <= 6; d++) {
+        const res = ArcadeProfile.recordSession({
+            gameId: 'plane',
+            accuracy: 80,
+            completed: true,
+            attempts: 5,
+            now: localDate(2026, 12, d)
+        });
+        assert.ok(!res.profile.badges.includes('streak_7'), `streak_7 should not unlock on day ${d}`);
+    }
+    const day7Res = ArcadeProfile.recordSession({
+        gameId: 'plane',
+        accuracy: 80,
+        completed: true,
+        attempts: 5,
+        now: localDate(2026, 12, 7)
+    });
+    assert.strictEqual(day7Res.profile.streak.count, 7);
+    assert.ok(day7Res.newlyUnlocked.includes('streak_7'), 'Expected streak_7 in newlyUnlocked on day 7');
+    assert.ok(day7Res.profile.badges.includes('streak_7'));
+
+    // 3. mastery_8: unlocks on 8+ earned grade mastery medals (upgrading same slot does not double-count)
+    ArcadeProfile.switchUser('MasteryHero');
+    const slots = [
+        ['plane', '3'], ['plane', '4'], ['plane', '5'],
+        ['dino', '3'], ['dino', '4'], ['dino', '5'],
+        ['astro_math', '3']
+    ];
+    slots.forEach(([g, gr]) => {
+        const res = ArcadeProfile.recordSession({
+            gameId: g,
+            grade: gr,
+            accuracy: 75,
+            completed: true,
+            attempts: 6,
+            now: localDate(2026, 12, 2)
+        });
+        assert.ok(!res.profile.badges.includes('mastery_8'));
+    });
+    // Upgrading plane grade 3 from bronze -> gold still leaves 7 distinct medals
+    const upgradeRes = ArcadeProfile.recordSession({
+        gameId: 'plane',
+        grade: '3',
+        accuracy: 98,
+        completed: true,
+        attempts: 6,
+        now: localDate(2026, 12, 2)
+    });
+    assert.ok(!upgradeRes.profile.badges.includes('mastery_8'), 'Upgrading existing medal slot must not trigger mastery_8');
+    // 8th distinct medal slot -> unlocks mastery_8
+    const eighthMedal = ArcadeProfile.recordSession({
+        gameId: 'astro_math',
+        grade: '4',
+        accuracy: 85,
+        completed: true,
+        attempts: 6,
+        now: localDate(2026, 12, 2)
+    });
+    assert.ok(eighthMedal.newlyUnlocked.includes('mastery_8'), 'Expected mastery_8 in newlyUnlocked on 8th medal');
+    assert.ok(eighthMedal.profile.badges.includes('mastery_8'));
+});
+
 console.log(`\ntest-profile OK: ${passed} tests passed.`);

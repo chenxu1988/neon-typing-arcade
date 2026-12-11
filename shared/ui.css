@@ -697,3 +697,79 @@
         justify-content: center;
     }
 }
+
+/* FEN-38 Explorer Rank Pill & XP Progress Bar */
+.arcade-rank-pill {
+    gap: 8px;
+    border-color: rgba(168, 85, 247, 0.6);
+    background: linear-gradient(90deg, rgba(168, 85, 247, 0.16), rgba(0, 240, 255, 0.12));
+    color: #e9d5ff;
+}
+
+.arcade-rank-pill .rank-label {
+    color: #fff;
+    font-weight: 800;
+}
+
+.arcade-rank-pill .rank-xp-text {
+    font-size: 0.76rem;
+    font-weight: 800;
+    color: var(--arcade-blue);
+    white-space: nowrap;
+}
+
+.arcade-xp-bar {
+    display: inline-block;
+    width: 68px;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    overflow: hidden;
+    vertical-align: middle;
+}
+
+.arcade-xp-bar.large {
+    display: block;
+    width: 100%;
+    height: 11px;
+    margin-top: 8px;
+}
+
+.arcade-xp-fill {
+    display: block;
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #a855f7, var(--arcade-blue), var(--arcade-yellow));
+    box-shadow: 0 0 8px rgba(0, 240, 255, 0.55);
+    transition: width 0.25s ease;
+}
+
+.report-rank-card {
+    margin: 14px 0 6px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, rgba(168, 85, 247, 0.14), rgba(0, 240, 255, 0.08));
+    border: 1px solid rgba(168, 85, 247, 0.45);
+}
+
+.report-rank-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.report-rank-name {
+    font-size: 1.05rem;
+    font-weight: 900;
+    color: #fff;
+}
+
+.report-rank-xp {
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: var(--arcade-blue);
+}
