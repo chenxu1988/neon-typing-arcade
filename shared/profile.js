@@ -346,27 +346,28 @@
     function updateStreak(profile, now = new Date()) {
         const today = getLocalDateKey(now);
         const last = profile.streak.lastPlayDate;
-        if (last === today) return [];
 
-        if (last) {
-            const gap = diffCalendarDays(last, today);
-            if (gap === 1) {
-                profile.streak.count = (profile.streak.count || 0) + 1;
-            } else if (gap === 2) {
-                const currentWeek = getISOWeekKey(now);
-                if (profile.streak.graceWeek !== currentWeek) {
+        if (last !== today) {
+            if (last) {
+                const gap = diffCalendarDays(last, today);
+                if (gap === 1) {
                     profile.streak.count = (profile.streak.count || 0) + 1;
-                    profile.streak.graceWeek = currentWeek;
+                } else if (gap === 2) {
+                    const currentWeek = getISOWeekKey(now);
+                    if (profile.streak.graceWeek !== currentWeek) {
+                        profile.streak.count = (profile.streak.count || 0) + 1;
+                        profile.streak.graceWeek = currentWeek;
+                    } else {
+                        profile.streak.count = 1;
+                    }
                 } else {
                     profile.streak.count = 1;
                 }
             } else {
                 profile.streak.count = 1;
             }
-        } else {
-            profile.streak.count = 1;
+            profile.streak.lastPlayDate = today;
         }
-        profile.streak.lastPlayDate = today;
 
         const unlocked = [];
         if (profile.streak.count >= 3 && unlockBadgeInProfile(profile, 'streak_3')) {
@@ -624,29 +625,30 @@
         { tier: 5, name: 'Arcade Legend', icon: '👑', minXp: 700, nextXp: null }
     ];
 
-    function computeExplorerRank(profileInput) {
-        const profile = (profileInput && typeof profileInput === 'object') ? profileInput : loadProfile();
-        let masteryXp = 0;
-        let masteryCount = 0;
-        const mastery = (profile.mastery && typeof profile.mastery === 'object') ? profile.mastery : {};
+    function summarizeMastery(profile) {
+        let xp = 0;
+        let count = 0;
+        const mastery = (profile && profile.mastery && typeof profile.mastery === 'object') ? profile.mastery : {};
         Object.values(mastery).forEach(gradeMap => {
             if (!gradeMap || typeof gradeMap !== 'object') return;
             Object.values(gradeMap).forEach(rank => {
                 const pts = MASTERY_XP[rank];
                 if (pts) {
-                    masteryXp += pts;
-                    masteryCount += 1;
+                    xp += pts;
+                    count += 1;
                 }
             });
         });
+        return { xp, count };
+    }
 
+    function computeExplorerRank(profileInput) {
+        const profile = (profileInput && typeof profileInput === 'object') ? profileInput : loadProfile();
+        const masterySummary = summarizeMastery(profile);
         const badgeCount = Array.isArray(profile.badges) ? profile.badges.length : 0;
-        const badgeXp = badgeCount * 15;
         const questsCompleted = Math.max(0, Number(profile.questsCompleted) || 0);
-        const questXp = questsCompleted * 10;
         const sessionsCount = Math.max(0, Number(profile.sessions && profile.sessions.count) || 0);
-        const sessionXp = sessionsCount * 2;
-        const xp = masteryXp + badgeXp + questXp + sessionXp;
+        const xp = masterySummary.xp + (badgeCount * 15) + (questsCompleted * 10) + (sessionsCount * 2);
 
         let rank = EXPLORER_RANKS[0];
         for (let i = EXPLORER_RANKS.length - 1; i >= 0; i--) {
@@ -657,11 +659,9 @@
         }
 
         const isMaxRank = rank.nextXp === null;
-        const xpInTier = xp - rank.minXp;
-        const tierSpan = isMaxRank ? 0 : (rank.nextXp - rank.minXp);
         const progressPct = isMaxRank
             ? 100
-            : Math.max(0, Math.min(100, Math.round((xpInTier / tierSpan) * 100)));
+            : Math.max(0, Math.min(100, Math.round(((xp - rank.minXp) / (rank.nextXp - rank.minXp)) * 100)));
         const nextRank = isMaxRank ? null : EXPLORER_RANKS[rank.tier] || null;
 
         return {
@@ -671,18 +671,9 @@
             icon: rank.icon,
             minXp: rank.minXp,
             nextXp: rank.nextXp,
-            xpInTier,
-            tierSpan,
             progressPct,
             isMaxRank,
-            nextRankName: nextRank ? nextRank.name : null,
-            breakdown: {
-                masteryXp,
-                masteryCount,
-                badgeXp,
-                questXp,
-                sessionXp
-            }
+            nextRankName: nextRank ? nextRank.name : null
         };
     }
 
@@ -701,25 +692,14 @@
         return m ? m[0] : null;
     }
 
-    function countEarnedMasteryMedals(profile) {
-        let count = 0;
-        const mastery = (profile && profile.mastery && typeof profile.mastery === 'object') ? profile.mastery : {};
-        Object.values(mastery).forEach(gradeMap => {
-            if (!gradeMap || typeof gradeMap !== 'object') return;
-            Object.values(gradeMap).forEach(rank => {
-                if (MASTERY_ORDER[rank]) count += 1;
-            });
-        });
-        return count;
+    function getValidPlays(gameEntry) {
+        if (!gameEntry || typeof gameEntry !== 'object') return 0;
+        return typeof gameEntry.validPlays === 'number' ? gameEntry.validPlays : (Number(gameEntry.plays) || 0);
     }
 
     function hasValidRunInAllGames(profile) {
         const games = (profile && profile.games && typeof profile.games === 'object') ? profile.games : {};
-        return ALL_GAME_IDS.every(id => {
-            const g = games[id];
-            if (!g || typeof g !== 'object') return false;
-            return typeof g.validPlays === 'number' ? g.validPlays > 0 : (Number(g.plays) || 0) > 0;
-        });
+        return ALL_GAME_IDS.every(id => getValidPlays(games[id]) > 0);
     }
 
     function recordSession(options = {}) {
@@ -755,10 +735,9 @@
         profile.stars += starsEarned;
 
         const prevGame = profile.games[gameId] || { plays: 0, validPlays: 0, bestScore: 0, bestWpm: 0, bestAcc: 0 };
-        const prevValidPlays = typeof prevGame.validPlays === 'number' ? prevGame.validPlays : (Number(prevGame.plays) || 0);
         profile.games[gameId] = {
             plays: (Number(prevGame.plays) || 0) + 1,
-            validPlays: prevValidPlays + (validRun ? 1 : 0),
+            validPlays: getValidPlays(prevGame) + (validRun ? 1 : 0),
             bestScore: Math.max(prevGame.bestScore || 0, score),
             bestWpm: Math.max(prevGame.bestWpm || 0, wpm),
             bestAcc: Math.max(prevGame.bestAcc || 0, hasAttempts ? effectiveAcc : 0)
@@ -784,7 +763,7 @@
         if (validRun && effectiveAcc >= 95 && unlockBadgeInProfile(profile, 'sharp_shooter')) newlyUnlocked.push('sharp_shooter');
         if (bossDefeated && hasAttempts && unlockBadgeInProfile(profile, 'boss_slayer')) newlyUnlocked.push('boss_slayer');
         if (validRun && hasValidRunInAllGames(profile) && unlockBadgeInProfile(profile, 'all_rounder')) newlyUnlocked.push('all_rounder');
-        if (validRun && countEarnedMasteryMedals(profile) >= 8 && unlockBadgeInProfile(profile, 'mastery_8')) newlyUnlocked.push('mastery_8');
+        if (validRun && summarizeMastery(profile).count >= 8 && unlockBadgeInProfile(profile, 'mastery_8')) newlyUnlocked.push('mastery_8');
 
         logMissedItems(profile, gameId, missedItems);
         store.users[activeUser] = normalizeProfile(profile);

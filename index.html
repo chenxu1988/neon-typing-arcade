@@ -512,6 +512,13 @@
 
     <script src="shared/profile.js"></script>
     <script>
+        function renderRankProgress(rank, { labelEl, xpEl, barEl, fillEl, xpText }) {
+            if (labelEl) labelEl.textContent = `${rank.icon} ${rank.name}`;
+            if (xpEl) xpEl.textContent = xpText;
+            if (fillEl) fillEl.style.width = `${rank.progressPct}%`;
+            if (barEl) barEl.setAttribute('aria-valuenow', String(rank.progressPct));
+        }
+
         function renderHub() {
             const activeUser = window.ArcadeProfile ? window.ArcadeProfile.getActiveUser() : 'Guest';
             const profile = window.ArcadeProfile ? window.ArcadeProfile.loadProfile() : { stars: 0, badges: [], streak: { count: 0 }, sessions: { count: 0 }, games: {}, missedLog: [] };
@@ -525,14 +532,13 @@
             if (window.ArcadeProfile && window.ArcadeProfile.computeExplorerRank) {
                 const rank = window.ArcadeProfile.computeExplorerRank(profile);
                 const rankPill = document.getElementById('hub-rank-pill');
-                const rankLabel = document.getElementById('hub-rank-label');
-                const rankXp = document.getElementById('hub-rank-xp');
-                const rankBar = document.getElementById('hub-rank-bar');
-                const rankFill = document.getElementById('hub-rank-bar-fill');
-                if (rankLabel) rankLabel.textContent = `${rank.icon} ${rank.name}`;
-                if (rankXp) rankXp.textContent = rank.isMaxRank ? `${rank.xp} XP · MAX` : `${rank.xp}/${rank.nextXp} XP`;
-                if (rankFill) rankFill.style.width = `${rank.progressPct}%`;
-                if (rankBar) rankBar.setAttribute('aria-valuenow', String(rank.progressPct));
+                renderRankProgress(rank, {
+                    labelEl: document.getElementById('hub-rank-label'),
+                    xpEl: document.getElementById('hub-rank-xp'),
+                    barEl: document.getElementById('hub-rank-bar'),
+                    fillEl: document.getElementById('hub-rank-bar-fill'),
+                    xpText: rank.isMaxRank ? `${rank.xp} XP · MAX` : `${rank.xp}/${rank.nextXp} XP`
+                });
                 if (rankPill) {
                     rankPill.title = rank.isMaxRank
                         ? `Explorer Rank: ${rank.name} (${rank.xp} XP — Top Tier!)`
@@ -912,18 +918,15 @@
 
             if (window.ArcadeProfile.computeExplorerRank) {
                 const rank = window.ArcadeProfile.computeExplorerRank(profile);
-                const repRankName = document.getElementById('rep-rank-name');
-                const repRankXp = document.getElementById('rep-rank-xp');
-                const repRankBar = document.getElementById('rep-rank-bar');
-                const repRankFill = document.getElementById('rep-rank-bar-fill');
-                if (repRankName) repRankName.textContent = `${rank.icon} ${rank.name}`;
-                if (repRankXp) {
-                    repRankXp.textContent = rank.isMaxRank
+                renderRankProgress(rank, {
+                    labelEl: document.getElementById('rep-rank-name'),
+                    xpEl: document.getElementById('rep-rank-xp'),
+                    barEl: document.getElementById('rep-rank-bar'),
+                    fillEl: document.getElementById('rep-rank-bar-fill'),
+                    xpText: rank.isMaxRank
                         ? `${rank.xp} XP · Max Rank Reached!`
-                        : `${rank.xp} / ${rank.nextXp} XP · Next: ${rank.nextRankName}`;
-                }
-                if (repRankFill) repRankFill.style.width = `${rank.progressPct}%`;
-                if (repRankBar) repRankBar.setAttribute('aria-valuenow', String(rank.progressPct));
+                        : `${rank.xp} / ${rank.nextXp} XP · Next: ${rank.nextRankName}`
+                });
             }
 
             const gamesSummary = document.getElementById('rep-games-summary');

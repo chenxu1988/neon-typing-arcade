@@ -664,6 +664,18 @@ test('Milestone badges: BADGE_CATALOG and recordSession unlock all_rounder, stre
     });
     assert.ok(eighthMedal.newlyUnlocked.includes('mastery_8'), 'Expected mastery_8 in newlyUnlocked on 8th medal');
     assert.ok(eighthMedal.profile.badges.includes('mastery_8'));
+
+    // 4. Export/import round-trip preserves validPlays, milestone badges, and Explorer Rank XP
+    const exported = ArcadeProfile.exportProfileJSON('AllRounder');
+    const hImport = createHarness();
+    const imp = hImport.ArcadeProfile.importProfileJSON(exported);
+    assert.strictEqual(imp.ok, true);
+    assert.ok(imp.profile.badges.includes('all_rounder'));
+    assert.strictEqual(imp.profile.games.castle_siege.validPlays, 1);
+    assert.strictEqual(
+        hImport.ArcadeProfile.computeExplorerRank(imp.profile).xp,
+        ArcadeProfile.computeExplorerRank(valid8.profile).xp
+    );
 });
 
 console.log(`\ntest-profile OK: ${passed} tests passed.`);
