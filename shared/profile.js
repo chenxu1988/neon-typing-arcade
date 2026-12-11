@@ -161,13 +161,15 @@
         };
     }
 
+    const DEFAULT_EQUIPPED = { avatar: null, plane: null, dino: null, explorer: null, pizza: null, astro: null, science: null, life: null, castle: null };
+
     function createDefaultProfile() {
         return {
             stars: 0,
             badges: [],
             unlocks: [],
             stickers: [],
-            equipped: { avatar: null, plane: null, dino: null, explorer: null, pizza: null, astro: null, science: null, life: null, castle: null },
+            equipped: { ...DEFAULT_EQUIPPED },
             streak: { count: 0, lastPlayDate: null, graceWeek: null },
             sessions: { count: 0, lastPlayedAt: null },
             questsCompleted: 0,
@@ -189,7 +191,7 @@
             sessions: { count: 0, lastPlayedAt: null, ...(parsed.sessions || {}) },
             questsCompleted: Math.max(0, Number(parsed.questsCompleted) || 0),
             dailyQuests: normalizeDailyQuests(parsed.dailyQuests),
-            equipped: { avatar: null, plane: null, dino: null, explorer: null, pizza: null, astro: null, science: null, life: null, castle: null, ...(parsed.equipped || {}) },
+            equipped: { ...DEFAULT_EQUIPPED, ...(parsed.equipped || {}) },
             games: parsed.games || {},
             gameData: (parsed.gameData && typeof parsed.gameData === 'object') ? parsed.gameData : {},
             mastery: (parsed.mastery && typeof parsed.mastery === 'object') ? parsed.mastery : {},

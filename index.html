@@ -1109,15 +1109,8 @@
                 btn.style.padding = '6px 12px';
                 btn.style.fontSize = '0.8rem';
 
-                if (equipped) {
-                    btn.innerText = 'Equipped ✓';
-                    btn.addEventListener('click', () => {
-                        window.ArcadeProfile.equipItem(item.category, item.id);
-                        renderHub();
-                        renderShopModal();
-                    });
-                } else if (owned) {
-                    btn.innerText = 'Equip';
+                if (equipped || owned) {
+                    btn.innerText = equipped ? 'Equipped ✓' : 'Equip';
                     btn.addEventListener('click', () => {
                         window.ArcadeProfile.equipItem(item.category, item.id);
                         renderHub();

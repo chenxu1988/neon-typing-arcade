@@ -775,12 +775,6 @@
 }
 
 /* FEN-39 Hub Profile Avatar & Collectible Sticker Album */
-.player-avatar-icon {
-    display: inline-block;
-    font-size: 1.05rem;
-    line-height: 1;
-}
-
 .sticker-album-summary {
     display: flex;
     align-items: center;
