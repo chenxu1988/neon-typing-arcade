@@ -48,6 +48,10 @@ function validateHtmlPaths(htmlFile) {
     while ((m = urlRe.exec(html)) !== null) {
         checkRelativePath(htmlFile, m[1]);
     }
+    const externalScriptRe = /<script\b[^>]*\bsrc=["']\s*(?:https?:)?\/\/[^"']+["'][^>]*>/gi;
+    while ((m = externalScriptRe.exec(html)) !== null) {
+        fail(`${path.relative(rootDir, htmlFile)}: external third-party script blocked (COPPA / zero-tracker rule): ${m[0]}`);
+    }
 }
 
 function validateCssPaths(cssFile) {
@@ -105,12 +109,35 @@ if (fs.existsSync(profTestPath)) {
     }
 }
 
-// 3. Static parity & path checks across root index.html and all games/<slug>/
+// 3. Static parity & path checks across root index.html, privacy.html, _headers, and all games/<slug>/
 const rootIndexPath = path.join(rootDir, 'index.html');
 validateHtmlPaths(rootIndexPath);
 const rootIndexHtml = fs.readFileSync(rootIndexPath, 'utf8');
 if (/\blocalStorage\b/.test(rootIndexHtml)) {
     fail('index.html: direct localStorage usage found (route through shared/profile.js)');
+}
+
+const privacyPath = path.join(rootDir, 'privacy.html');
+if (!fs.existsSync(privacyPath)) {
+    fail('privacy.html: missing root Privacy Notice page');
+} else {
+    validateHtmlPaths(privacyPath);
+    const privacyHtml = fs.readFileSync(privacyPath, 'utf8');
+    if (/\blocalStorage\b/.test(privacyHtml)) {
+        fail('privacy.html: direct localStorage usage found');
+    }
+}
+
+const headersPath = path.join(rootDir, '_headers');
+if (!fs.existsSync(headersPath)) {
+    fail('_headers: missing Cloudflare Pages HTTP headers file');
+} else {
+    const headersText = fs.readFileSync(headersPath, 'utf8');
+    for (const requiredHeader of ['X-Content-Type-Options', 'Referrer-Policy', 'Permissions-Policy', 'Content-Security-Policy']) {
+        if (!new RegExp(`^\\s*${requiredHeader}:`, 'mi').test(headersText)) {
+            fail(`_headers: missing required security header ${requiredHeader}`);
+        }
+    }
 }
 
 const legacyLocalStorageAllowlist = new Set();

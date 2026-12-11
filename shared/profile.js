@@ -162,14 +162,69 @@
     }
 
     const DEFAULT_EQUIPPED = { avatar: null, plane: null, dino: null, explorer: null, pizza: null, astro: null, science: null, life: null, castle: null };
+    const CORE_FREE_FEATURES = new Set([
+        'core_games',
+        'grade_3',
+        'grade_4',
+        'grade_5',
+        'local_profile',
+        'daily_quests',
+        'star_shop',
+        'sticker_album',
+        'smart_review',
+        'parent_report',
+        ...ALL_GAME_IDS
+    ]);
+
+    function generateProfileId() {
+        try {
+            if (global.crypto && typeof global.crypto.randomUUID === 'function') {
+                return global.crypto.randomUUID();
+            }
+        } catch {}
+        const hex = () => Math.floor((1 + Math.random()) * 0x10000).toString(16).slice(1);
+        return `${hex()}${hex()}-${hex()}-4${hex().slice(1)}-${((8 + Math.floor(Math.random() * 4)).toString(16))}${hex().slice(1)}-${hex()}${hex()}${hex()}`;
+    }
+
+    function normalizeClassCode(raw) {
+        if (raw === null || raw === undefined) return null;
+        const clean = String(raw).trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+        return clean.length === 6 ? clean : null;
+    }
+
+    function normalizeEntitlements(raw) {
+        if (Array.isArray(raw)) {
+            return Array.from(new Set(raw.filter(Boolean).map(String)));
+        }
+        if (raw && typeof raw === 'object') {
+            return Object.keys(raw).filter(k => Boolean(raw[k]));
+        }
+        return [];
+    }
+
+    function normalizeClearedMissed(raw) {
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+        const out = {};
+        Object.keys(raw).forEach(k => {
+            if (k && typeof raw[k] === 'string' && raw[k]) {
+                out[String(k).toLowerCase()] = raw[k];
+            }
+        });
+        return out;
+    }
 
     function createDefaultProfile() {
         return {
+            profileId: generateProfileId(),
+            classCode: null,
+            updatedAt: new Date().toISOString(),
             stars: 0,
             badges: [],
             unlocks: [],
             stickers: [],
+            entitlements: [],
             equipped: { ...DEFAULT_EQUIPPED },
+            settings: {},
             streak: { count: 0, lastPlayDate: null, graceWeek: null },
             sessions: { count: 0, lastPlayedAt: null },
             questsCompleted: 0,
@@ -177,29 +232,95 @@
             games: {},
             gameData: {},
             mastery: {},
-            missedLog: []
+            missedLog: [],
+            clearedMissed: {}
         };
     }
 
     function normalizeProfile(parsed) {
         const base = createDefaultProfile();
         if (!parsed || typeof parsed !== 'object') return base;
+        const profileId = (typeof parsed.profileId === 'string' && parsed.profileId.trim().length > 0)
+            ? parsed.profileId.trim()
+            : base.profileId;
+        const updatedAt = (typeof parsed.updatedAt === 'string' && parsed.updatedAt.trim().length > 0)
+            ? parsed.updatedAt.trim()
+            : ((parsed.sessions && typeof parsed.sessions.lastPlayedAt === 'string' && parsed.sessions.lastPlayedAt) || null);
         return {
             ...base,
             ...parsed,
+            profileId,
+            classCode: normalizeClassCode(parsed.classCode),
+            updatedAt,
             streak: { count: 0, lastPlayDate: null, graceWeek: null, ...(parsed.streak || {}) },
             sessions: { count: 0, lastPlayedAt: null, ...(parsed.sessions || {}) },
             questsCompleted: Math.max(0, Number(parsed.questsCompleted) || 0),
             dailyQuests: normalizeDailyQuests(parsed.dailyQuests),
             equipped: { ...DEFAULT_EQUIPPED, ...(parsed.equipped || {}) },
+            settings: (parsed.settings && typeof parsed.settings === 'object' && !Array.isArray(parsed.settings)) ? { ...parsed.settings } : {},
             games: parsed.games || {},
             gameData: (parsed.gameData && typeof parsed.gameData === 'object') ? parsed.gameData : {},
             mastery: (parsed.mastery && typeof parsed.mastery === 'object') ? parsed.mastery : {},
-            badges: Array.isArray(parsed.badges) ? parsed.badges : [],
-            unlocks: Array.isArray(parsed.unlocks) ? parsed.unlocks : [],
+            badges: Array.isArray(parsed.badges) ? Array.from(new Set(parsed.badges.filter(Boolean).map(String))) : [],
+            unlocks: Array.isArray(parsed.unlocks) ? Array.from(new Set(parsed.unlocks.filter(Boolean).map(String))) : [],
             stickers: Array.isArray(parsed.stickers) ? Array.from(new Set(parsed.stickers.filter(Boolean).map(String))) : [],
-            missedLog: Array.isArray(parsed.missedLog) ? parsed.missedLog : []
+            entitlements: normalizeEntitlements(parsed.entitlements),
+            missedLog: Array.isArray(parsed.missedLog) ? parsed.missedLog : [],
+            clearedMissed: normalizeClearedMissed(parsed.clearedMissed)
         };
+    }
+
+    const LocalOnlyAdapter = Object.freeze({
+        name: 'local-only',
+        pull() {
+            return Promise.resolve(null);
+        },
+        push() {
+            return Promise.resolve({ ok: true });
+        }
+    });
+
+    let activeStorageAdapter = LocalOnlyAdapter;
+
+    function isFileProtocol() {
+        try {
+            return Boolean(global.location && global.location.protocol === 'file:');
+        } catch {
+            return false;
+        }
+    }
+
+    function setStorageAdapter(adapter) {
+        if (adapter === null || adapter === undefined) {
+            activeStorageAdapter = LocalOnlyAdapter;
+            return activeStorageAdapter;
+        }
+        if (typeof adapter !== 'object' || typeof adapter.pull !== 'function' || typeof adapter.push !== 'function') {
+            throw new TypeError('ArcadeProfile.setStorageAdapter: adapter must provide pull(profileId) and push(profileId, snapshot) functions');
+        }
+        activeStorageAdapter = adapter;
+        return activeStorageAdapter;
+    }
+
+    function getStorageAdapter() {
+        return activeStorageAdapter;
+    }
+
+    function cloneSnapshot(profile) {
+        return JSON.parse(JSON.stringify(profile));
+    }
+
+    function scheduleAdapterPush(profile) {
+        if (!profile || !profile.profileId) return;
+        if (activeStorageAdapter === LocalOnlyAdapter || isFileProtocol()) return;
+        try {
+            const snapshot = cloneSnapshot(profile);
+            Promise.resolve()
+                .then(() => activeStorageAdapter.push(snapshot.profileId, snapshot))
+                .catch(() => {});
+        } catch {
+            // Never throw into synchronous game loops
+        }
     }
 
     function migrateLegacyGlobalKeys(store) {
@@ -282,7 +403,15 @@
                     const active = (store.activeUser && store.users[store.activeUser]) ? store.activeUser : (names[0] || 'Guest');
                     if (!store.users[active]) store.users[active] = createDefaultProfile();
                     const normalized = { activeUser: active, users: store.users };
-                    if (migrateLegacyGlobalKeys(normalized)) saveStore(normalized);
+                    let dirty = migrateLegacyGlobalKeys(normalized);
+                    Object.keys(normalized.users).forEach(u => {
+                        const rawUser = normalized.users[u];
+                        if (!rawUser || typeof rawUser !== 'object' || typeof rawUser.profileId !== 'string' || !rawUser.profileId.trim()) {
+                            normalized.users[u] = normalizeProfile(rawUser);
+                            dirty = true;
+                        }
+                    });
+                    if (dirty) saveStore(normalized);
                     return normalized;
                 }
             }
@@ -318,9 +447,12 @@
 
     function saveProfile(profile) {
         const store = loadStore();
-        store.users[store.activeUser] = normalizeProfile(profile);
+        const next = normalizeProfile(profile);
+        next.updatedAt = new Date().toISOString();
+        store.users[store.activeUser] = next;
         saveStore(store);
-        return store.users[store.activeUser];
+        scheduleAdapterPush(next);
+        return next;
     }
 
     function getActiveUser() {
@@ -603,13 +735,21 @@
         const targetPrefix = target.split(' — ')[0].trim();
         const profile = loadProfile();
         const before = profile.missedLog.length;
+        const now = new Date().toISOString();
+        const clearedKeys = [];
         profile.missedLog = (profile.missedLog || []).filter(entry => {
             if (!entry || entry.game !== gameId) return true;
             const eItem = String(entry.item || '').trim().toLowerCase();
             const eKey = String(entry.key || eItem.split(' — ')[0] || '').trim().toLowerCase();
-            return eItem !== target && eKey !== target && eKey !== targetPrefix;
+            const match = eItem === target || eKey === target || eKey === targetPrefix;
+            if (match) clearedKeys.push(`${gameId}::${eKey}`);
+            return !match;
         });
         if (profile.missedLog.length !== before) {
+            if (!profile.clearedMissed || typeof profile.clearedMissed !== 'object') {
+                profile.clearedMissed = {};
+            }
+            clearedKeys.forEach(k => { profile.clearedMissed[k] = now; });
             saveProfile(profile);
             return true;
         }
@@ -795,8 +935,11 @@
         if (validRun && summarizeMastery(profile).count >= 8 && unlockBadgeInProfile(profile, 'mastery_8')) newlyUnlocked.push('mastery_8');
 
         logMissedItems(profile, gameId, missedItems);
-        store.users[activeUser] = normalizeProfile(profile);
+        const saved = normalizeProfile(profile);
+        saved.updatedAt = new Date().toISOString();
+        store.users[activeUser] = saved;
         saveStore(store);
+        scheduleAdapterPush(saved);
 
         return {
             starsEarned,
@@ -919,6 +1062,248 @@
         return 1;
     }
 
+    function parseTimestamp(iso) {
+        if (!iso || typeof iso !== 'string') return 0;
+        const t = Date.parse(iso);
+        return Number.isNaN(t) ? 0 : t;
+    }
+
+    function maxIsoTimestamp(a, b) {
+        const ta = parseTimestamp(a);
+        const tb = parseTimestamp(b);
+        if (ta === 0 && tb === 0) return a || b || null;
+        return tb > ta ? b : a;
+    }
+
+    function unionStrings(a, b) {
+        const set = new Set();
+        (Array.isArray(a) ? a : []).forEach(v => { if (v) set.add(String(v)); });
+        (Array.isArray(b) ? b : []).forEach(v => { if (v) set.add(String(v)); });
+        return Array.from(set);
+    }
+
+    function mergeDailyQuests(localDQ, remoteDQ) {
+        const lDate = localDQ && localDQ.date ? String(localDQ.date) : null;
+        const rDate = remoteDQ && remoteDQ.date ? String(remoteDQ.date) : null;
+        if (lDate && rDate && lDate === rDate) {
+            const byId = new Map();
+            const order = [];
+            const addQuest = (q) => {
+                if (!q || !q.id) return;
+                const existing = byId.get(q.id);
+                if (existing) {
+                    existing.done = Boolean(existing.done || q.done);
+                } else {
+                    const copy = { ...q, targetGames: Array.isArray(q.targetGames) ? [...q.targetGames] : null, done: Boolean(q.done) };
+                    byId.set(q.id, copy);
+                    order.push(copy);
+                }
+            };
+            (localDQ.quests || []).forEach(addQuest);
+            (remoteDQ.quests || []).forEach(addQuest);
+            return {
+                date: lDate,
+                quests: order,
+                bonusClaimed: Boolean(localDQ.bonusClaimed || remoteDQ.bonusClaimed)
+            };
+        }
+        if (rDate && (!lDate || rDate > lDate)) {
+            return normalizeDailyQuests(remoteDQ);
+        }
+        return normalizeDailyQuests(localDQ);
+    }
+
+    function mergeProfiles(localInput, remoteInput) {
+        const local = normalizeProfile(localInput);
+        if (!remoteInput || typeof remoteInput !== 'object') return local;
+        const remote = normalizeProfile(remoteInput);
+
+        const localTs = parseTimestamp(local.updatedAt);
+        const remoteTs = parseTimestamp(remote.updatedAt);
+        const remoteIsNewer = remoteTs > localTs;
+
+        // Mastery: highest tier per (gameId, grade)
+        const mastery = {};
+        const masteryGames = new Set([...Object.keys(local.mastery || {}), ...Object.keys(remote.mastery || {})]);
+        masteryGames.forEach(g => {
+            const lm = (local.mastery && local.mastery[g]) || {};
+            const rm = (remote.mastery && remote.mastery[g]) || {};
+            const grades = new Set([...Object.keys(lm), ...Object.keys(rm)]);
+            mastery[g] = {};
+            grades.forEach(gr => {
+                const lr = lm[gr];
+                const rr = rm[gr];
+                const lo = MASTERY_ORDER[lr] || 0;
+                const ro = MASTERY_ORDER[rr] || 0;
+                if (lo > 0 || ro > 0) {
+                    mastery[g][gr] = ro > lo ? rr : lr;
+                }
+            });
+        });
+
+        // Games: max per metric
+        const games = {};
+        const gameKeys = new Set([...Object.keys(local.games || {}), ...Object.keys(remote.games || {})]);
+        gameKeys.forEach(g => {
+            const lg = (local.games && local.games[g]) || {};
+            const rg = (remote.games && remote.games[g]) || {};
+            games[g] = {
+                plays: Math.max(Number(lg.plays) || 0, Number(rg.plays) || 0),
+                validPlays: Math.max(getValidPlays(lg), getValidPlays(rg)),
+                bestScore: Math.max(Number(lg.bestScore) || 0, Number(rg.bestScore) || 0),
+                bestWpm: Math.max(Number(lg.bestWpm) || 0, Number(rg.bestWpm) || 0),
+                bestAcc: Math.max(Number(lg.bestAcc) || 0, Number(rg.bestAcc) || 0)
+            };
+        });
+
+        // GameData: merge per gameId, preferring newer snapshot on conflicts
+        const gameData = {};
+        const dataKeys = new Set([...Object.keys(local.gameData || {}), ...Object.keys(remote.gameData || {})]);
+        dataKeys.forEach(g => {
+            const ld = local.gameData && local.gameData[g];
+            const rd = remote.gameData && remote.gameData[g];
+            if (ld && rd && typeof ld === 'object' && typeof rd === 'object' && !Array.isArray(ld) && !Array.isArray(rd)) {
+                gameData[g] = remoteIsNewer ? { ...ld, ...rd } : { ...rd, ...ld };
+            } else {
+                gameData[g] = remoteIsNewer ? (rd !== undefined ? rd : ld) : (ld !== undefined ? ld : rd);
+            }
+        });
+
+        // Cleared missed timestamps: latest timestamp per key
+        const clearedMissed = { ...(local.clearedMissed || {}) };
+        Object.keys(remote.clearedMissed || {}).forEach(k => {
+            clearedMissed[k] = maxIsoTimestamp(clearedMissed[k], remote.clearedMissed[k]);
+        });
+
+        // MissedLog: union by game::key, max count, newer lastSeen, omit if explicitly cleared more recently
+        const missedMap = new Map();
+        const ingestMissed = (list) => {
+            (Array.isArray(list) ? list : []).forEach(entry => {
+                if (!entry || !entry.item || !entry.game) return;
+                const normKey = String(entry.key || String(entry.item).split(' — ')[0] || '').trim();
+                if (!normKey) return;
+                const mapKey = `${entry.game}::${normKey.toLowerCase()}`;
+                const prev = missedMap.get(mapKey);
+                if (!prev) {
+                    missedMap.set(mapKey, { ...entry, key: normKey, count: Math.max(1, Number(entry.count) || 1) });
+                } else {
+                    const newerLastSeen = maxIsoTimestamp(prev.lastSeen, entry.lastSeen);
+                    const nextItem = (String(entry.item).includes(' — ') && !String(prev.item).includes(' — ')) ? entry.item : prev.item;
+                    missedMap.set(mapKey, {
+                        ...prev,
+                        item: nextItem,
+                        answer: prev.answer || entry.answer || '',
+                        count: Math.max(prev.count, Math.max(1, Number(entry.count) || 1)),
+                        lastSeen: newerLastSeen
+                    });
+                }
+            });
+        };
+        ingestMissed(local.missedLog);
+        ingestMissed(remote.missedLog);
+
+        const missedLog = Array.from(missedMap.entries())
+            .filter(([mapKey, entry]) => {
+                const clearedAt = clearedMissed[mapKey];
+                if (!clearedAt) return true;
+                return parseTimestamp(entry.lastSeen) >= parseTimestamp(clearedAt);
+            })
+            .map(([, entry]) => entry)
+            .sort((a, b) => b.count - a.count)
+            .slice(0, 50);
+
+        const lastPlayDate = (local.streak.lastPlayDate && remote.streak.lastPlayDate)
+            ? (remote.streak.lastPlayDate > local.streak.lastPlayDate ? remote.streak.lastPlayDate : local.streak.lastPlayDate)
+            : (local.streak.lastPlayDate || remote.streak.lastPlayDate || null);
+
+        const graceWeek = (local.streak.graceWeek && remote.streak.graceWeek)
+            ? (remote.streak.graceWeek > local.streak.graceWeek ? remote.streak.graceWeek : local.streak.graceWeek)
+            : (local.streak.graceWeek || remote.streak.graceWeek || null);
+
+        const newerClassCode = remoteIsNewer ? (remote.classCode || local.classCode) : (local.classCode || remote.classCode);
+
+        return normalizeProfile({
+            profileId: local.profileId || remote.profileId,
+            classCode: newerClassCode,
+            updatedAt: maxIsoTimestamp(local.updatedAt, remote.updatedAt),
+            stars: Math.max(Number(local.stars) || 0, Number(remote.stars) || 0),
+            badges: unionStrings(local.badges, remote.badges),
+            unlocks: unionStrings(local.unlocks, remote.unlocks),
+            stickers: unionStrings(local.stickers, remote.stickers),
+            entitlements: unionStrings(local.entitlements, remote.entitlements),
+            equipped: remoteIsNewer ? { ...DEFAULT_EQUIPPED, ...remote.equipped } : { ...DEFAULT_EQUIPPED, ...local.equipped },
+            settings: remoteIsNewer ? { ...local.settings, ...remote.settings } : { ...remote.settings, ...local.settings },
+            streak: {
+                count: Math.max(Number(local.streak.count) || 0, Number(remote.streak.count) || 0),
+                lastPlayDate,
+                graceWeek
+            },
+            sessions: {
+                count: Math.max(Number(local.sessions.count) || 0, Number(remote.sessions.count) || 0),
+                lastPlayedAt: maxIsoTimestamp(local.sessions.lastPlayedAt, remote.sessions.lastPlayedAt)
+            },
+            questsCompleted: Math.max(Number(local.questsCompleted) || 0, Number(remote.questsCompleted) || 0),
+            dailyQuests: mergeDailyQuests(local.dailyQuests, remote.dailyQuests),
+            games,
+            gameData,
+            mastery,
+            missedLog,
+            clearedMissed
+        });
+    }
+
+    function syncProfile(userName = null) {
+        const store = loadStore();
+        const targetUser = (userName && store.users[userName]) ? userName : store.activeUser;
+        const localProfile = normalizeProfile(store.users[targetUser]);
+
+        if (isFileProtocol()) {
+            return Promise.resolve({ ok: true, skipped: true, reason: 'file-protocol', profile: localProfile });
+        }
+        if (activeStorageAdapter === LocalOnlyAdapter) {
+            return Promise.resolve({ ok: true, skipped: true, reason: 'local-only', profile: localProfile });
+        }
+
+        return Promise.resolve()
+            .then(() => activeStorageAdapter.pull(localProfile.profileId))
+            .then((remote) => {
+                const hasRemote = Boolean(remote && typeof remote === 'object');
+                const merged = hasRemote ? mergeProfiles(localProfile, remote) : localProfile;
+                const latestStore = loadStore();
+                latestStore.users[targetUser] = merged;
+                saveStore(latestStore);
+                return Promise.resolve(activeStorageAdapter.push(merged.profileId, cloneSnapshot(merged)))
+                    .then((pushResult) => ({
+                        ok: true,
+                        skipped: false,
+                        merged: hasRemote,
+                        profile: merged,
+                        pushResult
+                    }));
+            })
+            .catch((err) => ({
+                ok: false,
+                error: err && err.message ? err.message : String(err),
+                profile: localProfile
+            }));
+    }
+
+    function hasEntitlement(featureKey, profileInput = null) {
+        const key = String(featureKey || '').trim();
+        if (!key) return false;
+        if (CORE_FREE_FEATURES.has(key) || key.startsWith('core_')) return true;
+        const profile = (profileInput && typeof profileInput === 'object') ? normalizeProfile(profileInput) : loadProfile();
+        if (Array.isArray(profile.entitlements) && (profile.entitlements.includes(key) || profile.entitlements.includes('*'))) {
+            return true;
+        }
+        if (activeStorageAdapter && typeof activeStorageAdapter.hasEntitlement === 'function') {
+            try {
+                if (activeStorageAdapter.hasEntitlement(key, profile)) return true;
+            } catch {}
+        }
+        return false;
+    }
+
     function resetProfile() {
         const fresh = createDefaultProfile();
         saveProfile(fresh);
@@ -931,6 +1316,7 @@
         STICKER_CATALOG,
         SMART_REVIEW_GAMES,
         EXPLORER_RANKS,
+        LocalOnlyAdapter,
         loadProfile,
         saveProfile,
         getActiveUser,
@@ -938,6 +1324,11 @@
         switchUser,
         exportProfileJSON,
         importProfileJSON,
+        setStorageAdapter,
+        getStorageAdapter,
+        syncProfile,
+        mergeProfiles,
+        hasEntitlement,
         recordSession,
         getDailyQuests,
         getStreakGraceStatus,
@@ -962,4 +1353,52 @@
         getMasteryRanks,
         resetProfile
     };
+
+    const RESERVED_DB_KEYS = new Set(['ensureBank', 'setBankLoader', 'getBankLoader']);
+    let customBankLoader = null;
+
+    global.ArcadeDB = global.ArcadeDB || {};
+    if (typeof global.ArcadeDB.setBankLoader !== 'function') {
+        global.ArcadeDB.setBankLoader = function setBankLoader(fn) {
+            if (fn === null || fn === undefined) {
+                customBankLoader = null;
+                return null;
+            }
+            if (typeof fn !== 'function') {
+                throw new TypeError('ArcadeDB.setBankLoader: loader must be a function or null');
+            }
+            customBankLoader = fn;
+            return customBankLoader;
+        };
+    }
+    if (typeof global.ArcadeDB.getBankLoader !== 'function') {
+        global.ArcadeDB.getBankLoader = function getBankLoader() {
+            return customBankLoader;
+        };
+    }
+    if (typeof global.ArcadeDB.ensureBank !== 'function') {
+        global.ArcadeDB.ensureBank = function ensureBank(bankName, options = {}) {
+            const name = typeof bankName === 'string' ? bankName.trim() : '';
+            if (!name || RESERVED_DB_KEYS.has(name)) {
+                return Promise.reject(new Error(`ArcadeDB.ensureBank: invalid bank name "${bankName}"`));
+            }
+            const db = global.ArcadeDB || {};
+            const forceReload = Boolean(options && options.force);
+            if (!forceReload && Object.prototype.hasOwnProperty.call(db, name) && db[name] !== undefined && db[name] !== null) {
+                return Promise.resolve(db[name]);
+            }
+            if (typeof customBankLoader !== 'function') {
+                return Promise.reject(new Error(`ArcadeDB.ensureBank: curriculum bank "${name}" is not loaded and no remote bank loader is configured`));
+            }
+            return Promise.resolve()
+                .then(() => customBankLoader(name, options))
+                .then((loaded) => {
+                    if (loaded === undefined || loaded === null) {
+                        throw new Error(`ArcadeDB.ensureBank: bank loader returned empty result for "${name}"`);
+                    }
+                    db[name] = loaded;
+                    return loaded;
+                });
+        };
+    }
 })(typeof window !== 'undefined' ? window : globalThis);

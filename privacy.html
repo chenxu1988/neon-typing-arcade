@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Privacy Notice — LAUSD Grade 3+ Arcade</title>
+    <link rel="stylesheet" href="shared/ui.css">
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: radial-gradient(circle at top, #171042 0%, var(--arcade-bg) 70%);
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 28px 18px 48px;
+        }
+        .privacy-container {
+            width: min(820px, 100%);
+            background: var(--arcade-card);
+            border: 2px solid rgba(0, 240, 255, 0.35);
+            border-radius: 18px;
+            padding: 28px 26px;
+            box-shadow: 0 0 28px rgba(0, 240, 255, 0.14);
+        }
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--arcade-blue);
+            text-decoration: none;
+            font-weight: 800;
+            font-size: 0.92rem;
+            margin-bottom: 16px;
+        }
+        .back-link:hover { text-decoration: underline; }
+        h1 {
+            margin: 0 0 8px;
+            font-size: clamp(1.6rem, 4vw, 2.2rem);
+            color: var(--arcade-blue);
+            letter-spacing: 1px;
+        }
+        .subtitle {
+            margin: 0 0 22px;
+            color: var(--arcade-muted);
+            font-size: 0.96rem;
+            line-height: 1.5;
+        }
+        .badge-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 22px;
+        }
+        .safety-pill {
+            font-size: 0.8rem;
+            font-weight: 800;
+            padding: 5px 12px;
+            border-radius: 999px;
+            background: rgba(0, 240, 255, 0.12);
+            border: 1px solid rgba(0, 240, 255, 0.45);
+            color: #d6f9ff;
+        }
+        h2 {
+            margin: 22px 0 8px;
+            font-size: 1.15rem;
+            color: var(--arcade-yellow);
+            letter-spacing: 0.5px;
+        }
+        p, li {
+            color: #d7d4ee;
+            font-size: 0.95rem;
+            line-height: 1.65;
+        }
+        ul {
+            margin: 6px 0 12px;
+            padding-left: 20px;
+        }
+        li { margin-bottom: 6px; }
+        .adult-box {
+            margin-top: 24px;
+            padding: 16px 18px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 235, 59, 0.3);
+        }
+        .adult-box h2 { margin-top: 0; }
+        .meta-foot {
+            margin-top: 24px;
+            padding-top: 14px;
+            border-top: 1px solid rgba(255, 255, 255, 0.12);
+            color: var(--arcade-muted);
+            font-size: 0.85rem;
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+    </style>
+</head>
+<body>
+    <main class="privacy-container">
+        <a class="back-link" href="index.html">← Back to Arcade Hub</a>
+        <h1>🔒 Privacy Notice &amp; Classroom Safety</h1>
+        <p class="subtitle">
+            LAUSD Grade 3+ Arcade is built for elementary classrooms and families: zero student personal information, zero ads, zero third-party trackers, and 100% free core learning games.
+        </p>
+
+        <div class="badge-row">
+            <span class="safety-pill">Zero Student PII</span>
+            <span class="safety-pill">100% Ad-Free</span>
+            <span class="safety-pill">Zero Trackers</span>
+            <span class="safety-pill">Local-Only Storage</span>
+            <span class="safety-pill">Offline &amp; file:// Safe</span>
+        </div>
+
+        <h2>1. Zero Student Personal Information (PII)</h2>
+        <ul>
+            <li>Students never create accounts, enter email addresses, set passwords, or submit real names.</li>
+            <li>Optional local profile nicknames (such as "Guest" or "Alex") are stored strictly on the student's device alongside a random, opaque <code>profileId</code> that contains no personal information.</li>
+            <li>No camera, microphone, or geolocation permissions are requested or used.</li>
+        </ul>
+
+        <h2>2. Local-Only Browser Storage (Phase 1)</h2>
+        <ul>
+            <li>All gameplay progress — stars, mastery medals, badges, stickers, daily quests, and missed-item review lists — is stored exclusively in the device's local browser storage.</li>
+            <li>Phase 1 makes zero background network requests for student data and works identically offline or over the local <code>file://</code> protocol.</li>
+            <li>Parents and teachers can export or import a local <code>.json</code> backup at any time from the Player Switcher, or clear all data immediately using <strong>Reset Progress</strong> in the Parent &amp; Teacher Progress Report.</li>
+        </ul>
+
+        <h2>3. 100% Ad-Free &amp; Zero Third-Party Trackers</h2>
+        <ul>
+            <li>This site contains zero advertisements, zero sponsored links, zero analytics scripts, and zero third-party tracking cookies.</li>
+            <li>All curriculum banks, game scripts, styles, and media are served as first-party static files protected by strict HTTP security headers.</li>
+        </ul>
+
+        <section id="adult-updates" class="adult-box">
+            <h2>4. COPPA-Aligned Future Design (Parents &amp; Teachers Only)</h2>
+            <p>
+                All 8 core arcade games, Grade 3–5 curriculum banks, and local progress tracking are <strong>100% free forever</strong> with zero kid-facing upsells or purchase prompts.
+            </p>
+            <p>
+                Any future optional multi-device cloud sync or Family/Classroom features will remain strictly adult-owned and adult-gated, linked only via opaque profile tokens or 6-character classroom codes — never student emails or student PII.
+            </p>
+        </section>
+
+        <div class="meta-foot">
+            <span>LAUSD Grade 3+ Educational Arcade — Phase 1 Static Edition</span>
+            <a class="back-link" style="margin:0;" href="index.html">Return to Games →</a>
+        </div>
+    </main>
+</body>
+</html>

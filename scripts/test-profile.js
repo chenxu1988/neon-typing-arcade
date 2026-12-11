@@ -8,7 +8,7 @@ const vm = require('vm');
 const profileScriptPath = path.join(__dirname, '..', 'shared', 'profile.js');
 const profileSource = fs.readFileSync(profileScriptPath, 'utf8');
 
-function createHarness() {
+function createHarness(options = {}) {
     const store = new Map();
     const localStorage = {
         getItem(k) { return store.has(k) ? store.get(k) : null; },
@@ -18,8 +18,9 @@ function createHarness() {
     };
     const sandbox = {
         localStorage,
-        location: { search: '' },
+        location: { search: '', protocol: options.protocol || 'https:' },
         URLSearchParams,
+        Promise,
         Date,
         Math,
         Number,
@@ -30,6 +31,8 @@ function createHarness() {
         Map,
         Set,
         JSON,
+        Error,
+        TypeError,
         console
     };
     sandbox.window = sandbox;
@@ -38,6 +41,7 @@ function createHarness() {
     vm.runInContext(profileSource, sandbox, { filename: 'shared/profile.js' });
     return {
         ArcadeProfile: sandbox.ArcadeProfile,
+        ArcadeDB: sandbox.ArcadeDB,
         localStorage
     };
 }
@@ -52,11 +56,9 @@ function pickGameForQuest(quest) {
     return 'science_explorer';
 }
 
-let passed = 0;
+const tests = [];
 function test(name, fn) {
-    fn();
-    passed++;
-    console.log(`PASS: ${name}`);
+    tests.push({ name, fn });
 }
 
 test('Deterministic 3-slot Daily Quests per user and local day', () => {
@@ -857,4 +859,324 @@ test('Legacy profile normalization preserves all existing data and JSON export/i
     );
 });
 
-console.log(`\ntest-profile OK: ${passed} tests passed.`);
+test('Profile identity metadata: opaque profileId, classCode, updatedAt, legacy normalization, and JSON round-trip', () => {
+    const h = createHarness();
+    h.ArcadeProfile.switchUser('SyncKid');
+    const p1 = h.ArcadeProfile.loadProfile();
+    assert.ok(typeof p1.profileId === 'string' && p1.profileId.length >= 16, 'Expected opaque profileId');
+    assert.ok(!p1.profileId.toLowerCase().includes('synckid'), 'profileId must not contain student name');
+    assert.strictEqual(p1.classCode, null);
+    assert.ok(typeof p1.updatedAt === 'string' && !Number.isNaN(Date.parse(p1.updatedAt)), 'Expected ISO updatedAt');
+
+    // Repeated loads return the same stable profileId
+    const p1Again = h.ArcadeProfile.loadProfile();
+    assert.strictEqual(p1Again.profileId, p1.profileId);
+
+    // Legacy profile without profileId/classCode/updatedAt gains a stable opaque profileId on load
+    const hLegacy = createHarness();
+    hLegacy.localStorage.setItem('arcadeProfiles', JSON.stringify({
+        activeUser: 'LegacyUser',
+        users: {
+            LegacyUser: {
+                stars: 5,
+                badges: ['first_flight'],
+                sessions: { count: 2, lastPlayedAt: '2026-11-15T10:00:00.000Z' }
+            }
+        }
+    }));
+    const leg1 = hLegacy.ArcadeProfile.loadProfile();
+    const leg2 = hLegacy.ArcadeProfile.loadProfile();
+    assert.ok(typeof leg1.profileId === 'string' && leg1.profileId.length >= 16);
+    assert.strictEqual(leg1.profileId, leg2.profileId, 'Legacy profileId must persist stably');
+    assert.strictEqual(leg1.classCode, null);
+    assert.strictEqual(leg1.updatedAt, '2026-11-15T10:00:00.000Z');
+    assert.strictEqual(leg1.stars, 5);
+
+    // Updating classCode and exporting/importing preserves profileId, classCode, and updatedAt
+    const updated = h.ArcadeProfile.saveProfile({ ...p1, classCode: 'ab12cd' });
+    assert.strictEqual(updated.classCode, 'AB12CD');
+    assert.strictEqual(updated.profileId, p1.profileId);
+    assert.ok(Date.parse(updated.updatedAt) >= Date.parse(p1.updatedAt));
+
+    const exported = h.ArcadeProfile.exportProfileJSON('SyncKid');
+    const hImp = createHarness();
+    const res = hImp.ArcadeProfile.importProfileJSON(exported);
+    assert.strictEqual(res.ok, true);
+    assert.strictEqual(res.profile.profileId, updated.profileId);
+    assert.strictEqual(res.profile.classCode, 'AB12CD');
+    assert.strictEqual(res.profile.updatedAt, updated.updatedAt);
+});
+
+test('StorageAdapter: default LocalOnlyAdapter, file:// safety, and custom async pull/merge/push sync', async () => {
+    // 1. Default adapter is local-only no-op
+    const hDefault = createHarness();
+    const adapter = hDefault.ArcadeProfile.getStorageAdapter();
+    assert.strictEqual(adapter.name, 'local-only');
+    assert.strictEqual(await adapter.pull('any-id'), null);
+    const defaultPush = await adapter.push('any-id', {});
+    assert.strictEqual(defaultPush.ok, true);
+
+    const localSync = await hDefault.ArcadeProfile.syncProfile();
+    assert.strictEqual(localSync.ok, true);
+    assert.strictEqual(localSync.skipped, true);
+
+    // 2. Under file:// protocol, custom remote adapter is skipped automatically
+    const hFile = createHarness({ protocol: 'file:' });
+    let filePulls = 0;
+    let filePushes = 0;
+    hFile.ArcadeProfile.setStorageAdapter({
+        name: 'mock-cloud',
+        pull: async () => { filePulls++; return null; },
+        push: async () => { filePushes++; return { ok: true }; }
+    });
+    hFile.ArcadeProfile.awardStars(5);
+    const fileSync = await hFile.ArcadeProfile.syncProfile();
+    assert.strictEqual(fileSync.ok, true);
+    assert.strictEqual(fileSync.skipped, true);
+    assert.strictEqual(filePulls, 0, 'file:// must never call remote pull');
+    assert.strictEqual(filePushes, 0, 'file:// must never call remote push');
+
+    // 3. Under https:, custom async adapter syncs monotonically and receives best-effort push on mutation
+    const hCloud = createHarness({ protocol: 'https:' });
+    hCloud.ArcadeProfile.switchUser('CloudKid');
+    hCloud.ArcadeProfile.recordSession({
+        gameId: 'plane',
+        grade: '3',
+        accuracy: 88,
+        score: 1200,
+        completed: true,
+        attempts: 10,
+        now: localDate(2026, 12, 10)
+    });
+    const localBefore = hCloud.ArcadeProfile.loadProfile();
+
+    const pushes = [];
+    const remoteSnapshot = {
+        profileId: localBefore.profileId,
+        classCode: 'RM402A',
+        updatedAt: '2026-12-11T15:00:00.000Z',
+        stars: localBefore.stars + 10,
+        badges: ['math_whiz'],
+        unlocks: ['plane_emerald'],
+        stickers: ['stk_la_bear'],
+        mastery: { plane: { '3': 'gold' }, astro_math: { '4': 'silver' } },
+        games: { plane: { plays: 5, validPlays: 4, bestScore: 2500, bestWpm: 45, bestAcc: 97 } }
+    };
+
+    hCloud.ArcadeProfile.setStorageAdapter({
+        name: 'mock-d1',
+        pull: async (pid) => (pid === localBefore.profileId ? remoteSnapshot : null),
+        push: async (pid, snap) => {
+            pushes.push({ pid, snap });
+            return { ok: true, updatedAt: snap.updatedAt };
+        }
+    });
+
+    const syncRes = await hCloud.ArcadeProfile.syncProfile('CloudKid');
+    assert.strictEqual(syncRes.ok, true);
+    assert.strictEqual(syncRes.merged, true);
+    assert.strictEqual(syncRes.profile.stars, localBefore.stars + 10);
+    assert.strictEqual(syncRes.profile.classCode, 'RM402A');
+    assert.strictEqual(syncRes.profile.mastery.plane['3'], 'gold');
+    assert.strictEqual(syncRes.profile.mastery.astro_math['4'], 'silver');
+    assert.ok(syncRes.profile.badges.includes('math_whiz'));
+    assert.ok(syncRes.profile.unlocks.includes('plane_emerald'));
+    assert.ok(syncRes.profile.stickers.includes('stk_la_bear'));
+    assert.strictEqual(syncRes.profile.games.plane.bestScore, 2500);
+    assert.strictEqual(pushes.length, 1);
+    assert.strictEqual(pushes[0].pid, localBefore.profileId);
+
+    // Cached local profile reflects merged state synchronously
+    const cached = hCloud.ArcadeProfile.loadProfile();
+    assert.strictEqual(cached.mastery.plane['3'], 'gold');
+    assert.strictEqual(cached.stars, localBefore.stars + 10);
+
+    // Synchronous mutation triggers best-effort async push without throwing
+    hCloud.ArcadeProfile.awardStars(3);
+    await new Promise((r) => setImmediate(r));
+    assert.strictEqual(pushes.length, 2);
+    assert.strictEqual(pushes[1].snap.stars, localBefore.stars + 13);
+});
+
+test('mergeProfiles: monotonic medals, set unions, max stats, daily quests, equipped/settings, and missedLog clears', () => {
+    const { ArcadeProfile } = createHarness();
+
+    const local = {
+        profileId: 'prof-1234567890abcdef',
+        classCode: null,
+        updatedAt: '2026-12-10T10:00:00.000Z',
+        stars: 20,
+        badges: ['first_flight', 'sharp_shooter'],
+        unlocks: ['plane_gold'],
+        stickers: ['stk_la_bear'],
+        equipped: { plane: 'plane_gold', avatar: 'avatar_robot' },
+        settings: { sound: true, grade: '4' },
+        streak: { count: 4, lastPlayDate: '2026-12-10', graceWeek: '2026-W50' },
+        sessions: { count: 12, lastPlayedAt: '2026-12-10T10:00:00.000Z' },
+        questsCompleted: 6,
+        dailyQuests: {
+            date: '2026-12-10',
+            bonusClaimed: false,
+            quests: [
+                { id: 'ela_plane', slot: 0, done: true, reward: 2 },
+                { id: 'math_astro', slot: 1, done: false, reward: 2 },
+                { id: 'stem_science', slot: 2, done: false, reward: 2 }
+            ]
+        },
+        games: {
+            plane: { plays: 5, validPlays: 4, bestScore: 3000, bestWpm: 42, bestAcc: 92 },
+            dino: { plays: 2, validPlays: 2, bestScore: 500, bestWpm: 30, bestAcc: 88 }
+        },
+        mastery: {
+            plane: { '3': 'gold', '4': 'bronze' },
+            dino: { '3': 'silver' }
+        },
+        missedLog: [
+            { item: 'rhythm', key: 'rhythm', answer: '', game: 'plane', count: 2, lastSeen: '2026-12-10T09:00:00.000Z' },
+            { item: 'colonel', key: 'colonel', answer: '', game: 'plane', count: 1, lastSeen: '2026-12-10T09:00:00.000Z' }
+        ],
+        clearedMissed: {
+            'plane::colonel': '2026-12-10T11:00:00.000Z'
+        }
+    };
+
+    const remote = {
+        profileId: 'prof-1234567890abcdef',
+        classCode: 'LAUSD3',
+        updatedAt: '2026-12-10T12:00:00.000Z',
+        stars: 15,
+        badges: ['math_whiz', 'first_flight'],
+        unlocks: ['dino_crown'],
+        stickers: ['stk_redwood'],
+        equipped: { plane: 'plane_emerald', avatar: 'avatar_dragon' },
+        settings: { sound: false, grade: '5' },
+        streak: { count: 6, lastPlayDate: '2026-12-10', graceWeek: null },
+        sessions: { count: 15, lastPlayedAt: '2026-12-10T12:00:00.000Z' },
+        questsCompleted: 9,
+        dailyQuests: {
+            date: '2026-12-10',
+            bonusClaimed: true,
+            quests: [
+                { id: 'ela_plane', slot: 0, done: false, reward: 2 },
+                { id: 'math_astro', slot: 1, done: true, reward: 2 },
+                { id: 'stem_science', slot: 2, done: true, reward: 2 }
+            ]
+        },
+        games: {
+            plane: { plays: 8, validPlays: 6, bestScore: 2200, bestWpm: 50, bestAcc: 96 },
+            astro_math: { plays: 3, validPlays: 3, bestScore: 1800, bestWpm: 0, bestAcc: 95 }
+        },
+        mastery: {
+            plane: { '3': 'bronze', '4': 'silver' },
+            astro_math: { '4': 'gold' }
+        },
+        missedLog: [
+            { item: 'rhythm', key: 'rhythm', answer: '', game: 'plane', count: 4, lastSeen: '2026-12-10T11:30:00.000Z' },
+            { item: 'colonel', key: 'colonel', answer: '', game: 'plane', count: 3, lastSeen: '2026-12-10T08:00:00.000Z' },
+            { item: 'vivid — bright', key: 'vivid', answer: 'bright', game: 'word_quest', count: 1, lastSeen: '2026-12-10T11:45:00.000Z' }
+        ]
+    };
+
+    const merged = ArcadeProfile.mergeProfiles(local, remote);
+    assert.strictEqual(merged.profileId, 'prof-1234567890abcdef');
+    assert.strictEqual(merged.classCode, 'LAUSD3');
+    assert.strictEqual(merged.updatedAt, '2026-12-10T12:00:00.000Z');
+    assert.strictEqual(merged.stars, 20);
+    assert.strictEqual(merged.questsCompleted, 9);
+    assert.strictEqual(merged.sessions.count, 15);
+    assert.strictEqual(merged.streak.count, 6);
+
+    // Mastery keeps highest tier (Gold > Silver > Bronze)
+    assert.strictEqual(merged.mastery.plane['3'], 'gold');
+    assert.strictEqual(merged.mastery.plane['4'], 'silver');
+    assert.strictEqual(merged.mastery.dino['3'], 'silver');
+    assert.strictEqual(merged.mastery.astro_math['4'], 'gold');
+
+    // Set unions
+    assert.deepStrictEqual(Array.from(merged.badges).sort(), ['first_flight', 'math_whiz', 'sharp_shooter']);
+    assert.deepStrictEqual(Array.from(merged.unlocks).sort(), ['dino_crown', 'plane_gold']);
+    assert.deepStrictEqual(Array.from(merged.stickers).sort(), ['stk_la_bear', 'stk_redwood']);
+
+    // Game bests take max
+    assert.strictEqual(merged.games.plane.plays, 8);
+    assert.strictEqual(merged.games.plane.bestScore, 3000);
+    assert.strictEqual(merged.games.plane.bestWpm, 50);
+    assert.strictEqual(merged.games.plane.bestAcc, 96);
+    assert.strictEqual(merged.games.dino.bestScore, 500);
+    assert.strictEqual(merged.games.astro_math.bestScore, 1800);
+
+    // Same-day daily quests OR done & bonusClaimed
+    assert.strictEqual(merged.dailyQuests.date, '2026-12-10');
+    assert.strictEqual(merged.dailyQuests.bonusClaimed, true);
+    assert.ok(merged.dailyQuests.quests.every(q => q.done === true));
+
+    // Newer updatedAt (remote) wins equipped & settings
+    assert.strictEqual(merged.equipped.avatar, 'avatar_dragon');
+    assert.strictEqual(merged.equipped.plane, 'plane_emerald');
+    assert.strictEqual(merged.settings.sound, false);
+    assert.strictEqual(merged.settings.grade, '5');
+
+    // Missed log unions items with max count and respects newer explicit clear on colonel
+    const keys = merged.missedLog.map(m => `${m.game}::${m.key}`);
+    assert.ok(keys.includes('plane::rhythm'));
+    assert.ok(keys.includes('word_quest::vivid'));
+    assert.ok(!keys.includes('plane::colonel'), 'Explicit newer clear should remove colonel');
+    const rhythm = merged.missedLog.find(m => m.key === 'rhythm');
+    assert.strictEqual(rhythm.count, 4);
+
+    // Different-day dailyQuests keeps newer local date
+    const olderDay = { ...local, dailyQuests: { date: '2026-12-09', bonusClaimed: true, quests: [{ id: 'old', slot: 0, done: true }] } };
+    const newerDay = { ...remote, dailyQuests: { date: '2026-12-11', bonusClaimed: false, quests: [{ id: 'new', slot: 0, done: false }] } };
+    const dayMerged = ArcadeProfile.mergeProfiles(olderDay, newerDay);
+    assert.strictEqual(dayMerged.dailyQuests.date, '2026-12-11');
+    assert.strictEqual(dayMerged.dailyQuests.quests[0].id, 'new');
+    assert.strictEqual(dayMerged.dailyQuests.bonusClaimed, false);
+});
+
+test('hasEntitlement: core features always true; Phase 3 premium keys false unless granted', () => {
+    const { ArcadeProfile } = createHarness();
+    ArcadeProfile.switchUser('FreeKid');
+
+    // Core features always free
+    assert.strictEqual(ArcadeProfile.hasEntitlement('core_games'), true);
+    assert.strictEqual(ArcadeProfile.hasEntitlement('grade_3'), true);
+    assert.strictEqual(ArcadeProfile.hasEntitlement('grade_4'), true);
+    assert.strictEqual(ArcadeProfile.hasEntitlement('grade_5'), true);
+    assert.strictEqual(ArcadeProfile.hasEntitlement('plane'), true);
+    assert.strictEqual(ArcadeProfile.hasEntitlement('castle_siege'), true);
+    assert.strictEqual(ArcadeProfile.hasEntitlement('daily_quests'), true);
+
+    // Phase 3 premium features denied by default
+    assert.strictEqual(ArcadeProfile.hasEntitlement('cloud_sync'), false);
+    assert.strictEqual(ArcadeProfile.hasEntitlement('adult_dashboard'), false);
+    assert.strictEqual(ArcadeProfile.hasEntitlement('expansion_packs'), false);
+
+    // Granted via profile.entitlements
+    const prof = ArcadeProfile.loadProfile();
+    ArcadeProfile.saveProfile({ ...prof, entitlements: ['cloud_sync', 'expansion_packs'] });
+    assert.strictEqual(ArcadeProfile.hasEntitlement('cloud_sync'), true);
+    assert.strictEqual(ArcadeProfile.hasEntitlement('expansion_packs'), true);
+    assert.strictEqual(ArcadeProfile.hasEntitlement('adult_dashboard'), false);
+
+    // Adapter-supplied entitlement claim
+    ArcadeProfile.setStorageAdapter({
+        name: 'entitled-adapter',
+        pull: async () => null,
+        push: async () => ({ ok: true }),
+        hasEntitlement: (key) => key === 'adult_dashboard'
+    });
+    assert.strictEqual(ArcadeProfile.hasEntitlement('adult_dashboard'), true);
+});
+
+(async () => {
+    let passed = 0;
+    for (const t of tests) {
+        await t.fn();
+        passed++;
+        console.log(`PASS: ${t.name}`);
+    }
+    console.log(`\ntest-profile OK: ${passed} tests passed.`);
+})().catch((err) => {
+    console.error(err);
+    process.exit(1);
+});

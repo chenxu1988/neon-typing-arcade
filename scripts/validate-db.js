@@ -5,13 +5,17 @@ const path = require('path');
 const vm = require('vm');
 
 const dbDir = path.join(__dirname, '..', 'db');
-const sandbox = { window: {} };
+const profilePath = path.join(__dirname, '..', 'shared', 'profile.js');
+const sandbox = { window: {}, Promise, Error, TypeError, Object, Array, Set, Map, JSON, Date, Math, Number, String, Boolean };
 sandbox.global = sandbox;
+sandbox.globalThis = sandbox;
+sandbox.window = sandbox;
 
 for (const file of ['ela-words.js', 'dino-sentences.js', 'word-quest-bank.js', 'science-bank.js', 'fraction-bank.js', 'history-bank.js']) {
     const code = fs.readFileSync(path.join(dbDir, file), 'utf8');
     vm.runInNewContext(code, sandbox, { filename: file });
 }
+vm.runInNewContext(fs.readFileSync(profilePath, 'utf8'), sandbox, { filename: 'shared/profile.js' });
 
 const db = sandbox.window.ArcadeDB;
 let failures = 0;
@@ -66,11 +70,68 @@ db.fractionBank.compare.forEach((cmp, idx) => {
     if (cmp.op !== expected) fail(`fractionBank.compare[${idx}] wrong op ${cmp.op}, expected ${expected}`);
 });
 
-if (failures > 0) {
-    process.exit(1);
+async function checkEnsureBankSeam() {
+    if (typeof db.ensureBank !== 'function') {
+        fail('ArcadeDB.ensureBank is not a function');
+        return;
+    }
+    if (typeof db.setBankLoader !== 'function') {
+        fail('ArcadeDB.setBankLoader is not a function');
+        return;
+    }
+
+    // 1. Static loaded banks resolve immediately
+    const ela = await db.ensureBank('elaWords');
+    if (ela !== db.elaWords) fail('ArcadeDB.ensureBank("elaWords") did not resolve loaded static bank');
+    const sci = await db.ensureBank('scienceBank');
+    if (sci !== db.scienceBank) fail('ArcadeDB.ensureBank("scienceBank") did not resolve loaded static bank');
+
+    // 2. Missing bank with no loader rejects cleanly
+    let rejectedMissing = false;
+    try {
+        await db.ensureBank('missingExpansionPack');
+    } catch (err) {
+        rejectedMissing = Boolean(err && /missingExpansionPack/.test(String(err.message || err)));
+    }
+    if (!rejectedMissing) fail('ArcadeDB.ensureBank should reject with descriptive error when bank is missing and no loader is configured');
+
+    // 3. Custom async bank loader loads and caches expansion pack
+    let loaderCalls = 0;
+    db.setBankLoader(async (bankName) => {
+        loaderCalls++;
+        if (bankName === 'grade6Preview') return [{ prompt: 'Sample', choices: ['A', 'B', 'C', 'D'], answer: 'A' }];
+        return null;
+    });
+    const loaded = await db.ensureBank('grade6Preview');
+    if (!Array.isArray(loaded) || loaded.length !== 1 || loaderCalls !== 1) {
+        fail('ArcadeDB.ensureBank failed to load via custom bank loader');
+    }
+    const cached = await db.ensureBank('grade6Preview');
+    if (cached !== loaded || loaderCalls !== 1) {
+        fail('ArcadeDB.ensureBank should return cached bank on subsequent calls');
+    }
+
+    // Clearing loader restores missing-bank rejection
+    db.setBankLoader(null);
+    let rejectedAfterClear = false;
+    try {
+        await db.ensureBank('anotherMissingPack');
+    } catch {
+        rejectedAfterClear = true;
+    }
+    if (!rejectedAfterClear) fail('ArcadeDB.setBankLoader(null) did not clear custom loader');
 }
-console.log(
-    `DB OK: elaWords(G3:${g3.size}, G4:${g4.size}, G5:${g5.size}), ` +
-    `wordQuest(${db.wordQuestBank.length}), science(${db.scienceBank.length}), history(${db.historyBank.length}), ` +
-    `fractions(build:${db.fractionBank.build.length}, equiv:${db.fractionBank.equiv.length}, cmp:${db.fractionBank.compare.length})`
-);
+
+checkEnsureBankSeam().then(() => {
+    if (failures > 0) {
+        process.exit(1);
+    }
+    console.log(
+        `DB OK: elaWords(G3:${g3.size}, G4:${g4.size}, G5:${g5.size}), ` +
+        `wordQuest(${db.wordQuestBank.length}), science(${db.scienceBank.length}), history(${db.historyBank.length}), ` +
+        `fractions(build:${db.fractionBank.build.length}, equiv:${db.fractionBank.equiv.length}, cmp:${db.fractionBank.compare.length})`
+    );
+}).catch((err) => {
+    console.error('FAIL:', err);
+    process.exit(1);
+});
