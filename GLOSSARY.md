@@ -15,3 +15,31 @@ _Avoid_: Practice mode, missed review, replay mode
 **Practice Drill**:
 An optional, uncredited post-run retry offered on a game's end screen to immediately re-practice **Missed Items** from that run without awarding duplicate stars or quests.
 _Avoid_: Smart review, bonus drill
+
+**Curriculum Standard**:
+An official California Grade 3–5 academic standard (CA CCSS, CA NGSS, or CA HSS) identified by a canonical code and used to classify bank items and measure mastery.
+_Avoid_: Standard tag, learning objective, skill code
+
+**Content Source**:
+An external commercial-safe open resource (Public Domain, CC0, CC BY, or permissive license) or official California framework recorded as provenance for **Curriculum Bank** items.
+_Avoid_: Plugin, online feed, scraper source
+
+**Curriculum Bank**:
+A static, grade-isolated dataset of questions, words, or passages whose items are tagged with a **Curriculum Standard** and **Content Source**.
+_Avoid_: Question pool, trivia list, live API feed
+
+**Standards Catalog**:
+The canonical reference list of supported Grade 3–5 **Curriculum Standards** used to validate **Curriculum Bank** items and display human-readable mastery labels.
+_Avoid_: Standards dump, taxonomy file, CCSS list
+
+**Attribution Registry**:
+The canonical record of approved **Content Sources**, their commercial-safe licenses, and required attribution notices surfaced to users and checked during validation.
+_Avoid_: Credits list, license file, source map
+
+**Question Template**:
+A parameterized pattern paired with **Curriculum Bank** facts or lexicon entries to generate multiple distinct, standards-aligned questions from a single concept.
+_Avoid_: Prompt formula, dynamic macro, math generator
+
+**Mastery Schedule**:
+A per-player spaced-repetition progression tracking each item or **Curriculum Standard** from unseen through timed review intervals to mastered.
+_Avoid_: Review queue, random shuffle, Leitner array
