@@ -792,7 +792,8 @@ const shell = window.ArcadeShell.create({
         pauseBtn: document.getElementById('hud-pause-btn'),
         resumeBtn: document.getElementById('resume-btn'),
         pauseMenuBtn: document.getElementById('pause-menu-btn'),
-        endMenuBtn: document.getElementById('victory-menu-btn')
+        endMenuBtn: document.getElementById('victory-menu-btn'),
+        hubBtn: document.querySelector('header a[href="../../index.html"]')
     },
     onStart() { startGame(); },
     onRestart() {

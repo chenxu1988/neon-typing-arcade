@@ -955,6 +955,7 @@ const shell = window.ArcadeShell.create({
         resumeBtn: document.getElementById('resume-btn'),
         pauseMenuBtn: document.getElementById('pause-menu-btn'),
         endMenuBtn: document.getElementById('end-menu-btn'),
+        hubBtn: document.querySelector('header a[href="../../index.html"]'),
         gradeSelect
     },
     onStart() { startGame(); },

@@ -465,9 +465,8 @@ test('All 9 games boot cleanly inside IIFE and call ArcadeShell.create()', () =>
     ];
 
     function makeMockEl(id = '') {
-        const classes = new Set();
         const attrs = new Map();
-        const el = {
+        return {
             id,
             tagName: 'DIV',
             value: '3',
@@ -504,8 +503,6 @@ test('All 9 games boot cleanly inside IIFE and call ArcadeShell.create()', () =>
             addEventListener() {},
             removeEventListener() {}
         };
-        el.classList = createClassList(Array.from(classes));
-        return el;
     }
 
     for (const g of games) {

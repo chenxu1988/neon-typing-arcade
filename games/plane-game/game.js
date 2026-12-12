@@ -1664,7 +1664,8 @@ const shell = window.ArcadeShell.create({
         pauseBtn: document.getElementById('hud-pause-btn'),
         resumeBtn,
         pauseMenuBtn,
-        endMenuBtn: gameoverMenuBtn
+        endMenuBtn: gameoverMenuBtn,
+        hubBtn: document.querySelector('header a[href="../../index.html"]')
     },
     onStart() {
         sounds.init();
@@ -1888,6 +1889,6 @@ function endGame(isVictory = false) {
     newRecordBadge.style.display = isNewRecord ? 'block' : 'none';
 
     renderPracticeWords();
-    shell.end({ victory });
+    shell.end({ victory: isVictory });
 }
 })();

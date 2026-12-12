@@ -623,6 +623,7 @@
             resumeBtn: document.getElementById('resume-btn'),
             pauseMenuBtn: document.getElementById('pause-menu-btn'),
             endMenuBtn: document.getElementById('end-menu-btn'),
+            hubBtn: document.querySelector('header a[href="../../index.html"]'),
             gradeSelect: els.gradeSelect
         },
         onStart() { startGame(); },
@@ -681,10 +682,6 @@
         if (sound.saveAudioPrefs) sound.saveAudioPrefs();
     });
 
-    const urlGrade = window.ArcadeProfile && window.ArcadeProfile.getGradeParam ? window.ArcadeProfile.getGradeParam() : null;
-    if (urlGrade && els.gradeSelect) {
-        els.gradeSelect.value = urlGrade;
-    }
     state.practiceMissedMode = Boolean(window.ArcadeProfile && window.ArcadeProfile.getPracticeParam && window.ArcadeProfile.getPracticeParam());
     updateBestBanner();
     updatePracticeMissedBanner();
