@@ -253,12 +253,56 @@
     }
 
     function buildG4PlaceValue(rng, seed) {
+        const isRounding = rng() < 0.45;
+        if (isRounding) {
+            const place = pick(rng, [1000, 10000, 100000]);
+            const num = place === 1000
+                ? randInt(rng, 12450, 88650)
+                : (place === 10000 ? randInt(rng, 115200, 884900) : randInt(rng, 125000, 875000));
+            const rounded = Math.round(num / place) * place;
+            const low = Math.floor(num / place) * place;
+            const high = low + place;
+            const answer = String(rounded);
+            const choices = makeUniqueChoices(rng, answer, [
+                String(low),
+                String(high),
+                String(Math.max(0, rounded - place)),
+                String(rounded + place)
+            ]);
+            const formatted = num.toLocaleString('en-US');
+            return {
+                key: `sm:4:pv_g4_expanded:${seed}`,
+                grade: 4,
+                topic: 'place_value',
+                standard: '4.NBT.A.3',
+                mode: 'single',
+                inputType: 'choice',
+                badge: 'ROUNDING',
+                prompt: `Star ledger #${formatted}: Round ${formatted} to the nearest ${place.toLocaleString('en-US')}.`,
+                speechText: `Star ledger ${num}. Round ${num} to the nearest ${place}.`,
+                choices,
+                answer,
+                hint: `Look one place to the right of the ${place.toLocaleString('en-US')}s place (5 or more rounds up).`,
+                explain: `${formatted} rounded to the nearest ${place.toLocaleString('en-US')} is ${rounded.toLocaleString('en-US')}.`,
+                visual: {
+                    type: 'place_value_chart',
+                    columns: [
+                        { label: 'Number', digit: formatted, highlight: true },
+                        { label: 'Low', digit: low.toLocaleString('en-US'), highlight: false },
+                        { label: 'High', digit: high.toLocaleString('en-US'), highlight: false }
+                    ],
+                    caption: `Multi-Digit Rounding (to 1,000,000)`
+                },
+                meta: { grade: 4, templateId: 'pv_g4_expanded', seed }
+            };
+        }
+
         const digit = randInt(rng, 2, 9);
         const places = [
-            { name: 'Tens', mult: 10 },
             { name: 'Hundreds', mult: 100 },
             { name: 'Thousands', mult: 1000 },
-            { name: 'Ten-Thousands', mult: 10000 }
+            { name: 'Ten-Thousands', mult: 10000 },
+            { name: 'Hundred-Thousands', mult: 100000 }
         ];
         const idx = randInt(rng, 1, 3);
         const hi = places[idx];
@@ -293,7 +337,7 @@
                     { label: lo.name, digit: String(Math.floor((num % hi.mult) / lo.mult)), highlight: false },
                     { label: 'Full ID', digit: formatted, highlight: false }
                 ],
-                caption: `10× Place-Value Relationship`
+                caption: `10× Place-Value Relationship (to 1,000,000)`
             },
             meta: { grade: 4, templateId: 'pv_g4_expanded', seed }
         };
@@ -459,8 +503,8 @@
     function buildG5Powers10(rng, seed) {
         const baseHundredths = randInt(rng, 12, 485);
         const baseStr = formatDecimal(baseHundredths, 100);
-        const power = pick(rng, [10, 100]);
-        const isMul = rng() < 0.65;
+        const power = pick(rng, [10, 100, 1000]);
+        const isMul = power === 1000 ? true : rng() < 0.65;
         let ansStr;
         if (isMul) {
             ansStr = formatDecimal(baseHundredths * power, 100);
@@ -469,7 +513,7 @@
         }
         const opSym = isMul ? '×' : '÷';
         const shiftDir = isMul ? 'left' : 'right';
-        const shifts = power === 10 ? 1 : 2;
+        const shifts = power === 10 ? 1 : (power === 100 ? 2 : 3);
         return {
             key: `sm:5:pv_g5_powers10:${seed}`,
             grade: 5,
@@ -497,6 +541,38 @@
     }
 
     function buildG5ThousandthsRound(rng, seed) {
+        const isCompare = rng() < 0.4;
+        if (isCompare) {
+            const aTh = randInt(rng, 1105, 8950);
+            const delta = pick(rng, [-120, -15, 0, 15, 120]);
+            const bTh = Math.max(1001, aTh + delta);
+            const aStr = (aTh / 1000).toFixed(3);
+            const bStr = delta === 0 && aTh % 10 === 0 ? formatDecimal(bTh, 1000) : (bTh / 1000).toFixed(3);
+            const answer = aTh > bTh ? '>' : (aTh < bTh ? '<' : '=');
+            return {
+                key: `sm:5:pv_g5_thousandths_round:${seed}`,
+                grade: 5,
+                topic: 'place_value',
+                standard: '5.NBT.A.3',
+                mode: 'single',
+                inputType: 'choice',
+                badge: 'COMPARE THOUSANDTHS',
+                prompt: `Compare two crystal masses: ${aStr} kg  [ ? ]  ${bStr} kg`,
+                speechText: `Compare ${aStr} kilograms and ${bStr} kilograms.`,
+                choices: ['<', '=', '>'],
+                answer,
+                hint: `Compare ones, then tenths, hundredths, and thousandths left to right.`,
+                explain: `${aStr} ${answer} ${bStr}.`,
+                visual: {
+                    type: 'compare_cards',
+                    left: `${aStr} kg`,
+                    right: `${bStr} kg`,
+                    caption: 'Thousandths Scale Comparison'
+                },
+                meta: { grade: 5, templateId: 'pv_g5_thousandths_round', seed }
+            };
+        }
+
         const thousandths = randInt(rng, 1125, 9875);
         const numStr = (thousandths / 1000).toFixed(3);
         const roundTo = pick(rng, ['tenth', 'hundredth']);
@@ -545,22 +621,42 @@
     }
 
     function buildG5DecimalOps(rng, seed) {
-        const isAdd = rng() < 0.55;
-        let aCents, bCents, ansCents, opSym;
-        if (isAdd) {
-            aCents = randInt(rng, 125, 875);
-            bCents = randInt(rng, 115, 745);
-            ansCents = aCents + bCents;
-            opSym = '+';
+        const op = pick(rng, ['+', '-', '×', '÷']);
+        let aStr, bStr, ansStr, spokenOp, hint;
+        if (op === '+') {
+            const aCents = randInt(rng, 125, 875);
+            const bCents = randInt(rng, 115, 745);
+            aStr = formatMoneyCents(aCents);
+            bStr = formatMoneyCents(bCents);
+            ansStr = formatDecimal(aCents + bCents, 100);
+            spokenOp = 'plus';
+            hint = 'Line up the decimal points and add hundredths, tenths, then ones.';
+        } else if (op === '-') {
+            const aCents = randInt(rng, 525, 1495);
+            const bCents = randInt(rng, 115, aCents - 105);
+            aStr = formatMoneyCents(aCents);
+            bStr = formatMoneyCents(bCents);
+            ansStr = formatDecimal(aCents - bCents, 100);
+            spokenOp = 'minus';
+            hint = 'Line up the decimal points and subtract hundredths, tenths, then ones.';
+        } else if (op === '×') {
+            const decTenths = randInt(rng, 12, 48);
+            const whole = randInt(rng, 2, 6);
+            aStr = formatDecimal(decTenths, 10);
+            bStr = String(whole);
+            ansStr = formatDecimal(decTenths * whole, 10);
+            spokenOp = 'times';
+            hint = `Multiply ${decTenths} × ${whole} as whole numbers, then place 1 decimal digit.`;
         } else {
-            aCents = randInt(rng, 525, 1495);
-            bCents = randInt(rng, 115, aCents - 105);
-            ansCents = aCents - bCents;
-            opSym = '-';
+            const divisor = randInt(rng, 2, 6);
+            const quotientTenths = randInt(rng, 12, 45);
+            const dividendTenths = divisor * quotientTenths;
+            aStr = formatDecimal(dividendTenths, 10);
+            bStr = String(divisor);
+            ansStr = formatDecimal(quotientTenths, 10);
+            spokenOp = 'divided by';
+            hint = `Divide ${dividendTenths} tenths by ${divisor}, then place the decimal point.`;
         }
-        const aStr = formatMoneyCents(aCents);
-        const bStr = formatMoneyCents(bCents);
-        const ansStr = formatDecimal(ansCents, 100);
         return {
             key: `sm:5:pv_g5_decimal_ops:${seed}`,
             grade: 5,
@@ -569,19 +665,19 @@
             mode: 'single',
             inputType: 'numeric',
             badge: 'DECIMAL OPS',
-            prompt: `Calculate the Star Market total: ${aStr} ${opSym} ${bStr} = ?`,
-            speechText: `Calculate ${aStr} ${isAdd ? 'plus' : 'minus'} ${bStr}.`,
+            prompt: `Calculate the Star Market total: ${aStr} ${op} ${bStr} = ?`,
+            speechText: `Calculate ${aStr} ${spokenOp} ${bStr}.`,
             answer: ansStr,
-            hint: `Line up the decimal points and ${isAdd ? 'add' : 'subtract'} hundredths, tenths, then ones.`,
-            explain: `${aStr} ${opSym} ${bStr} = ${ansStr}.`,
+            hint,
+            explain: `${aStr} ${op} ${bStr} = ${ansStr}.`,
             visual: {
                 type: 'place_value_chart',
                 columns: [
                     { label: 'First', digit: aStr, highlight: false },
-                    { label: 'Op', digit: `${opSym}${bStr}`, highlight: true },
+                    { label: 'Op', digit: `${op} ${bStr}`, highlight: true },
                     { label: 'Answer', digit: '?', highlight: false }
                 ],
-                caption: `Align Decimal Points`
+                caption: `Decimal Operations`
             },
             meta: { grade: 5, templateId: 'pv_g5_decimal_ops', seed }
         };

@@ -180,6 +180,38 @@ test('ArcadeProfile integrates star_market badge, Smart Review routing, and stru
     assert.strictEqual(ArcadeProfile.getMissedItems('star_market').length, 0);
 });
 
+test('Grade 4 covers 4.NBT.A.3 rounding and Grade 5 covers 5.NBT.A.3 comparison and decimal mul/div', () => {
+    const { starMarket } = createHarness();
+    const g4Standards = new Set();
+    const g5Standards = new Set();
+    const g5Ops = new Set();
+    for (let seed = 1; seed <= 60; seed++) {
+        const o4 = starMarket.generateOrder(4, 'place_value', seed * 19);
+        g4Standards.add(o4.standard);
+        const o5 = starMarket.generateOrder(5, 'place_value', seed * 23);
+        g5Standards.add(o5.standard);
+        if (o5.meta.templateId === 'pv_g5_decimal_ops') {
+            const m = o5.prompt.match(/([+\-×÷])/);
+            if (m) g5Ops.add(m[1]);
+        }
+    }
+    assert.ok(g4Standards.has('4.NBT.A.3'), 'Expected Grade 4 4.NBT.A.3 rounding');
+    assert.ok(g5Standards.has('5.NBT.A.3'), 'Expected Grade 5 5.NBT.A.3 comparison');
+    assert.ok(g5Ops.has('×') && g5Ops.has('÷'), `Expected Grade 5 decimal × and ÷, saw ${Array.from(g5Ops).join(',')}`);
+});
+
+test('game.js uses canonical ArcadeShell, ArcadeProfile, and BaseSoundManager APIs', () => {
+    const gameJs = fs.readFileSync(path.join(__dirname, '..', 'games', 'star-market', 'game.js'), 'utf8');
+    assert.ok(gameJs.includes('shell.getState()'), 'Expected shell.getState()');
+    assert.ok(gameJs.includes('shell.clearAllTimers()'), 'Expected shell.clearAllTimers()');
+    assert.ok(gameJs.includes('menuScreen: els.menuScreen'), 'Expected elements.menuScreen');
+    assert.ok(gameJs.includes('ArcadeProfile.loadProfile'), 'Expected ArcadeProfile.loadProfile');
+    assert.ok(gameJs.includes('sound.bgmController'), 'Expected sound.bgmController');
+    assert.ok(!/\bshell\.state\b/.test(gameJs), 'Do not read undefined shell.state');
+    assert.ok(!/\bshell\.clearTimers\b/.test(gameJs), 'Do not call nonexistent shell.clearTimers');
+    assert.ok(!/\bArcadeProfile\.getProfile\b/.test(gameJs), 'Do not call nonexistent ArcadeProfile.getProfile');
+});
+
 let failed = 0;
 for (const t of tests) {
     try {

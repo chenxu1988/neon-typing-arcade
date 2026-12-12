@@ -20,7 +20,7 @@
         : {
             init() {}, playClick() {}, playError() {}, playSuccess() {}, playVictory() {}, playDefeat() {},
             playStreak() {}, playFanfare() {}, playGameStart() {}, speak() {}, stopSpeech() {},
-            saveAudioPrefs() {}, armAutoStart() {}, startBgm() {}, stopBgm() {},
+            saveAudioPrefs() {}, armAutoStart() {}, bgmController: { start() {}, stop() {} },
             soundEnabled: true, bgmEnabled: true, voiceEnabled: true
         };
 
@@ -95,6 +95,8 @@
         orderMissed: false,
         waitingNext: false,
         inputLocked: false,
+        pendingTransition: null,
+        timerHandle: null,
         numericBuffer: '',
         score: 0,
         streak: 0,
@@ -119,6 +121,25 @@
         return order.mode === 'twostep' ? order.steps[state.stepIndex] : order;
     }
 
+    function getOrderSpeechText(order) {
+        if (!order) return '';
+        return order.mode === 'twostep' && state.stepIndex === 1
+            ? order.steps[1].prompt
+            : (order.speechText || order.prompt);
+    }
+
+    function startBgmIfEnabled() {
+        if (sound && sound.bgmEnabled && sound.bgmController && typeof sound.bgmController.start === 'function') {
+            sound.bgmController.start();
+        }
+    }
+
+    function stopBgmNow() {
+        if (sound && sound.bgmController && typeof sound.bgmController.stop === 'function') {
+            sound.bgmController.stop();
+        }
+    }
+
     function stopAllSpeech() {
         if (sound && typeof sound.stopSpeech === 'function') sound.stopSpeech();
     }
@@ -130,11 +151,13 @@
     }
 
     const shell = window.ArcadeShell.create({
+        gameId: GAME_ID,
         modalMode: 'hidden',
         elements: {
-            startScreen: els.menuScreen,
+            menuScreen: els.menuScreen,
             pauseModal: els.pauseModal,
-            endModal: els.endModal
+            endModal: els.endModal,
+            practiceBanner: els.practiceBanner
         },
         onGradeChange(grade) {
             syncGradeButtons(grade);
@@ -142,15 +165,25 @@
         },
         onPause() {
             stopAllSpeech();
-            if (sound.stopBgm) sound.stopBgm();
+            stopBgmNow();
+            state.timerHandle = null;
         },
         onResume() {
-            if (sound.bgmEnabled && sound.startBgm) sound.startBgm();
+            startBgmIfEnabled();
             if (state.pace === 'timed' && !state.isPracticeDrill) startShiftTimer();
+            if (state.pendingTransition === 'step2') {
+                state.pendingTransition = null;
+                renderOrder(true);
+            } else if (state.pendingTransition === 'nextOrder') {
+                state.pendingTransition = null;
+                advanceToNextOrder();
+            }
         },
         onReturnToMenu() {
             stopAllSpeech();
-            if (sound.stopBgm) sound.stopBgm();
+            stopBgmNow();
+            state.timerHandle = null;
+            state.pendingTransition = null;
             state.inputLocked = false;
             state.waitingNext = false;
             state.numericBuffer = '';
@@ -159,7 +192,7 @@
     });
 
     if (sound.armAutoStart) {
-        sound.armAutoStart(() => shell.state === 'PLAYING');
+        sound.armAutoStart(() => shell.getState() === 'PLAYING');
     }
 
     function syncAudioButtons() {
@@ -196,19 +229,14 @@
     }
 
     function updateMenuStats() {
-        if (window.ArcadeProfile && typeof window.ArcadeProfile.getProfile === 'function') {
-            const p = window.ArcadeProfile.getProfile();
+        if (window.ArcadeProfile && typeof window.ArcadeProfile.loadProfile === 'function') {
+            const p = window.ArcadeProfile.loadProfile();
             const g = p && p.games && p.games[GAME_ID] ? p.games[GAME_ID] : {};
             const bestScore = g.bestScore || 0;
             const bestAcc = g.bestAcc || 0;
             if (els.bestBanner) els.bestBanner.textContent = `BEST: ${bestScore} PTS | ${bestAcc}% ACC`;
         }
-        if (window.ArcadeShell && typeof window.ArcadeShell.renderPracticeBanner === 'function') {
-            window.ArcadeShell.renderPracticeBanner({
-                gameId: GAME_ID,
-                bannerEl: els.practiceBanner
-            });
-        }
+        shell.updatePracticeBanner({ gameId: GAME_ID });
     }
 
     function updateHud() {
@@ -251,11 +279,19 @@
         const v = order.visual;
         if (!v) return;
 
+        let cap = null;
+        if (v.caption) {
+            cap = document.createElement('div');
+            cap.className = 'visual-caption';
+            cap.textContent = v.caption;
+        }
+
         if (v.type === 'place_value_chart') {
             const chart = document.createElement('div');
             chart.className = 'pv-chart';
             v.columns.forEach((col) => {
-                const box = document.createElement('div');
+                const box = document.createElement('button');
+                box.type = 'button';
                 box.className = 'pv-col' + (col.highlight ? ' highlight' : '');
                 const lbl = document.createElement('div');
                 lbl.className = 'pv-col-label';
@@ -265,6 +301,12 @@
                 dig.textContent = col.digit;
                 box.appendChild(lbl);
                 box.appendChild(dig);
+                box.addEventListener('click', () => {
+                    if (sound.playClick) sound.playClick();
+                    chart.querySelectorAll('.pv-col').forEach((el) => el.classList.remove('highlight'));
+                    box.classList.add('highlight');
+                    if (cap) cap.textContent = `Inspecting ${col.label}: ${col.digit}`;
+                });
                 chart.appendChild(box);
             });
             els.orderVisual.appendChild(chart);
@@ -272,9 +314,15 @@
             const grid = document.createElement('div');
             grid.className = 'dec-grid';
             grid.setAttribute('aria-label', `${v.shaded} out of 100 shaded`);
+            let countedTenths = 0;
             for (let i = 0; i < 100; i++) {
                 const cell = document.createElement('div');
                 cell.className = 'dec-cell' + (i < v.shaded ? ' shaded' : '');
+                cell.addEventListener('click', () => {
+                    const row = Math.floor(i / 10) + 1;
+                    countedTenths = row;
+                    if (cap) cap.textContent = `Row ${countedTenths} = ${countedTenths * 10} hundredths (${v.caption})`;
+                });
                 grid.appendChild(cell);
             }
             els.orderVisual.appendChild(grid);
@@ -298,43 +346,65 @@
             const model = document.createElement('div');
             model.className = 'bar-model';
 
-            const row1 = document.createElement('div');
-            row1.className = 'bar-row';
-            const tag1 = document.createElement('span');
-            tag1.className = 'bar-step-tag';
-            tag1.textContent = 'Step 1';
-            const box1 = document.createElement('div');
-            box1.className = 'bar-box ' + (state.step1Solved ? 'solved' : 'active');
-            box1.innerHTML = `<span>${v.step1Label}</span><span>${state.step1Solved ? v.step1Answer : '?'}</span>`;
-            row1.appendChild(tag1);
-            row1.appendChild(box1);
+            const makeBarRow = (stepTagText, leftText, rightText, boxStateClass) => {
+                const row = document.createElement('div');
+                row.className = 'bar-row';
+                const tag = document.createElement('span');
+                tag.className = 'bar-step-tag';
+                tag.textContent = stepTagText;
+                const box = document.createElement('div');
+                box.className = 'bar-box' + (boxStateClass ? ` ${boxStateClass}` : '');
+                const leftSpan = document.createElement('span');
+                leftSpan.textContent = leftText;
+                const rightSpan = document.createElement('span');
+                rightSpan.textContent = rightText;
+                box.appendChild(leftSpan);
+                box.appendChild(rightSpan);
+                row.appendChild(tag);
+                row.appendChild(box);
+                return row;
+            };
 
-            const row2 = document.createElement('div');
-            row2.className = 'bar-row';
-            const tag2 = document.createElement('span');
-            tag2.className = 'bar-step-tag';
-            tag2.textContent = 'Step 2';
-            const box2 = document.createElement('div');
-            box2.className = 'bar-box' + (state.step1Solved ? ' active' : '');
-            box2.innerHTML = `<span>${state.step1Solved ? v.step1Answer : 'Step 1'} ${v.step2Op}</span><span>${v.finalLabel}: ?</span>`;
-            row2.appendChild(tag2);
-            row2.appendChild(box2);
-
-            model.appendChild(row1);
-            model.appendChild(row2);
+            model.appendChild(makeBarRow(
+                'Step 1',
+                v.step1Label,
+                state.step1Solved ? v.step1Answer : '?',
+                state.step1Solved ? 'solved' : 'active'
+            ));
+            model.appendChild(makeBarRow(
+                'Step 2',
+                `${state.step1Solved ? v.step1Answer : 'Step 1'} ${v.step2Op}`,
+                `${v.finalLabel}: ?`,
+                state.step1Solved ? 'active' : ''
+            ));
             els.orderVisual.appendChild(model);
         }
 
-        if (v.caption) {
-            const cap = document.createElement('div');
-            cap.className = 'visual-caption';
-            cap.textContent = v.caption;
-            els.orderVisual.appendChild(cap);
-        }
+        if (cap) els.orderVisual.appendChild(cap);
     }
 
     function updateNumericDisplay() {
         els.answerDisplay.textContent = state.numericBuffer || '_';
+    }
+
+    function appendNumericChar(ch) {
+        if (shell.getState() !== 'PLAYING' || state.inputLocked || state.waitingNext) return;
+        const order = currentOrder();
+        if (ch === '.' && (state.numericBuffer.includes('.') || (order && order.grade === 3))) return;
+        if (state.numericBuffer.length >= 10) return;
+        state.numericBuffer += ch;
+        updateNumericDisplay();
+    }
+
+    function backspaceNumeric() {
+        if (shell.getState() !== 'PLAYING' || state.inputLocked || state.waitingNext) return;
+        state.numericBuffer = state.numericBuffer.slice(0, -1);
+        updateNumericDisplay();
+    }
+
+    function submitNumeric() {
+        if (shell.getState() !== 'PLAYING' || state.inputLocked || state.waitingNext) return;
+        if (state.numericBuffer) handleAnswerSubmit(state.numericBuffer, null);
     }
 
     function renderInputs() {
@@ -381,6 +451,7 @@
         }
         state.inputLocked = false;
         state.waitingNext = false;
+        state.pendingTransition = null;
         els.nextActionRow.classList.add('hidden');
         els.feedbackBar.textContent = '';
         els.feedbackBar.className = 'feedback-bar';
@@ -407,10 +478,7 @@
         updateHud();
 
         if (readAloud) {
-            const spoken = order.mode === 'twostep' && state.stepIndex === 1
-                ? order.steps[1].prompt
-                : (order.speechText || order.prompt);
-            speakPrompt(spoken);
+            speakPrompt(getOrderSpeechText(order));
         }
     }
 
@@ -455,6 +523,7 @@
         state.orderMissed = false;
         state.waitingNext = false;
         state.inputLocked = false;
+        state.pendingTransition = null;
         if (state.orderIndex >= state.orders.length) {
             finishShift(true);
         } else {
@@ -463,7 +532,7 @@
     }
 
     function handleAnswerSubmit(rawValue, clickedBtn) {
-        if (shell.state !== 'PLAYING' || state.inputLocked || state.waitingNext) return;
+        if (shell.getState() !== 'PLAYING' || state.inputLocked || state.waitingNext) return;
         const order = currentOrder();
         const target = currentStepTarget();
         const bank = getBank();
@@ -478,23 +547,27 @@
                 state.stepIndex = 1;
                 state.stepRetryUsed = false;
                 state.inputLocked = true;
+                state.pendingTransition = 'step2';
                 if (sound.playSuccess) sound.playSuccess();
                 els.feedbackBar.textContent = `✅ Step 1 complete (${target.answer})! Now solve Step 2.`;
                 els.feedbackBar.className = 'feedback-bar ok';
                 renderVisual(order);
                 shell.setTimeout(() => {
-                    if (shell.state !== 'PLAYING') return;
+                    if (shell.getState() !== 'PLAYING') return;
+                    state.pendingTransition = null;
                     renderOrder(true);
                 }, 850);
                 return;
             }
 
             state.inputLocked = true;
+            state.pendingTransition = 'nextOrder';
             completeOrder(!state.orderMissed);
             els.feedbackBar.textContent = `✅ ${order.explain}`;
             els.feedbackBar.className = 'feedback-bar ok';
             shell.setTimeout(() => {
-                if (shell.state !== 'PLAYING') return;
+                if (shell.getState() !== 'PLAYING') return;
+                state.pendingTransition = null;
                 advanceToNextOrder();
             }, 1150);
             return;
@@ -527,11 +600,13 @@
             state.stepIndex = 1;
             state.stepRetryUsed = false;
             state.inputLocked = true;
+            state.pendingTransition = 'step2';
             els.feedbackBar.textContent = `Step 1 answer: ${target.answer}. Let's use it to solve Step 2!`;
             els.feedbackBar.className = 'feedback-bar err';
             renderVisual(order);
             shell.setTimeout(() => {
-                if (shell.state !== 'PLAYING') return;
+                if (shell.getState() !== 'PLAYING') return;
+                state.pendingTransition = null;
                 renderOrder(true);
             }, 1500);
             return;
@@ -546,9 +621,12 @@
     }
 
     function startShiftTimer() {
-        shell.clearTimers();
-        shell.setInterval(() => {
-            if (shell.state !== 'PLAYING') return;
+        if (state.timerHandle) {
+            shell.clearTimer(state.timerHandle);
+            state.timerHandle = null;
+        }
+        state.timerHandle = shell.setInterval(() => {
+            if (shell.getState() !== 'PLAYING') return;
             state.timeLeftSec = Math.max(0, state.timeLeftSec - 1);
             updateHud();
             if (state.timeLeftSec <= 0) {
@@ -562,6 +640,7 @@
         const bank = getBank();
         if (!bank) return;
 
+        shell.clearAllTimers();
         sound.init();
         if (sound.playGameStart) sound.playGameStart();
 
@@ -574,6 +653,8 @@
         state.orderMissed = false;
         state.waitingNext = false;
         state.inputLocked = false;
+        state.pendingTransition = null;
+        state.timerHandle = null;
         state.numericBuffer = '';
         state.score = 0;
         state.streak = 0;
@@ -600,7 +681,7 @@
         state.outcomes = new Array(state.orders.length).fill(null);
 
         shell.start();
-        if (sound.bgmEnabled && sound.startBgm) sound.startBgm();
+        startBgmIfEnabled();
         if (state.pace === 'timed' && !state.isPracticeDrill) {
             startShiftTimer();
         }
@@ -608,9 +689,11 @@
     }
 
     function finishShift(completed) {
-        shell.clearTimers();
+        shell.clearAllTimers();
+        state.timerHandle = null;
+        state.pendingTransition = null;
         stopAllSpeech();
-        if (sound.stopBgm) sound.stopBgm();
+        stopBgmNow();
 
         const total = state.orders.length || TOTAL_ORDERS;
         const acc = state.attemptedOrders > 0
@@ -725,41 +808,20 @@
         }
     });
 
-    const replaySpeech = () => {
-        const order = currentOrder();
-        if (!order) return;
-        const spoken = order.mode === 'twostep' && state.stepIndex === 1
-            ? order.steps[1].prompt
-            : (order.speechText || order.prompt);
-        speakPrompt(spoken);
-    };
+    const replaySpeech = () => speakPrompt(getOrderSpeechText(currentOrder()));
     els.speakBtn.addEventListener('click', replaySpeech);
     els.orderPrompt.addEventListener('click', replaySpeech);
 
     els.numpadKeys.forEach((btn) => {
-        btn.addEventListener('click', () => {
-            if (shell.state !== 'PLAYING' || state.inputLocked || state.waitingNext) return;
-            const k = btn.dataset.key;
-            if (k === '.' && (state.numericBuffer.includes('.') || (currentOrder() && currentOrder().grade === 3))) return;
-            if (state.numericBuffer.length >= 10) return;
-            state.numericBuffer += k;
-            updateNumericDisplay();
-        });
+        btn.addEventListener('click', () => appendNumericChar(btn.dataset.key));
     });
-
-    els.backspaceBtn.addEventListener('click', () => {
-        state.numericBuffer = state.numericBuffer.slice(0, -1);
-        updateNumericDisplay();
-    });
-
+    els.backspaceBtn.addEventListener('click', backspaceNumeric);
     els.clearNumBtn.addEventListener('click', () => {
+        if (shell.getState() !== 'PLAYING' || state.inputLocked || state.waitingNext) return;
         state.numericBuffer = '';
         updateNumericDisplay();
     });
-
-    els.submitNumBtn.addEventListener('click', () => {
-        if (state.numericBuffer) handleAnswerSubmit(state.numericBuffer, null);
-    });
+    els.submitNumBtn.addEventListener('click', submitNumeric);
 
     els.voiceToggle.addEventListener('click', () => {
         sound.voiceEnabled = !sound.voiceEnabled;
@@ -770,8 +832,8 @@
 
     els.bgmToggle.addEventListener('click', () => {
         sound.bgmEnabled = !sound.bgmEnabled;
-        if (sound.bgmEnabled && shell.state === 'PLAYING' && sound.startBgm) sound.startBgm();
-        else if (sound.stopBgm) sound.stopBgm();
+        if (sound.bgmEnabled && shell.getState() === 'PLAYING') startBgmIfEnabled();
+        else stopBgmNow();
         if (sound.saveAudioPrefs) sound.saveAudioPrefs();
         syncAudioButtons();
     });
@@ -783,7 +845,7 @@
     });
 
     document.addEventListener('keydown', (e) => {
-        if (shell.state !== 'PLAYING') return;
+        if (shell.getState() !== 'PLAYING') return;
         if (state.waitingNext) {
             if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
@@ -806,25 +868,15 @@
             return;
         }
 
-        if (/^[0-9]$/.test(e.key)) {
+        if (/^[0-9]$/.test(e.key) || e.key === '.') {
             e.preventDefault();
-            if (state.numericBuffer.length < 10) {
-                state.numericBuffer += e.key;
-                updateNumericDisplay();
-            }
-        } else if (e.key === '.') {
-            e.preventDefault();
-            if (!state.numericBuffer.includes('.') && currentOrder().grade !== 3 && state.numericBuffer.length < 10) {
-                state.numericBuffer += '.';
-                updateNumericDisplay();
-            }
+            appendNumericChar(e.key);
         } else if (e.key === 'Backspace') {
             e.preventDefault();
-            state.numericBuffer = state.numericBuffer.slice(0, -1);
-            updateNumericDisplay();
+            backspaceNumeric();
         } else if (e.key === 'Enter') {
             e.preventDefault();
-            if (state.numericBuffer) handleAnswerSubmit(state.numericBuffer, null);
+            submitNumeric();
         }
     });
 
