@@ -1,6 +1,8 @@
 // Fraction Pizza Dash — Challenge Modes: Build, Equivalent, Compare (T3.8)
 const PIZZA_TRACKS = {
     main: {
+        src: '../../assets/audio/bgm-fraction.mp3',
+        volume: 0.28,
         bpm: 136,
         leadWave: 'triangle',
         lead: [
@@ -40,7 +42,7 @@ class PizzaSoundManager extends window.ArcadeAudio.BaseSoundManager {
         if (this.bgmEnabled) {
             btn.innerText = '🎵 Music: On';
             btn.classList.add('active');
-            if (gameActive && !gamePaused) this.bgmController.start();
+            if (!gamePaused) this.bgmController.start();
         } else {
             btn.innerText = '🎵 Music: Off';
             btn.classList.remove('active');
@@ -64,6 +66,7 @@ class PizzaSoundManager extends window.ArcadeAudio.BaseSoundManager {
 }
 
 const sounds = new PizzaSoundManager();
+sounds.armAutoStart(() => !gamePaused);
 
 const CUSTOMERS = ['🧑‍🚀', '🦕', '👩‍🔬', '🤖', '🦊', '🐼'];
 const TOTAL_ORDERS = 10;
@@ -868,9 +871,9 @@ function finishShift(rushExpired = false) {
     sounds.stopSpeech();
     sounds.bgmController.stop();
     if (rushExpired) {
-        sounds.playError();
+        sounds.playDefeat();
     } else {
-        sounds.playFanfare([523.25, 659.25, 783.99, 1046.5]);
+        sounds.playVictory();
     }
 
     const endTitle = endScreen.querySelector('.pizza-title');

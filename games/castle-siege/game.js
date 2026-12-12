@@ -14,6 +14,8 @@
 
     const TRACKS = {
         march: {
+            src: '../../assets/audio/bgm-castle.mp3',
+            volume: 0.28,
             bpm: 132,
             lead: ['G4', 'B4', 'D5', 'G5', 'Fs5', 'D5', 'B4', 'D5', 'E5', 'C5', 'A4', 'C5', 'D5', 'B4', 'G4', '-'],
             bass: ['G2', 'G2', 'D3', 'D3', 'C3', 'C3', 'G2', 'D3']
@@ -22,7 +24,8 @@
 
     const sound = window.ArcadeAudio
         ? new window.ArcadeAudio.BaseSoundManager(TRACKS, 'march')
-        : { init() {}, playClick() {}, playError() {}, playSuccess() {}, playFanfare() {}, playTone() {}, speak() {}, stopSpeech() {}, soundEnabled: true, bgmEnabled: true, voiceEnabled: true };
+        : { init() {}, playClick() {}, playError() {}, playSuccess() {}, playVictory() {}, playDefeat() {}, playStreak() {}, playFanfare() {}, playTone() {}, speak() {}, stopSpeech() {}, armAutoStart() {}, soundEnabled: true, bgmEnabled: true, voiceEnabled: true };
+    if (sound.armAutoStart) sound.armAutoStart(() => !state.paused);
 
     const els = {
         waveVal: document.getElementById('wave-val'),
@@ -476,9 +479,9 @@
         const acc = state.attempts === 0 ? 0 : Math.round((state.correct / state.attempts) * 100);
         if (victory) {
             state.score += 300;
-            sound.playFanfare([523.25, 659.25, 783.99, 1046.5], 0.11);
+            sound.playVictory();
         } else {
-            sound.playError();
+            sound.playDefeat();
         }
 
         let starsEarned = 0;

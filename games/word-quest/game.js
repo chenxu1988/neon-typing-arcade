@@ -1,6 +1,8 @@
 // Word Quest — LAUSD Grade 3+ ELA Scaffold & Question Bank (T3.4)
 const QUEST_TRACKS = {
     main: {
+        src: '../../assets/audio/bgm-word.mp3',
+        volume: 0.26,
         bpm: 128,
         leadWave: 'triangle',
         lead: [
@@ -40,7 +42,7 @@ class QuestSoundManager extends window.ArcadeAudio.BaseSoundManager {
         if (this.bgmEnabled) {
             btn.innerText = '🎵 Music: On';
             btn.classList.add('active');
-            if (gameActive && !gamePaused) this.bgmController.start();
+            if (!gamePaused) this.bgmController.start();
         } else {
             btn.innerText = '🎵 Music: Off';
             btn.classList.remove('active');
@@ -62,6 +64,7 @@ class QuestSoundManager extends window.ArcadeAudio.BaseSoundManager {
 }
 
 const sounds = new QuestSoundManager();
+sounds.armAutoStart(() => !gamePaused);
 
 // Question bank loaded from db/word-quest-bank.js
 const QUEST_BANK = window.ArcadeDB.wordQuestBank;
@@ -479,9 +482,9 @@ function finishQuest(completed = true) {
     sounds.bgmController.stop();
     updateRelicButtons();
     if (completed) {
-        sounds.playFanfare([523.25, 659.25, 783.99, 1046.5]);
+        sounds.playVictory();
     } else {
-        sounds.playError();
+        sounds.playDefeat();
     }
 
     if (completed && timedMode && timeLeft > 0) score += timeLeft * 2;

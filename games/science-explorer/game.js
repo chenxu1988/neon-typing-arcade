@@ -1,6 +1,8 @@
 // Science Explorer — LAUSD Grade 3-5 STEM Rover Expedition (T4.1)
 const SCI_TRACKS = {
     main: {
+        src: '../../assets/audio/bgm-science.mp3',
+        volume: 0.26,
         bpm: 130,
         leadWave: 'triangle',
         lead: [
@@ -40,7 +42,7 @@ class SciSoundManager extends window.ArcadeAudio.BaseSoundManager {
         if (this.bgmEnabled) {
             btn.innerText = '🎵 Music: On';
             btn.classList.add('active');
-            if (gameActive && !gamePaused) this.bgmController.start();
+            if (!gamePaused) this.bgmController.start();
         } else {
             btn.innerText = '🎵 Music: Off';
             btn.classList.remove('active');
@@ -62,6 +64,7 @@ class SciSoundManager extends window.ArcadeAudio.BaseSoundManager {
 }
 
 const sounds = new SciSoundManager();
+sounds.armAutoStart(() => !gamePaused);
 
 // Question bank loaded from db/science-bank.js
 const SCIENCE_BANK = window.ArcadeDB.scienceBank;
@@ -659,9 +662,9 @@ function finishExpedition(completed = true) {
     sounds.stopSpeech();
     sounds.bgmController.stop();
     if (completed) {
-        sounds.playFanfare([523.25, 659.25, 783.99, 1046.5]);
+        sounds.playVictory();
     } else {
-        sounds.playError();
+        sounds.playDefeat();
     }
 
     if (completed && timedMode && timeLeft > 0) score += timeLeft * 2;

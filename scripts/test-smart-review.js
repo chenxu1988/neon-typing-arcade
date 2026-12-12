@@ -101,8 +101,15 @@ function loadGameHarness(relGameJs, options = {}) {
         playClick() {}
         playSuccess() {}
         playError() {}
+        playVictory() {}
+        playDefeat() {}
+        playStreak() {}
+        playBossAlert() {}
+        playFanfare() {}
         playAction() {}
         playGameStart() {}
+        armAutoStart() {}
+        disarmAutoStart() {}
     }
 
     const sandbox = {

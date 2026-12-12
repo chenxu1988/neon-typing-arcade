@@ -26,6 +26,8 @@
 
     const TRACKS = {
         factory: {
+            src: '../../assets/audio/bgm-logic.mp3',
+            volume: 0.26,
             bpm: 124,
             lead: ['C5', 'E5', 'G5', 'E5', 'A4', 'C5', 'E5', '-', 'F4', 'A4', 'C5', 'A4', 'G4', 'B4', 'D5', '-'],
             bass: ['C3', 'C3', 'A2', 'A2', 'F2', 'F2', 'G2', 'G2']
@@ -35,10 +37,12 @@
     const sound = window.ArcadeAudio
         ? new window.ArcadeAudio.BaseSoundManager(TRACKS, 'factory')
         : {
-            init() {}, playClick() {}, playError() {}, playSuccess() {}, playFanfare() {},
-            playGameStart() {}, speak() {}, stopSpeech() {}, saveAudioPrefs() {},
+            init() {}, playClick() {}, playError() {}, playSuccess() {}, playVictory() {}, playDefeat() {},
+            playStreak() {}, playFanfare() {}, playGameStart() {}, speak() {}, stopSpeech() {},
+            saveAudioPrefs() {}, armAutoStart() {},
             soundEnabled: true, bgmEnabled: true, voiceEnabled: true
         };
+    if (sound.armAutoStart) sound.armAutoStart(() => shell ? shell.state !== 'PAUSED' : true);
 
     const els = {
         menuScreen: document.getElementById('menu-screen'),
@@ -615,7 +619,9 @@
             state.timerHandle = null;
             if (sound.bgmController) sound.bgmController.stop();
             if (result.accuracy >= 75) {
-                sound.playFanfare([523.25, 659.25, 783.99, 1046.5], 0.1);
+                sound.playVictory();
+            } else if (result.completed === false) {
+                sound.playDefeat();
             } else {
                 sound.playSuccess();
             }

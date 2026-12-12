@@ -1,0 +1,105 @@
+{
+  "licensePolicy": "Commercial-safe only (CC0 1.0, Public Domain, CC BY 4.0)",
+  "totalBytes": 3931528,
+  "tracks": [
+    {
+      "file": "bgm-hub.mp3",
+      "title": "8Bit Title Screen",
+      "author": "looneybits",
+      "license": "CC0 1.0",
+      "sourceUrl": "https://opengameart.org/content/8bit-title-screen",
+      "downloadUrl": "https://opengameart.org/sites/default/files/8Bit%20Title%20Screen.mp3",
+      "bytes": 356018
+    },
+    {
+      "file": "bgm-astro.mp3",
+      "title": "8-Bit Space Adventure Theme",
+      "author": "OpenGameArt Contributor",
+      "license": "CC0 1.0",
+      "sourceUrl": "https://opengameart.org/content/8-bit-space-adventure-theme",
+      "downloadUrl": "https://opengameart.org/sites/default/files/space_quest_intro.mp3",
+      "bytes": 307200
+    },
+    {
+      "file": "bgm-castle.mp3",
+      "title": "Loopable beat for ludumdare game",
+      "author": "Alexandr Zhelanov",
+      "license": "CC0 1.0",
+      "sourceUrl": "https://opengameart.org/content/loopable-beat-for-ludumdare-game",
+      "downloadUrl": "https://opengameart.org/sites/default/files/test_0.mp3",
+      "bytes": 154643
+    },
+    {
+      "file": "bgm-dino.mp3",
+      "title": "Happy Adventure (Loop)",
+      "author": "fluffrabbit",
+      "license": "CC0 1.0",
+      "sourceUrl": "https://opengameart.org/content/happy-adventure-loop",
+      "downloadUrl": "https://opengameart.org/sites/default/files/happy_adveture.mp3",
+      "bytes": 636925
+    },
+    {
+      "file": "bgm-fraction.mp3",
+      "title": "Gone Fishin'",
+      "author": "LSH",
+      "license": "CC0 1.0",
+      "sourceUrl": "https://opengameart.org/content/gone-fishin",
+      "downloadUrl": "https://opengameart.org/sites/default/files/the_reel_winner_by_memoraphile_CC0.mp3",
+      "bytes": 171520
+    },
+    {
+      "file": "bgm-life.mp3",
+      "title": "Happy Loop",
+      "author": "OpenGameArt Contributor",
+      "license": "CC0 1.0",
+      "sourceUrl": "https://opengameart.org/content/happy-loop",
+      "downloadUrl": "https://opengameart.org/sites/default/files/happy%20loop_0.mp3",
+      "bytes": 505021
+    },
+    {
+      "file": "bgm-logic.mp3",
+      "title": "Crystal Cave (song18)",
+      "author": "messersm",
+      "license": "CC0 1.0",
+      "sourceUrl": "https://opengameart.org/content/crystal-cave-song18",
+      "downloadUrl": "https://opengameart.org/sites/default/files/song18_0.mp3",
+      "bytes": 534852
+    },
+    {
+      "file": "bgm-plane.mp3",
+      "title": "Mysterious Ambience (song21)",
+      "author": "Yword",
+      "license": "CC0 1.0",
+      "sourceUrl": "https://opengameart.org/content/mysterious-ambience-song21",
+      "downloadUrl": "https://opengameart.org/sites/default/files/song21_0.mp3",
+      "bytes": 466283
+    },
+    {
+      "file": "bgm-science.mp3",
+      "title": "CC0 Scraps",
+      "author": "Yaotu",
+      "license": "CC0 1.0",
+      "sourceUrl": "https://opengameart.org/content/cc0-scraps",
+      "downloadUrl": "https://opengameart.org/sites/default/files/qiwuet.mp3",
+      "bytes": 249800
+    },
+    {
+      "file": "bgm-word.mp3",
+      "title": "Flakey B#",
+      "author": "OpenGameArt Contributor",
+      "license": "CC BY 4.0",
+      "sourceUrl": "https://opengameart.org/content/flakey-b-0",
+      "downloadUrl": "https://opengameart.org/sites/default/files/399.%20Flakey%20B%23_0.mp3",
+      "bytes": 402911
+    },
+    {
+      "file": "bgm-boss.mp3",
+      "title": "cc0-scraps",
+      "author": "Yaotu",
+      "license": "CC0 1.0",
+      "sourceUrl": "https://opengameart.org/content/cc0-scraps",
+      "downloadUrl": "https://opengameart.org/sites/default/files/age.mp3",
+      "bytes": 146355
+    }
+  ]
+}

@@ -57,6 +57,8 @@ const newRecordBadge = document.getElementById('new-record-badge');
 // --- Cheerful Procedural Chiptune BGM (via shared/audio.js) ---
 const DINO_TRACKS = {
     main: {
+        src: '../../assets/audio/bgm-dino.mp3',
+        volume: 0.28,
         bpm: 125,
         leadWave: 'triangle',
         bassWave: 'sine',
@@ -100,7 +102,7 @@ class SoundManager extends window.ArcadeAudio.BaseSoundManager {
         if (this.bgmEnabled) {
             btn.innerText = '🎵 Music: On';
             btn.classList.add('active');
-            if (gameActive) this.bgmController.start();
+            if (!gamePaused) this.bgmController.start();
         } else {
             btn.innerText = '🎵 Music: Off';
             btn.classList.remove('active');
@@ -130,6 +132,7 @@ class SoundManager extends window.ArcadeAudio.BaseSoundManager {
 }
 
 const sounds = new SoundManager();
+sounds.armAutoStart(() => !gamePaused);
 
 // --- Persistence ---
 function loadBestStats() {
@@ -739,9 +742,9 @@ function showVictory(completed = true) {
     sounds.bgmController.stop();
     sounds.stopSpeech();
     if (completed) {
-        sounds.playFanfare([523.25, 659.25, 783.99, 1046.5]);
+        sounds.playVictory();
     } else {
-        sounds.playError();
+        sounds.playDefeat();
     }
 
     const finalWpm = getWpm();

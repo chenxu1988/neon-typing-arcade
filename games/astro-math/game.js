@@ -1,6 +1,8 @@
 // Astro Math Defense — Core Gameplay, Numpad, Hints & Progression (T3.2)
 const MATH_TRACKS = {
     main: {
+        src: '../../assets/audio/bgm-astro.mp3',
+        volume: 0.28,
         bpm: 138,
         leadWave: 'square',
         lead: [
@@ -40,7 +42,7 @@ class MathSoundManager extends window.ArcadeAudio.BaseSoundManager {
         if (this.bgmEnabled) {
             btn.innerText = '🎵 Music: On';
             btn.classList.add('active');
-            if (gameActive && !gamePaused) this.bgmController.start();
+            if (!gamePaused) this.bgmController.start();
         } else {
             btn.innerText = '🎵 Music: Off';
             btn.classList.remove('active');
@@ -64,6 +66,7 @@ class MathSoundManager extends window.ArcadeAudio.BaseSoundManager {
 }
 
 const sounds = new MathSoundManager();
+sounds.armAutoStart(() => !gamePaused);
 
 const DIFFICULTY_PRESETS = {
     easy: { baseSpeed: 0.42, spawnMs: 3600, minSpawnMs: 2200, speedStep: 0.05 },
@@ -743,6 +746,11 @@ function endGame() {
     mathBoss.classList.remove('active');
     sounds.stopSpeech();
     sounds.bgmController.stop();
+    if (totalAttempts > 0 && score > 0 && lives > 0) {
+        sounds.playVictory();
+    } else {
+        sounds.playDefeat();
+    }
 
     const acc = totalAttempts === 0 ? 0 : Math.max(0, Math.round(((totalAttempts - wrongAttempts) / totalAttempts) * 100));
     const missedList = Array.from(missedFacts.values());

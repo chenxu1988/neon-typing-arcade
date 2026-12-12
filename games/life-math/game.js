@@ -1,6 +1,8 @@
 // Time, Money & Area Dash — Practical LAUSD Grade 3-5 Math (T4.3)
 const LIFE_TRACKS = {
     main: {
+        src: '../../assets/audio/bgm-life.mp3',
+        volume: 0.28,
         bpm: 132,
         leadWave: 'triangle',
         lead: [
@@ -40,7 +42,7 @@ class LifeSoundManager extends window.ArcadeAudio.BaseSoundManager {
         if (this.bgmEnabled) {
             btn.innerText = '🎵 Music: On';
             btn.classList.add('active');
-            if (gameActive && !gamePaused) this.bgmController.start();
+            if (!gamePaused) this.bgmController.start();
         } else {
             btn.innerText = '🎵 Music: Off';
             btn.classList.remove('active');
@@ -64,6 +66,7 @@ class LifeSoundManager extends window.ArcadeAudio.BaseSoundManager {
 }
 
 const sounds = new LifeSoundManager();
+sounds.armAutoStart(() => !gamePaused);
 
 const TOTAL_ROUNDS = 10;
 let gameActive = false;
@@ -962,9 +965,9 @@ function finishDash(completed = true) {
     sounds.stopSpeech();
     sounds.bgmController.stop();
     if (completed) {
-        sounds.playFanfare([523.25, 659.25, 783.99, 1046.5]);
+        sounds.playVictory();
     } else {
-        sounds.playError();
+        sounds.playDefeat();
     }
 
     if (completed && timedMode && timeLeft > 0) score += timeLeft * 2;

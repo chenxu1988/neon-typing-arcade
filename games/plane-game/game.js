@@ -255,6 +255,8 @@ function updateSectorBestBanner() {
 // --- Procedural Chiptune Music Tracks (via shared/audio.js) ---
 const CHIPTUNE_TRACKS = {
     stage1: {
+        src: '../../assets/audio/bgm-plane.mp3',
+        volume: 0.28,
         bpm: 134,
         leadWave: 'square',
         lead: [
@@ -271,6 +273,8 @@ const CHIPTUNE_TRACKS = {
         ]
     },
     stage2: {
+        src: '../../assets/audio/bgm-plane.mp3',
+        volume: 0.28,
         bpm: 142,
         leadWave: 'sawtooth',
         lead: [
@@ -287,6 +291,8 @@ const CHIPTUNE_TRACKS = {
         ]
     },
     stage3: {
+        src: '../../assets/audio/bgm-plane.mp3',
+        volume: 0.28,
         bpm: 150,
         leadWave: 'square',
         lead: [
@@ -303,6 +309,8 @@ const CHIPTUNE_TRACKS = {
         ]
     },
     boss: {
+        src: '../../assets/audio/bgm-boss.mp3',
+        volume: 0.30,
         bpm: 162,
         leadWave: 'sawtooth',
         lead: [
@@ -376,195 +384,17 @@ class SoundManager extends window.ArcadeAudio.BaseSoundManager {
         this.speak(word, force);
     }
 
-    playLaser() {
-        if (!this.soundEnabled) return;
-        this.init();
-
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(880, this.ctx.currentTime);
-        osc.frequency.exponentialRampToValueAtTime(110, this.ctx.currentTime + 0.12);
-
-        gain.gain.setValueAtTime(0.08, this.ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.12);
-
-        osc.connect(gain);
-        gain.connect(this.ctx.destination);
-
-        osc.start();
-        osc.stop(this.ctx.currentTime + 0.12);
-    }
-
-    playExplosion() {
-        if (!this.soundEnabled) return;
-        this.init();
-
-        const bufferSize = this.ctx.sampleRate * 0.4;
-        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
-        const data = buffer.getChannelData(0);
-
-        for (let i = 0; i < bufferSize; i++) {
-            data[i] = Math.random() * 2 - 1;
-        }
-
-        const noiseNode = this.ctx.createBufferSource();
-        noiseNode.buffer = buffer;
-
-        const filter = this.ctx.createBiquadFilter();
-        filter.type = 'bandpass';
-        filter.frequency.setValueAtTime(100, this.ctx.currentTime);
-        filter.frequency.exponentialRampToValueAtTime(10, this.ctx.currentTime + 0.4);
-
-        const gain = this.ctx.createGain();
-        gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.4);
-
-        noiseNode.connect(filter);
-        filter.connect(gain);
-        gain.connect(this.ctx.destination);
-
-        noiseNode.start();
-        noiseNode.stop(this.ctx.currentTime + 0.4);
-    }
-
-    playHit() {
-        if (!this.soundEnabled) return;
-        this.init();
-
-        const osc1 = this.ctx.createOscillator();
-        const osc2 = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-
-        osc1.type = 'sawtooth';
-        osc2.type = 'sawtooth';
-
-        osc1.frequency.setValueAtTime(130, this.ctx.currentTime);
-        osc2.frequency.setValueAtTime(127, this.ctx.currentTime);
-
-        gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
-        gain.gain.linearRampToValueAtTime(0.001, this.ctx.currentTime + 0.3);
-
-        osc1.connect(gain);
-        osc2.connect(gain);
-        gain.connect(this.ctx.destination);
-
-        osc1.start();
-        osc2.start();
-
-        osc1.stop(this.ctx.currentTime + 0.3);
-        osc2.stop(this.ctx.currentTime + 0.3);
-    }
-
-    playShieldUp() {
-        if (!this.soundEnabled) return;
-        this.init();
-
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(220, this.ctx.currentTime);
-        osc.frequency.exponentialRampToValueAtTime(1200, this.ctx.currentTime + 0.35);
-
-        gain.gain.setValueAtTime(0.01, this.ctx.currentTime);
-        gain.gain.linearRampToValueAtTime(0.08, this.ctx.currentTime + 0.1);
-        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.35);
-
-        osc.connect(gain);
-        gain.connect(this.ctx.destination);
-
-        osc.start();
-        osc.stop(this.ctx.currentTime + 0.35);
-    }
-
-    playShieldDown() {
-        if (!this.soundEnabled) return;
-        this.init();
-
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(350, this.ctx.currentTime);
-        osc.frequency.linearRampToValueAtTime(60, this.ctx.currentTime + 0.25);
-
-        const bufferSize = this.ctx.sampleRate * 0.25;
-        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
-        const data = buffer.getChannelData(0);
-        for (let i = 0; i < bufferSize; i++) {
-            data[i] = Math.random() * 2 - 1;
-        }
-        const noiseNode = this.ctx.createBufferSource();
-        noiseNode.buffer = buffer;
-        const noiseGain = this.ctx.createGain();
-        noiseGain.gain.setValueAtTime(0.12, this.ctx.currentTime);
-        noiseGain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.25);
-
-        gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.25);
-
-        osc.connect(gain);
-        gain.connect(this.ctx.destination);
-        noiseNode.connect(noiseGain);
-        noiseGain.connect(this.ctx.destination);
-
-        osc.start();
-        noiseNode.start();
-
-        osc.stop(this.ctx.currentTime + 0.25);
-        noiseNode.stop(this.ctx.currentTime + 0.25);
-    }
-
-    playComboUp() {
-        if (!this.soundEnabled) return;
-        this.init();
-
-        const time = this.ctx.currentTime;
-        const freqs = [523.25, 659.25, 783.99];
-
-        freqs.forEach((freq, idx) => {
-            const osc = this.ctx.createOscillator();
-            const gain = this.ctx.createGain();
-
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(freq, time + idx * 0.08);
-
-            gain.gain.setValueAtTime(0.06, time + idx * 0.08);
-            gain.gain.exponentialRampToValueAtTime(0.001, time + idx * 0.08 + 0.15);
-
-            osc.connect(gain);
-            gain.connect(this.ctx.destination);
-
-            osc.start(time + idx * 0.08);
-            osc.stop(time + idx * 0.08 + 0.15);
-        });
-    }
-
-    playUnlock() {
-        if (!this.soundEnabled) return;
-        this.init();
-
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(420, this.ctx.currentTime);
-        osc.frequency.exponentialRampToValueAtTime(240, this.ctx.currentTime + 0.09);
-
-        gain.gain.setValueAtTime(0.06, this.ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.09);
-
-        osc.connect(gain);
-        gain.connect(this.ctx.destination);
-
-        osc.start();
-        osc.stop(this.ctx.currentTime + 0.09);
-    }
+    playLaser() { this.playAction('plane_laser'); }
+    playExplosion() { this.playAction('explosion'); }
+    playHit() { this.playAction('hit'); }
+    playShieldUp() { this.playAction('shield_up'); }
+    playShieldDown() { this.playAction('shield_down'); }
+    playComboUp(count = 3) { this.playStreak(count); }
+    playUnlock() { this.playAction('unlock'); }
 }
 
 const sounds = new SoundManager();
+sounds.armAutoStart(() => !gamePaused);
 
 // --- Core Game Functions ---
 
@@ -1627,7 +1457,7 @@ function triggerBossBattle() {
         sounds.bgmController.setTrack('boss');
     }
 
-    sounds.playHit();
+    sounds.playBossAlert();
     triggerScreenShake();
     setTimeout(triggerScreenShake, 300);
 
@@ -2026,12 +1856,13 @@ function endGame(isVictory = false) {
             gameoverTitle.classList.remove('error');
             gameoverTitle.style.color = '#4ade80';
             gameoverSubtitle.innerText = 'All 3 Boss fleets neutralized! Your flight telemetry is saved.';
-            sounds.playFanfare([523.25, 659.25, 783.99, 1046.5]);
+            sounds.playVictory();
         } else {
             gameoverTitle.innerText = 'MISSION FAILED';
             gameoverTitle.classList.add('error');
             gameoverTitle.style.color = '';
             gameoverSubtitle.innerText = 'Your hulls collapsed from the kinetic impact of un-typed debris.';
+            sounds.playDefeat();
         }
     }
 

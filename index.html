@@ -33,6 +33,7 @@
             text-align: center;
         }
         .profile-bar {
+            width: min(var(--hub-max-width), 100%);
             display: flex;
             flex-wrap: wrap;
             align-items: center;
@@ -41,7 +42,7 @@
             margin-bottom: 16px;
         }
         .badges-panel {
-            width: min(860px, 100%);
+            width: min(var(--hub-max-width), 100%);
             margin-bottom: 22px;
             padding: 12px 16px;
             background: rgba(255, 255, 255, 0.03);
@@ -53,9 +54,19 @@
         }
         .grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            grid-template-columns: repeat(3, minmax(0, 1fr));
             gap: 24px;
-            width: min(860px, 100%);
+            width: min(var(--hub-max-width), 100%);
+        }
+        @media (max-width: 960px) {
+            .grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+        @media (max-width: 620px) {
+            .grid {
+                grid-template-columns: 1fr;
+            }
         }
         .card {
             background: var(--arcade-card);
@@ -171,7 +182,7 @@
             gap: 8px;
             margin: 0 auto 18px;
             padding: 10px 16px;
-            max-width: 860px;
+            width: min(var(--hub-max-width), 100%);
             background: rgba(255, 0, 127, 0.12);
             border: 1px solid rgba(255, 0, 127, 0.45);
             border-radius: 14px;
@@ -235,7 +246,7 @@
         .shop-name { font-size: 0.9rem; font-weight: 800; }
         .shop-cat { font-size: 0.72rem; color: var(--arcade-muted); text-transform: uppercase; }
         .hub-footer {
-            width: min(860px, 100%);
+            width: min(var(--hub-max-width), 100%);
             margin-top: 32px;
             padding: 14px 18px;
             border-top: 1px solid rgba(255, 255, 255, 0.12);
@@ -292,6 +303,7 @@
         <span id="hub-badges-count" class="arcade-pill">🏆 0/16 Badges</span>
         <button id="open-stickers-btn" class="arcade-btn" type="button">📓 Stickers (0/16)</button>
         <button id="open-shop-btn" class="arcade-btn secondary" type="button">🛍️ Star Shop</button>
+        <button id="bgm-toggle" class="arcade-btn secondary active" type="button">🎵 Music: On</button>
         <button id="open-voice-btn" class="arcade-btn secondary" type="button">🗣️ Voice</button>
         <button id="open-report-btn" class="arcade-btn" type="button">📊 Parent / Teacher Report</button>
     </div>
@@ -1446,12 +1458,51 @@
             window.ArcadeAudio.setPreferredVoiceURI(voiceSelect.value);
             renderVoiceModal();
         });
+        // --- Hub Background Music (auto-starts on first gesture, shares audioPrefs.bgmEnabled) ---
+        const HUB_BGM_TRACKS = {
+            hub: {
+                src: 'assets/audio/bgm-hub.mp3',
+                volume: 0.24,
+                bpm: 120,
+                leadWave: 'triangle',
+                lead: ['C5', null, 'E5', 'G5', 'A5', null, 'G5', 'E5', 'F5', null, 'D5', null, 'C5', null, null, null],
+                bass: ['C3', 'G3', 'A2', 'E3', 'F2', 'C3', 'G2', 'C3']
+            }
+        };
+        const hubAudio = (window.ArcadeAudio && typeof window.ArcadeAudio.BaseSoundManager === 'function')
+            ? new window.ArcadeAudio.BaseSoundManager(HUB_BGM_TRACKS, 'hub')
+            : null;
+        const hubBgmBtn = document.getElementById('bgm-toggle');
+        if (hubAudio && hubBgmBtn) {
+            hubAudio.syncAudioButtons();
+            hubBgmBtn.addEventListener('click', () => {
+                hubAudio.init();
+                // If autoplay was blocked by the browser, first click unlocks music instead of muting
+                if (hubAudio.bgmEnabled && hubAudio.bgmController.autoplayBlocked) {
+                    hubAudio.bgmController.start();
+                } else {
+                    hubAudio.bgmEnabled = !hubAudio.bgmEnabled;
+                    if (hubAudio.bgmEnabled) {
+                        hubAudio.bgmController.start();
+                    } else {
+                        hubAudio.bgmController.stop();
+                    }
+                    hubAudio.saveAudioPrefs();
+                }
+                hubAudio.syncAudioButtons();
+                hubBgmBtn.blur();
+            });
+            hubAudio.armAutoStart();
+        }
+
         document.getElementById('test-voice-btn').addEventListener('click', () => {
             if (!window.ArcadeAudio) return;
-            window.ArcadeAudio.speakText(
-                'Welcome to the arcade! What is 6 × 7? Let us solve it together.',
-                { force: true }
-            );
+            const sample = 'Welcome to the arcade! What is 6 × 7? Let us solve it together.';
+            if (hubAudio) {
+                hubAudio.speak(sample, true);
+            } else {
+                window.ArcadeAudio.speakText(sample, { force: true });
+            }
         });
         if ('speechSynthesis' in window && typeof window.speechSynthesis.addEventListener === 'function') {
             window.speechSynthesis.addEventListener('voiceschanged', () => {

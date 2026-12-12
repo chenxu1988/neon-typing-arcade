@@ -7,8 +7,11 @@
         C4: 261.63, D4: 293.66, Eb4: 311.13, E4: 329.63, F4: 349.23, Fs4: 369.99,
         G4: 392.00, Gs4: 415.30, A4: 440.00, Bb4: 466.16, B4: 493.88,
         C5: 523.25, D5: 587.33, Eb5: 622.25, E5: 659.25, F5: 698.46, Fs5: 739.99,
-        G5: 783.99, A5: 880.00, B5: 987.77, C6: 1046.50
+        G5: 783.99, A5: 880.00, B5: 987.77, C6: 1046.50, D6: 1174.66, E6: 1318.51
     };
+
+    const DEFAULT_BGM_VOLUME = 0.28;
+    const DUCK_MULTIPLIER = 0.25;
 
     class ChiptuneSequencer {
         constructor(tracks = {}, defaultTrack = null) {
@@ -26,7 +29,7 @@
             this.ctx = ctx;
             if (ctx && typeof ctx.createGain === 'function') {
                 this.masterGain = ctx.createGain();
-                this.masterGain.gain.setValueAtTime(this.ducked ? 0.25 : 1.0, ctx.currentTime);
+                this.masterGain.gain.setValueAtTime(this.ducked ? DUCK_MULTIPLIER : 1.0, ctx.currentTime);
                 this.masterGain.connect(ctx.destination);
             }
         }
@@ -35,7 +38,7 @@
             this.ducked = Boolean(isDucked);
             if (this.ctx && this.masterGain) {
                 const now = this.ctx.currentTime;
-                const target = this.ducked ? 0.25 : 1.0;
+                const target = this.ducked ? DUCK_MULTIPLIER : 1.0;
                 this.masterGain.gain.cancelScheduledValues(now);
                 this.masterGain.gain.setTargetAtTime(target, now, 0.08);
             }
@@ -149,6 +152,231 @@
             }
 
             this.step++;
+        }
+    }
+
+    /**
+     * File-safe hybrid BGM player (ADR 0003).
+     * Plays curated .mp3 loops via HTMLAudioElement (no fetch/CORS on file://)
+     * with smooth JS volume ramping for fade-in/out and Audio Ducking,
+     * falling back automatically to ChiptuneSequencer if a track omits src or fails.
+     */
+    class BgmPlayer {
+        constructor(tracks = {}, defaultTrack = null) {
+            this.tracks = tracks || {};
+            this.currentTrack = defaultTrack || Object.keys(this.tracks)[0] || null;
+            this.isPlaying = false;
+            this.autoplayBlocked = false;
+            this.onStateChange = null;
+            this.ducked = false;
+            this.ctx = null;
+            this.audioCache = {};
+            this.failedSrcs = new Set();
+            this.activeAudio = null;
+            this.rampTimer = null;
+            this.fallback = new ChiptuneSequencer(this.tracks, this.currentTrack);
+        }
+
+        setContext(ctx) {
+            this.ctx = ctx;
+            this.fallback.setContext(ctx);
+        }
+
+        setTracks(tracks, defaultTrack = null) {
+            this.tracks = tracks || {};
+            this.currentTrack = defaultTrack || Object.keys(this.tracks)[0] || null;
+            this.fallback.setTracks(this.tracks, this.currentTrack);
+        }
+
+        _nominalVolume(track) {
+            if (track && typeof track.volume === 'number' && Number.isFinite(track.volume)) {
+                return Math.max(0, Math.min(1, track.volume));
+            }
+            return DEFAULT_BGM_VOLUME;
+        }
+
+        _targetVolume(track) {
+            const base = this._nominalVolume(track || this.tracks[this.currentTrack]);
+            return this.ducked ? base * DUCK_MULTIPLIER : base;
+        }
+
+        _clearRamp() {
+            if (this.rampTimer) {
+                clearInterval(this.rampTimer);
+                this.rampTimer = null;
+            }
+        }
+
+        _rampTo(audio, target, durationMs = 240) {
+            this._clearRamp();
+            if (!audio) return;
+            const clamped = Math.max(0, Math.min(1, target));
+            const startVol = typeof audio.volume === 'number' ? audio.volume : clamped;
+            if (durationMs <= 0 || Math.abs(startVol - clamped) < 0.004) {
+                try {
+                    audio.volume = clamped;
+                } catch {
+                    // Ignore audio volume assignment errors
+                }
+                return;
+            }
+            const startTime = Date.now();
+            this.rampTimer = setInterval(() => {
+                const ratio = Math.min(1, (Date.now() - startTime) / durationMs);
+                const next = startVol + (clamped - startVol) * ratio;
+                try {
+                    audio.volume = Math.max(0, Math.min(1, next));
+                } catch {
+                    // Ignore
+                }
+                if (ratio >= 1 || !this.isPlaying || this.activeAudio !== audio) {
+                    this._clearRamp();
+                }
+            }, 20);
+        }
+
+        _getOrCreateAudio(src) {
+            if (this.audioCache[src]) return this.audioCache[src];
+            if (typeof global.Audio !== 'function') return null;
+            const audio = new global.Audio(src);
+            audio.loop = true;
+            audio.preload = 'auto';
+            if (typeof audio.addEventListener === 'function') {
+                audio.addEventListener('error', () => {
+                    this.failedSrcs.add(src);
+                    if (this.activeAudio === audio) {
+                        this._clearRamp();
+                        this.activeAudio = null;
+                        if (this.isPlaying) {
+                            this.fallback.start();
+                        }
+                    }
+                });
+            }
+            this.audioCache[src] = audio;
+            return audio;
+        }
+
+        setDucking(isDucked) {
+            this.ducked = Boolean(isDucked);
+            this.fallback.setDucking(this.ducked);
+            if (this.activeAudio && this.isPlaying) {
+                this._rampTo(this.activeAudio, this._targetVolume(), 120);
+            }
+        }
+
+        setTrack(trackName) {
+            if (!this.tracks[trackName]) return;
+            if (this.currentTrack === trackName) return;
+            const wasPlaying = this.isPlaying;
+            if (this.activeAudio) {
+                this._clearRamp();
+                try {
+                    this.activeAudio.pause();
+                    this.activeAudio.currentTime = 0;
+                } catch {
+                    // Ignore
+                }
+                this.activeAudio = null;
+            }
+            this.fallback.stop();
+            this.currentTrack = trackName;
+            this.fallback.setTrack(trackName);
+            this.isPlaying = false;
+            if (wasPlaying) {
+                this.start();
+            }
+        }
+
+        start() {
+            if (!this.currentTrack || !this.tracks[this.currentTrack]) return false;
+            const track = this.tracks[this.currentTrack];
+
+            if (this.isPlaying) {
+                if (this.activeAudio && !this.activeAudio.paused) return true;
+                if (this.fallback.isPlaying) return true;
+            }
+
+            this.isPlaying = true;
+
+            if (track.src && !this.failedSrcs.has(track.src) && typeof global.Audio === 'function') {
+                this.fallback.stop();
+                const audio = this._getOrCreateAudio(track.src);
+                if (audio) {
+                    this.activeAudio = audio;
+                    try {
+                        audio.volume = 0;
+                    } catch {
+                        // Ignore
+                    }
+                    let playResult;
+                    try {
+                        playResult = audio.play();
+                    } catch (err) {
+                        playResult = Promise.reject(err);
+                    }
+                    if (playResult && typeof playResult.then === 'function') {
+                        playResult.then(() => {
+                            this.autoplayBlocked = false;
+                            if (this.isPlaying && this.activeAudio === audio) {
+                                this._rampTo(audio, this._targetVolume(track), 280);
+                            }
+                            if (typeof this.onStateChange === 'function') this.onStateChange('playing');
+                        }).catch((err) => {
+                            if (err && err.name === 'NotAllowedError') {
+                                // Browser autoplay policy blocked start before gesture; keep src valid
+                                if (this.activeAudio === audio) {
+                                    this.isPlaying = false;
+                                    this.autoplayBlocked = true;
+                                }
+                                if (typeof this.onStateChange === 'function') this.onStateChange('blocked');
+                                return;
+                            }
+                            this.failedSrcs.add(track.src);
+                            if (this.activeAudio === audio) {
+                                this._clearRamp();
+                                this.activeAudio = null;
+                                if (this.isPlaying) {
+                                    this.fallback.start();
+                                }
+                            }
+                        });
+                    } else {
+                        this._rampTo(audio, this._targetVolume(track), 280);
+                    }
+                    return true;
+                }
+            }
+
+            this.fallback.start();
+            return this.fallback.isPlaying;
+        }
+
+        stop() {
+            this.isPlaying = false;
+            this.autoplayBlocked = false;
+            this._clearRamp();
+            if (this.activeAudio) {
+                try {
+                    this.activeAudio.pause();
+                } catch {
+                    // Ignore
+                }
+            }
+            this.fallback.stop();
+            if (typeof this.onStateChange === 'function') this.onStateChange('stopped');
+        }
+
+        reset() {
+            this.stop();
+            Object.keys(this.audioCache).forEach((src) => {
+                try {
+                    this.audioCache[src].currentTime = 0;
+                } catch {
+                    // Ignore
+                }
+            });
+            this.activeAudio = null;
         }
     }
 
@@ -357,15 +585,20 @@
         }
     }
 
+    const STREAK_SCALE = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66, 1318.51];
+
     class BaseSoundManager {
         constructor(tracks = {}, defaultTrack = null) {
             this.ctx = null;
+            this._noiseBuffer = null;
+            this._noiseBufferCtx = null;
             this.soundEnabled = true;
             this.bgmEnabled = true;
             this.voiceEnabled = true;
             this._startSfxUntil = 0;
             this._pendingSpeakTimer = null;
-            this.bgmController = new ChiptuneSequencer(tracks, defaultTrack);
+            this._autoStartCleanup = null;
+            this.bgmController = new BgmPlayer(tracks, defaultTrack);
             this.loadAudioPrefs();
             if (typeof setTimeout === 'function') {
                 setTimeout(() => this.syncAudioButtons(), 0);
@@ -415,8 +648,12 @@
             }
             const bgmBtn = global.document.getElementById('bgm-toggle');
             if (bgmBtn) {
-                bgmBtn.innerText = this.bgmEnabled ? '🎵 Music: On' : '🎵 Music: Off';
-                bgmBtn.classList.toggle('active', this.bgmEnabled);
+                const blocked = Boolean(this.bgmEnabled && this.bgmController && this.bgmController.autoplayBlocked);
+                bgmBtn.innerText = blocked
+                    ? '🎵 Tap for Music'
+                    : (this.bgmEnabled ? '🎵 Music: On' : '🎵 Music: Off');
+                bgmBtn.classList.toggle('active', this.bgmEnabled && !blocked);
+                bgmBtn.classList.toggle('needs-unlock', blocked);
             }
             const voiceBtn = global.document.getElementById('voice-toggle');
             if (voiceBtn) {
@@ -438,6 +675,165 @@
             }
         }
 
+        /**
+         * Attempts to start BGM immediately (respecting bgmEnabled), and if blocked
+         * by browser autoplay policy, unlocks cleanly on the first user gesture.
+         */
+        armAutoStart(shouldPlayFn = null) {
+            this.disarmAutoStart();
+            if (this.bgmController) {
+                this.bgmController.onStateChange = () => this.syncAudioButtons();
+            }
+            const canPlay = () => {
+                if (typeof shouldPlayFn !== 'function') return true;
+                try {
+                    return Boolean(shouldPlayFn());
+                } catch {
+                    return true;
+                }
+            };
+            const tryStart = () => {
+                if (!this.bgmEnabled) return false;
+                if (!canPlay()) return false;
+                this.init();
+                return Boolean(this.bgmController.start());
+            };
+
+            // Defer initial autoplay attempt until after caller module finishes initializing
+            if (typeof setTimeout === 'function') {
+                setTimeout(() => tryStart(), 0);
+            } else {
+                tryStart();
+            }
+
+            if (!global.document || typeof global.document.addEventListener !== 'function') return;
+            const events = ['pointerdown', 'keydown', 'click', 'touchstart'];
+            const onGesture = (ev) => {
+                // If user clicks #bgm-toggle while autoplay is blocked, let the button handler unlock it
+                if (ev && ev.target && ev.target.id === 'bgm-toggle') {
+                    this.disarmAutoStart();
+                    return;
+                }
+                this.disarmAutoStart();
+                tryStart();
+            };
+            events.forEach((evt) => global.document.addEventListener(evt, onGesture, { capture: true, passive: true }));
+            this._autoStartCleanup = () => {
+                events.forEach((evt) => global.document.removeEventListener(evt, onGesture, { capture: true }));
+                this._autoStartCleanup = null;
+            };
+        }
+
+        disarmAutoStart() {
+            if (typeof this._autoStartCleanup === 'function') {
+                this._autoStartCleanup();
+            }
+        }
+
+        _ttsScale() {
+            return (global.speechSynthesis && global.speechSynthesis.speaking) ? 0.65 : 1.0;
+        }
+
+        _jitter(freq, pct = 0.05) {
+            return freq * (1 + (Math.random() * 2 - 1) * pct);
+        }
+
+        _getNoiseBuffer() {
+            if (!this.ctx || typeof this.ctx.createBuffer !== 'function') return null;
+            if (this._noiseBuffer && this._noiseBufferCtx === this.ctx) return this._noiseBuffer;
+            const length = Math.max(1, Math.floor((this.ctx.sampleRate || 44100) * 1.0));
+            const buffer = this.ctx.createBuffer(1, length, this.ctx.sampleRate || 44100);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < length; i++) {
+                data[i] = Math.random() * 2 - 1;
+            }
+            this._noiseBuffer = buffer;
+            this._noiseBufferCtx = this.ctx;
+            return buffer;
+        }
+
+        _playNote({
+            freq,
+            endFreq = null,
+            duration = 0.14,
+            type = 'triangle',
+            volume = 0.08,
+            delay = 0,
+            attack = 0.008,
+            filterFreq = null
+        }) {
+            if (!this.ctx || !freq) return;
+            const start = this.ctx.currentTime + delay;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(Math.max(1, freq), start);
+            if (endFreq !== null) {
+                osc.frequency.exponentialRampToValueAtTime(Math.max(1, endFreq), start + duration);
+            }
+
+            const peak = Math.max(0.002, volume * this._ttsScale());
+            const attackEnd = start + Math.min(attack, duration * 0.35);
+            gain.gain.setValueAtTime(0.001, start);
+            gain.gain.linearRampToValueAtTime(peak, attackEnd);
+            gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+
+            if (filterFreq && typeof this.ctx.createBiquadFilter === 'function') {
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(filterFreq, start);
+                osc.connect(filter);
+                filter.connect(gain);
+            } else {
+                osc.connect(gain);
+            }
+
+            gain.connect(this.ctx.destination);
+            osc.start(start);
+            osc.stop(start + duration + 0.02);
+        }
+
+        _playNoiseBurst({
+            duration = 0.12,
+            filterType = 'bandpass',
+            startFreq = 1200,
+            endFreq = null,
+            q = 1.2,
+            volume = 0.08,
+            delay = 0
+        }) {
+            if (!this.ctx || typeof this.ctx.createBufferSource !== 'function') return;
+            const buffer = this._getNoiseBuffer();
+            if (!buffer) return;
+
+            const start = this.ctx.currentTime + delay;
+            const src = this.ctx.createBufferSource();
+            src.buffer = buffer;
+
+            const gain = this.ctx.createGain();
+            const peak = Math.max(0.002, volume * this._ttsScale());
+            gain.gain.setValueAtTime(peak, start);
+            gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+
+            if (typeof this.ctx.createBiquadFilter === 'function') {
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = filterType;
+                filter.Q.setValueAtTime(q, start);
+                filter.frequency.setValueAtTime(Math.max(20, startFreq), start);
+                if (endFreq !== null) {
+                    filter.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), start + duration);
+                }
+                src.connect(filter);
+                filter.connect(gain);
+            } else {
+                src.connect(gain);
+            }
+
+            gain.connect(this.ctx.destination);
+            src.start(start);
+            src.stop(start + duration + 0.02);
+        }
+
         playTone(freq, duration = 0.12, type = 'sine', volume = 0.08, endFreq = null) {
             if (!this.soundEnabled) return;
             this.init();
@@ -451,10 +847,10 @@
             if (endFreq !== null) {
                 osc.frequency.exponentialRampToValueAtTime(Math.max(1, endFreq), now + duration);
             }
-            gain.gain.setValueAtTime(volume, now);
+            gain.gain.setValueAtTime(Math.max(0.002, volume * this._ttsScale()), now);
             gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
             osc.connect(gain);
-            gain.connect(this.masterGain || this.ctx.destination);
+            gain.connect(this.ctx.destination);
             osc.start(now);
             osc.stop(now + duration);
         }
@@ -464,31 +860,103 @@
             this.init();
             if (!this.ctx) return;
 
-            const t = this.ctx.currentTime;
             notes.forEach((freq, idx) => {
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
-                osc.type = 'triangle';
-                osc.frequency.setValueAtTime(freq, t + idx * stepDelay);
-                gain.gain.setValueAtTime(0.08, t + idx * stepDelay);
-                gain.gain.exponentialRampToValueAtTime(0.001, t + idx * stepDelay + 0.2);
-                osc.connect(gain);
-                gain.connect(this.ctx.destination);
-                osc.start(t + idx * stepDelay);
-                osc.stop(t + idx * stepDelay + 0.2);
+                const delay = idx * stepDelay;
+                this._playNote({ freq, duration: 0.22, type: 'triangle', volume: 0.08, delay, filterFreq: 3200 });
+                this._playNote({ freq: freq * 2, duration: 0.16, type: 'sine', volume: 0.028, delay: delay + 0.01 });
             });
         }
 
         playClick() {
-            this.playTone(720 + Math.random() * 240, 0.05, 'triangle', 0.08, 120);
+            if (!this.soundEnabled) return;
+            this.init();
+            if (!this.ctx) return;
+
+            const base = this._jitter(680, 0.06);
+            this._playNote({ freq: base, endFreq: base * 0.45, duration: 0.045, type: 'triangle', volume: 0.065, attack: 0.003 });
+            this._playNoiseBurst({ duration: 0.022, filterType: 'bandpass', startFreq: 2200, q: 2.0, volume: 0.03 });
         }
 
         playError() {
-            this.playTone(130, 0.14, 'sawtooth', 0.1, 65);
+            if (!this.soundEnabled) return;
+            this.init();
+            if (!this.ctx) return;
+
+            // Gentle, kid-friendly double woody thud
+            this._playNote({ freq: 210, endFreq: 145, duration: 0.11, type: 'triangle', volume: 0.09, filterFreq: 680 });
+            this._playNote({ freq: 160, endFreq: 110, duration: 0.14, type: 'sawtooth', volume: 0.045, delay: 0.085, filterFreq: 480 });
         }
 
         playSuccess() {
-            this.playFanfare([523.25, 659.25, 783.99], 0.08);
+            if (!this.soundEnabled) return;
+            this.init();
+            if (!this.ctx) return;
+
+            const chord = [523.25, 659.25, 783.99];
+            chord.forEach((f, idx) => {
+                const d = idx * 0.065;
+                this._playNote({ freq: f, duration: 0.19, type: 'triangle', volume: 0.075, delay: d, filterFreq: 3600 });
+                this._playNote({ freq: f * 2, duration: 0.14, type: 'sine', volume: 0.025, delay: d + 0.01 });
+            });
+        }
+
+        playStreak(count = 1) {
+            if (!this.soundEnabled) return;
+            this.init();
+            if (!this.ctx) return;
+
+            const idx = Math.max(0, Math.min(STREAK_SCALE.length - 1, (Number(count) || 1) - 1));
+            const root = STREAK_SCALE[idx];
+            this._playNote({ freq: root, duration: 0.14, type: 'triangle', volume: 0.08, filterFreq: 4000 });
+            this._playNote({ freq: root * 1.25, duration: 0.18, type: 'sine', volume: 0.06, delay: 0.055 });
+            if (count >= 3) {
+                this._playNote({ freq: root * 2, duration: 0.22, type: 'sine', volume: 0.038, delay: 0.095 });
+            }
+        }
+
+        playVictory() {
+            if (!this.soundEnabled) return;
+            this.init();
+            if (!this.ctx) return;
+
+            const melody = [523.25, 659.25, 783.99, 1046.50];
+            melody.forEach((f, idx) => {
+                const d = idx * 0.085;
+                this._playNote({ freq: f, duration: 0.24, type: 'triangle', volume: 0.085, delay: d, filterFreq: 3800 });
+                this._playNote({ freq: f * 0.5, duration: 0.22, type: 'sine', volume: 0.04, delay: d });
+            });
+            // Warm final C-major chord shimmer
+            [523.25, 659.25, 783.99, 1046.50].forEach((f) => {
+                this._playNote({ freq: f, duration: 0.52, type: 'triangle', volume: 0.045, delay: 0.34, attack: 0.02, filterFreq: 3400 });
+            });
+            this._playNote({ freq: 2093.0, duration: 0.36, type: 'sine', volume: 0.022, delay: 0.38 });
+        }
+
+        playDefeat() {
+            if (!this.soundEnabled) return;
+            this.init();
+            if (!this.ctx) return;
+
+            // Sympathetic descending minor cadence (distinct from Victory, never harsh)
+            const notes = [392.00, 349.23, 311.13, 261.63];
+            notes.forEach((f, idx) => {
+                const d = idx * 0.13;
+                const dur = idx === notes.length - 1 ? 0.42 : 0.19;
+                this._playNote({ freq: f, duration: dur, type: 'triangle', volume: 0.08, delay: d, filterFreq: 1400 });
+                this._playNote({ freq: f * 0.5, duration: dur, type: 'sine', volume: 0.04, delay: d });
+            });
+        }
+
+        playBossAlert() {
+            if (!this.soundEnabled) return;
+            this.init();
+            if (!this.ctx) return;
+
+            [0, 0.22].forEach((d) => {
+                this._playNote({ freq: 146.83, endFreq: 130.81, duration: 0.18, type: 'sawtooth', volume: 0.08, delay: d, filterFreq: 720 });
+                this._playNote({ freq: 440, endFreq: 660, duration: 0.17, type: 'triangle', volume: 0.055, delay: d });
+            });
+            this._playNoiseBurst({ duration: 0.26, filterType: 'bandpass', startFreq: 500, endFreq: 1800, q: 2.5, volume: 0.045, delay: 0.12 });
         }
 
         playAction(kind) {
@@ -496,43 +964,68 @@
             this.init();
             if (!this.ctx) return;
 
-            const ttsDuck = (global.speechSynthesis && global.speechSynthesis.speaking) ? 0.65 : 1;
-            const v = (base) => Math.min(0.09, base * ttsDuck);
-
             switch (kind) {
                 case 'summon':
-                    this.playTone(440, 0.11, 'triangle', v(0.07), 880);
+                    this._playNote({ freq: this._jitter(440, 0.04), endFreq: 880, duration: 0.13, type: 'triangle', volume: 0.075, filterFreq: 3200 });
+                    this._playNote({ freq: 659.25, endFreq: 1318.5, duration: 0.12, type: 'sine', volume: 0.04, delay: 0.03 });
                     break;
                 case 'clash':
-                    this.playTone(220, 0.14, 'sawtooth', v(0.07), 90);
-                    this.playTone(1100, 0.09, 'triangle', v(0.05), 320);
+                    this._playNoiseBurst({ duration: 0.11, filterType: 'bandpass', startFreq: 2400, endFreq: 700, q: 1.5, volume: 0.075 });
+                    this._playNote({ freq: this._jitter(220, 0.05), endFreq: 85, duration: 0.13, type: 'sawtooth', volume: 0.06, filterFreq: 900 });
                     break;
                 case 'castle_hit':
-                    this.playTone(115, 0.16, 'triangle', v(0.09), 48);
+                    this._playNote({ freq: 120, endFreq: 42, duration: 0.2, type: 'sine', volume: 0.11 });
+                    this._playNoiseBurst({ duration: 0.18, filterType: 'lowpass', startFreq: 420, endFreq: 90, q: 1.0, volume: 0.09 });
                     break;
                 case 'laser':
-                    this.playTone(920, 0.10, 'sawtooth', v(0.06), 280);
+                    this._playNote({ freq: this._jitter(920, 0.05), endFreq: 210, duration: 0.11, type: 'sawtooth', volume: 0.06, filterFreq: 2200 });
+                    this._playNote({ freq: 1400, endFreq: 420, duration: 0.07, type: 'sine', volume: 0.035 });
                     break;
                 case 'plane_laser':
-                    this.playTone(780, 0.07, 'square', v(0.05), 260);
+                    this._playNote({ freq: this._jitter(860, 0.05), endFreq: 140, duration: 0.10, type: 'sawtooth', volume: 0.055, filterFreq: 2000 });
+                    break;
+                case 'explosion':
+                    this._playNoiseBurst({ duration: 0.36, filterType: 'lowpass', startFreq: 900, endFreq: 80, q: 1.1, volume: 0.14 });
+                    this._playNote({ freq: 135, endFreq: 36, duration: 0.28, type: 'sine', volume: 0.11 });
+                    break;
+                case 'hit':
+                    this._playNote({ freq: 140, endFreq: 70, duration: 0.22, type: 'sawtooth', volume: 0.085, filterFreq: 600 });
+                    this._playNoiseBurst({ duration: 0.14, filterType: 'bandpass', startFreq: 450, endFreq: 150, q: 1.2, volume: 0.07 });
+                    break;
+                case 'shield_up':
+                    this._playNote({ freq: 260, endFreq: 1180, duration: 0.30, type: 'sine', volume: 0.07, attack: 0.03 });
+                    this._playNote({ freq: 520, endFreq: 1560, duration: 0.26, type: 'triangle', volume: 0.04, delay: 0.04 });
+                    break;
+                case 'shield_down':
+                    this._playNote({ freq: 380, endFreq: 75, duration: 0.24, type: 'sawtooth', volume: 0.075, filterFreq: 950 });
+                    this._playNoiseBurst({ duration: 0.22, filterType: 'bandpass', startFreq: 1400, endFreq: 240, q: 1.4, volume: 0.075 });
+                    break;
+                case 'unlock':
+                    this._playNote({ freq: 440, endFreq: 660, duration: 0.09, type: 'triangle', volume: 0.065 });
                     break;
                 case 'slice':
-                    this.playTone(620, 0.08, 'triangle', v(0.07), 1120);
+                    this._playNoiseBurst({ duration: 0.08, filterType: 'highpass', startFreq: 2600, endFreq: 1200, q: 1.0, volume: 0.055 });
+                    this._playNote({ freq: this._jitter(640, 0.05), endFreq: 1180, duration: 0.08, type: 'triangle', volume: 0.055 });
                     break;
                 case 'coin':
-                    this.playTone(1318.5, 0.07, 'sine', v(0.07), 1760);
+                    this._playNote({ freq: 1318.51, duration: 0.07, type: 'sine', volume: 0.07 });
+                    this._playNote({ freq: 1760.00, duration: 0.14, type: 'sine', volume: 0.075, delay: 0.055 });
                     break;
                 case 'plank':
-                    this.playTone(280, 0.10, 'triangle', v(0.07), 170);
+                    this._playNote({ freq: this._jitter(260, 0.05), endFreq: 155, duration: 0.09, type: 'triangle', volume: 0.075, filterFreq: 900 });
+                    this._playNoiseBurst({ duration: 0.04, filterType: 'bandpass', startFreq: 700, q: 1.8, volume: 0.04 });
                     break;
                 case 'rover_ping':
-                    this.playTone(980, 0.11, 'sine', v(0.07), 1320);
+                    this._playNote({ freq: 980, endFreq: 1320, duration: 0.12, type: 'sine', volume: 0.07 });
+                    this._playNote({ freq: 1960, duration: 0.14, type: 'sine', volume: 0.025, delay: 0.03 });
                     break;
                 case 'dino_step':
-                    this.playTone(190, 0.06, 'triangle', v(0.05), 120);
+                    this._playNote({ freq: this._jitter(150, 0.08), endFreq: 75, duration: 0.055, type: 'sine', volume: 0.055 });
+                    this._playNoiseBurst({ duration: 0.035, filterType: 'lowpass', startFreq: 380, q: 1.0, volume: 0.03 });
                     break;
                 case 'dino_jump':
-                    this.playTone(320, 0.12, 'sine', v(0.07), 640);
+                    this._playNote({ freq: 290, endFreq: 660, duration: 0.13, type: 'sine', volume: 0.075 });
+                    this._playNote({ freq: 580, endFreq: 990, duration: 0.09, type: 'triangle', volume: 0.035, delay: 0.02 });
                     break;
                 default:
                     this.playClick();
@@ -545,56 +1038,47 @@
             if (!this.ctx) return;
 
             this._startSfxUntil = Date.now() + 700;
-            const t = this.ctx.currentTime;
-            const scheduleNote = (freq, startOffset, dur, type, vol, endFreq = null) => {
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
-                osc.type = type;
-                osc.frequency.setValueAtTime(freq, t + startOffset);
-                if (endFreq !== null) {
-                    osc.frequency.exponentialRampToValueAtTime(Math.max(1, endFreq), t + startOffset + dur);
-                }
-                gain.gain.setValueAtTime(0.001, t + startOffset);
-                gain.gain.linearRampToValueAtTime(vol, t + startOffset + 0.025);
-                gain.gain.exponentialRampToValueAtTime(0.001, t + startOffset + dur);
-                osc.connect(gain);
-                gain.connect(this.ctx.destination);
-                osc.start(t + startOffset);
-                osc.stop(t + startOffset + dur + 0.02);
-            };
 
             switch (theme) {
                 case 'horn':
-                    scheduleNote(174.61, 0, 0.24, 'sawtooth', 0.11, 220);
-                    scheduleNote(261.63, 0.18, 0.45, 'sawtooth', 0.12, 261.63);
-                    scheduleNote(130.81, 0.18, 0.45, 'triangle', 0.10, 130.81);
+                    this._playNote({ freq: 174.61, endFreq: 220, duration: 0.24, type: 'sawtooth', volume: 0.09, attack: 0.03, filterFreq: 1200 });
+                    this._playNote({ freq: 261.63, duration: 0.45, type: 'sawtooth', volume: 0.095, delay: 0.18, attack: 0.03, filterFreq: 1400 });
+                    this._playNote({ freq: 130.81, duration: 0.45, type: 'triangle', volume: 0.09, delay: 0.18, attack: 0.03 });
                     break;
                 case 'launch':
-                    scheduleNote(120, 0, 0.38, 'sawtooth', 0.09, 640);
-                    scheduleNote(880, 0.22, 0.16, 'sine', 0.08, 1320);
+                    this._playNoiseBurst({ duration: 0.38, filterType: 'bandpass', startFreq: 320, endFreq: 1800, q: 1.2, volume: 0.075 });
+                    this._playNote({ freq: 130, endFreq: 660, duration: 0.36, type: 'sawtooth', volume: 0.075, filterFreq: 1800 });
+                    this._playNote({ freq: 880, endFreq: 1320, duration: 0.18, type: 'sine', volume: 0.07, delay: 0.22 });
                     break;
                 case 'roar':
-                    scheduleNote(150, 0, 0.42, 'sawtooth', 0.14, 58);
-                    scheduleNote(75, 0.04, 0.38, 'triangle', 0.12, 42);
+                    this._playNoiseBurst({ duration: 0.38, filterType: 'bandpass', startFreq: 520, endFreq: 140, q: 1.4, volume: 0.10 });
+                    this._playNote({ freq: 155, endFreq: 56, duration: 0.42, type: 'sawtooth', volume: 0.11, filterFreq: 680 });
+                    this._playNote({ freq: 78, endFreq: 42, duration: 0.38, type: 'triangle', volume: 0.10, delay: 0.04 });
                     break;
                 case 'powerup':
-                    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => scheduleNote(f, i * 0.06, 0.14, 'square', 0.06));
+                    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+                        this._playNote({ freq: f, duration: 0.15, type: 'triangle', volume: 0.07, delay: i * 0.055, filterFreq: 3200 });
+                        this._playNote({ freq: f * 2, duration: 0.11, type: 'sine', volume: 0.025, delay: i * 0.055 + 0.01 });
+                    });
                     break;
                 case 'quest':
-                    [587.33, 739.99, 880, 1174.66].forEach((f, i) => scheduleNote(f, i * 0.07, 0.18, 'triangle', 0.09));
+                    [587.33, 739.99, 880, 1174.66].forEach((f, i) => {
+                        this._playNote({ freq: f, duration: 0.2, type: 'triangle', volume: 0.085, delay: i * 0.07, filterFreq: 3400 });
+                    });
                     break;
                 case 'bell':
-                    scheduleNote(987.77, 0, 0.18, 'sine', 0.11);
-                    scheduleNote(1318.51, 0.09, 0.30, 'sine', 0.11);
+                    this._playNote({ freq: 987.77, duration: 0.22, type: 'sine', volume: 0.095 });
+                    this._playNote({ freq: 1975.53, duration: 0.16, type: 'sine', volume: 0.03, delay: 0.01 });
+                    this._playNote({ freq: 1318.51, duration: 0.34, type: 'sine', volume: 0.095, delay: 0.09 });
                     break;
                 case 'sonar':
-                    scheduleNote(880, 0, 0.14, 'sine', 0.09);
-                    scheduleNote(1318.51, 0.16, 0.24, 'sine', 0.09);
+                    this._playNote({ freq: 880, duration: 0.16, type: 'sine', volume: 0.085 });
+                    this._playNote({ freq: 1318.51, duration: 0.26, type: 'sine', volume: 0.085, delay: 0.16 });
                     break;
                 case 'chime':
                 default:
-                    scheduleNote(1318.51, 0, 0.14, 'triangle', 0.10);
-                    scheduleNote(1975.53, 0.08, 0.28, 'sine', 0.10);
+                    this._playNote({ freq: 1318.51, duration: 0.16, type: 'triangle', volume: 0.085 });
+                    this._playNote({ freq: 1975.53, duration: 0.30, type: 'sine', volume: 0.085, delay: 0.08 });
                     break;
             }
         }
@@ -641,6 +1125,7 @@
     global.ArcadeAudio = {
         NOTE_FREQ,
         ChiptuneSequencer,
+        BgmPlayer,
         BaseSoundManager,
         speakText,
         stopSpeech,
