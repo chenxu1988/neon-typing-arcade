@@ -11,7 +11,7 @@ sandbox.global = sandbox;
 sandbox.globalThis = sandbox;
 sandbox.window = sandbox;
 
-for (const file of ['ela-words.js', 'dino-sentences.js', 'word-quest-bank.js', 'science-bank.js', 'fraction-bank.js', 'history-bank.js', 'logic-patterns-bank.js']) {
+for (const file of ['ela-words.js', 'dino-sentences.js', 'word-quest-bank.js', 'science-bank.js', 'fraction-bank.js', 'history-bank.js', 'logic-patterns-bank.js', 'star-market-bank.js']) {
     const code = fs.readFileSync(path.join(dbDir, file), 'utf8');
     vm.runInNewContext(code, sandbox, { filename: file });
 }
@@ -147,6 +147,30 @@ async function checkEnsureBankSeam() {
     if (!rejectedAfterClear) fail('ArcadeDB.setBankLoader(null) did not clear custom loader');
 }
 
+// 6. Check Star Market procedural bank
+const sm = db.starMarket;
+if (!sm || typeof sm.generateOrder !== 'function' || typeof sm.generateShift !== 'function' || typeof sm.reconstruct !== 'function') {
+    fail('starMarket: missing generateOrder/generateShift/reconstruct API');
+} else {
+    for (const grade of [3, 4, 5]) {
+        const shift = sm.generateShift(grade, { topic: 'mixed', count: 10, seed: 300 + grade });
+        if (!Array.isArray(shift) || shift.length !== 10) fail(`starMarket G${grade}: generateShift did not return 10 orders`);
+        for (const order of shift) {
+            if (order.grade !== grade) fail(`starMarket G${grade}: leaked grade ${order.grade}`);
+            if (!order.standard || !new RegExp(`^${grade}\\.(NBT|NF|OA)\\.`).test(order.standard)) {
+                fail(`starMarket G${grade}: invalid standard "${order.standard}"`);
+            }
+            if (grade === 3 && (/\d\.\d/.test(order.prompt) || /\d\.\d/.test(String(order.answer)))) {
+                fail(`starMarket G3: decimal leaked into Grade 3 order "${order.key}"`);
+            }
+            const rebuilt = sm.reconstruct(order.meta);
+            if (!rebuilt || rebuilt.key !== order.key || String(rebuilt.answer) !== String(order.answer)) {
+                fail(`starMarket G${grade}: reconstruct(meta) mismatch for "${order.key}"`);
+            }
+        }
+    }
+}
+
 checkEnsureBankSeam().then(() => {
     if (failures > 0) {
         process.exit(1);
@@ -155,7 +179,8 @@ checkEnsureBankSeam().then(() => {
         `DB OK: elaWords(G3:${g3.size}, G4:${g4.size}, G5:${g5.size}), ` +
         `wordQuest(${db.wordQuestBank.length}), science(${db.scienceBank.length}), history(${db.historyBank.length}), ` +
         `fractions(build:${db.fractionBank.build.length}, equiv:${db.fractionBank.equiv.length}, cmp:${db.fractionBank.compare.length}), ` +
-        `logic(${logicTemplates ? logicTemplates.length : 0})`
+        `logic(${logicTemplates ? logicTemplates.length : 0}), ` +
+        `starMarket(G3-5 procedural)`
     );
 }).catch((err) => {
     console.error('FAIL:', err);

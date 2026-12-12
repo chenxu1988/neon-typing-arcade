@@ -19,10 +19,11 @@
         { id: 'time_master', icon: '⏰', name: 'Time & Money Pro', desc: 'Complete a Time, Money & Area Dash run' },
         { id: 'castle_hero', icon: '🏰', name: 'Castle Defender', desc: 'Win a Castle Siege battle' },
         { id: 'pattern_pro', icon: '⚙️', name: 'Pattern Engineer', desc: 'Complete a Pattern Factory run' },
+        { id: 'market_captain', icon: '🛸', name: 'Star Market Captain', desc: 'Complete a Star Market shift' },
         { id: 'streak_3', icon: '🔥', name: '3-Day Streak', desc: 'Play on 3 consecutive days' },
         { id: 'streak_7', icon: '⚡', name: '7-Day Streak', desc: 'Play on 7 consecutive days' },
         { id: 'daily_hero', icon: '🌟', name: 'Daily Hero', desc: 'Complete all 3 Daily Quests in one day' },
-        { id: 'all_rounder', icon: '🌍', name: 'All-Rounder', desc: 'Complete a valid run in all 9 Arcade games' },
+        { id: 'all_rounder', icon: '🌍', name: 'All-Rounder', desc: 'Complete a valid run in all 10 Arcade games' },
         { id: 'mastery_8', icon: '🏅', name: 'Mastery Collector', desc: 'Earn 8+ grade mastery medals across games' }
     ];
 
@@ -74,8 +75,8 @@
 
     const DAILY_QUEST_REWARD = 2;
     const DAILY_CHEST_BONUS = 3;
-    const ALL_GAME_IDS = ['plane', 'dino', 'astro_math', 'word_quest', 'fraction_dash', 'science_explorer', 'life_math', 'castle_siege', 'logic_patterns'];
-    const SMART_REVIEW_GAMES = ['plane', 'dino', 'astro_math', 'word_quest', 'fraction_dash', 'science_explorer', 'life_math', 'castle_siege', 'logic_patterns'];
+    const ALL_GAME_IDS = ['plane', 'dino', 'astro_math', 'word_quest', 'fraction_dash', 'science_explorer', 'life_math', 'castle_siege', 'logic_patterns', 'star_market'];
+    const SMART_REVIEW_GAMES = ['plane', 'dino', 'astro_math', 'word_quest', 'fraction_dash', 'science_explorer', 'life_math', 'castle_siege', 'logic_patterns', 'star_market'];
     const SMART_REVIEW_SET = new Set(SMART_REVIEW_GAMES);
 
     const DAILY_QUEST_POOLS = {
@@ -90,7 +91,8 @@
             { id: 'math_fraction', slot: 1, subject: 'math', title: 'Fraction Pizza Dash', desc: 'Complete a Fraction Pizza Dash run', targetGame: 'fraction_dash', targetGames: ['fraction_dash'], minAcc: 0, reward: DAILY_QUEST_REWARD },
             { id: 'math_life', slot: 1, subject: 'math', title: 'Time, Money & Area', desc: 'Complete a Time, Money & Area Dash run', targetGame: 'life_math', targetGames: ['life_math'], minAcc: 0, reward: DAILY_QUEST_REWARD },
             { id: 'math_logic', slot: 1, subject: 'math', title: 'Pattern Factory Run', desc: 'Complete a Pattern Factory run', targetGame: 'logic_patterns', targetGames: ['logic_patterns'], minAcc: 0, reward: DAILY_QUEST_REWARD },
-            { id: 'math_acc_85', slot: 1, subject: 'math', title: 'Math Accuracy Star', desc: 'Finish any Math game with 85%+ accuracy', targetGame: null, targetGames: ['astro_math', 'fraction_dash', 'life_math', 'logic_patterns'], minAcc: 85, reward: DAILY_QUEST_REWARD }
+            { id: 'math_star_market', slot: 1, subject: 'math', title: 'Star Market Shift', desc: 'Complete a Star Market shift', targetGame: 'star_market', targetGames: ['star_market'], minAcc: 0, reward: DAILY_QUEST_REWARD },
+            { id: 'math_acc_85', slot: 1, subject: 'math', title: 'Math Accuracy Star', desc: 'Finish any Math game with 85%+ accuracy', targetGame: null, targetGames: ['astro_math', 'fraction_dash', 'life_math', 'logic_patterns', 'star_market'], minAcc: 85, reward: DAILY_QUEST_REWARD }
         ],
         2: [
             { id: 'stem_science', slot: 2, subject: 'stem', title: 'Science Expedition', desc: 'Complete a Science Explorer run', targetGame: 'science_explorer', targetGames: ['science_explorer'], minAcc: 0, reward: DAILY_QUEST_REWARD },

@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Star Market — Place Value, Decimals &amp; Word Problems</title>
+    <link rel="stylesheet" href="../../shared/ui.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="game-root">
+        <header class="hud-bar">
+            <div class="hud-left">
+                <a id="hub-btn" class="arcade-btn secondary hud-hub-btn" href="../../index.html" title="Arcade Hub">🏠 Hub</a>
+                <button id="pause-btn" class="arcade-btn secondary" type="button" title="Pause (ESC)">⏸ Pause</button>
+            </div>
+            <div class="hud-center">
+                <span id="hud-grade" class="arcade-pill">Grade 3</span>
+                <span id="hud-mode" class="arcade-pill">🌿 Chill</span>
+                <span id="hud-timer" class="arcade-pill hidden">⏱ 180s</span>
+                <span id="hud-score" class="arcade-pill arcade-star-pill">⚡ 0 PTS</span>
+                <span id="hud-acc" class="arcade-pill">🎯 100%</span>
+            </div>
+            <div class="hud-right">
+                <button id="voice-toggle" class="arcade-btn secondary audio-btn active" type="button">🗣️ Voice: On</button>
+                <button id="bgm-toggle" class="arcade-btn secondary audio-btn active" type="button">🎵 Music: On</button>
+                <button id="sound-toggle" class="arcade-btn secondary audio-btn active" type="button">🔊 Sound: On</button>
+            </div>
+        </header>
+
+        <section class="shift-meter-bar" aria-label="Star Market Shift Progress">
+            <div class="shift-meter-head">
+                <span class="shift-label">🛸 STAR MARKET SHIFT</span>
+                <span id="shift-meter-text" class="shift-count">0 / 10</span>
+            </div>
+            <div id="shift-segments" class="shift-segments" role="progressbar" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0"></div>
+        </section>
+
+        <main class="market-stage" aria-live="polite">
+            <div class="order-header">
+                <span id="order-badge" class="order-badge">PLACE VALUE</span>
+                <span id="order-counter" class="order-counter">Order 1 of 10</span>
+                <span id="step-pill" class="step-pill hidden">Step 1 of 2</span>
+                <span id="retry-pill" class="retry-pill hidden">💡 Hint Active — 1 Retry Left</span>
+            </div>
+
+            <div class="prompt-row">
+                <h2 id="order-prompt" class="order-prompt" title="Click to hear order read aloud">Loading Star Market order...</h2>
+                <button id="speak-btn" class="arcade-btn secondary speak-btn" type="button" title="Read order aloud">🔊 Read</button>
+            </div>
+
+            <div id="step-prompt" class="step-prompt hidden"></div>
+
+            <div id="order-visual" class="order-visual"></div>
+
+            <div id="hint-banner" class="hint-banner hidden"></div>
+
+            <div id="choices-grid" class="choices-grid hidden" role="group" aria-label="Answer Choices"></div>
+
+            <div id="numpad-dock" class="numpad-dock hidden">
+                <div class="answer-display-row">
+                    <span class="answer-label">ANSWER:</span>
+                    <span id="answer-display" class="answer-box">_</span>
+                    <button id="backspace-btn" class="numpad-btn action" type="button" title="Backspace">⌫</button>
+                    <button id="submit-num-btn" class="numpad-btn submit" type="button">SUBMIT ⚡</button>
+                </div>
+                <div class="numpad-grid">
+                    <button class="numpad-btn" data-key="1" type="button">1</button>
+                    <button class="numpad-btn" data-key="2" type="button">2</button>
+                    <button class="numpad-btn" data-key="3" type="button">3</button>
+                    <button class="numpad-btn" data-key="4" type="button">4</button>
+                    <button class="numpad-btn" data-key="5" type="button">5</button>
+                    <button class="numpad-btn" data-key="6" type="button">6</button>
+                    <button class="numpad-btn" data-key="7" type="button">7</button>
+                    <button class="numpad-btn" data-key="8" type="button">8</button>
+                    <button class="numpad-btn" data-key="9" type="button">9</button>
+                    <button class="numpad-btn" data-key="0" type="button">0</button>
+                    <button id="decimal-key-btn" class="numpad-btn" data-key="." type="button">.</button>
+                    <button id="clear-num-btn" class="numpad-btn action" type="button">CLR</button>
+                </div>
+            </div>
+
+            <div id="feedback-bar" class="feedback-bar"></div>
+            <div id="next-action-row" class="next-action-row hidden">
+                <button id="next-order-btn" class="arcade-btn primary-cta" type="button">NEXT ORDER →</button>
+            </div>
+        </main>
+
+        <!-- Start / Menu Modal -->
+        <div id="menu-screen" class="overlay-modal">
+            <div class="overlay-card menu-card">
+                <img class="hero-sprite" src="../../assets/market-hero.png" alt="Star Market Trader">
+                <h1>🛸 STAR MARKET</h1>
+                <p class="subtitle">Run the space trading post! Master Place Value, Decimals, and Two-Step Cargo Orders across 10 shift orders.</p>
+
+                <div id="practice-missed-banner" class="practice-pill hidden"></div>
+                <div id="best-banner" class="best-pill">BEST: 0 PTS | 0% ACC</div>
+
+                <div class="config-group">
+                    <div class="config-label">Select LAUSD Grade</div>
+                    <div class="grade-btn-row" role="group" aria-label="Grade Selection">
+                        <button type="button" class="arcade-tab grade-btn active" data-grade="3">Grade 3</button>
+                        <button type="button" class="arcade-tab grade-btn" data-grade="4">Grade 4</button>
+                        <button type="button" class="arcade-tab grade-btn" data-grade="5">Grade 5</button>
+                    </div>
+                </div>
+
+                <div class="config-group">
+                    <div class="config-label">Market Focus</div>
+                    <div class="topic-btn-row" role="group" aria-label="Topic Selection">
+                        <button type="button" class="arcade-tab topic-btn active" data-topic="mixed">✨ Mixed Shift</button>
+                        <button type="button" class="arcade-tab topic-btn" data-topic="place_value">🔢 Place Value &amp; Decimals</button>
+                        <button type="button" class="arcade-tab topic-btn" data-topic="word_problem">📦 Word Problems</button>
+                    </div>
+                </div>
+
+                <div class="config-group">
+                    <div class="config-label">Shift Pace</div>
+                    <div class="mode-btn-row" role="group" aria-label="Pace Mode">
+                        <button id="mode-chill-btn" type="button" class="arcade-tab mode-btn active" data-mode="chill">🌿 Chill Mode (No Clock)</button>
+                        <button id="mode-timed-btn" type="button" class="arcade-tab mode-btn" data-mode="timed">⏱️ Timed Mode (180s)</button>
+                    </div>
+                </div>
+
+                <div class="menu-actions">
+                    <button id="start-btn" class="arcade-btn primary-cta" type="button">START SHIFT (10 ORDERS) →</button>
+                    <a class="arcade-btn secondary" href="../../index.html">🏠 Back to Arcade Hub</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pause Modal -->
+        <div id="pause-modal" class="overlay-modal hidden" role="dialog" aria-modal="true" aria-label="Game Paused">
+            <div class="overlay-card compact-card">
+                <h2>⏸ MARKET PAUSED</h2>
+                <p class="subtitle">Trading bay on hold. Press <strong>Esc</strong> or click Resume to continue.</p>
+                <div class="modal-btn-stack">
+                    <button id="resume-btn" class="arcade-btn primary-cta" type="button">▶ RESUME SHIFT</button>
+                    <button id="restart-btn" class="arcade-btn secondary" type="button">🔄 RESTART SHIFT</button>
+                    <button id="pause-menu-btn" class="arcade-btn secondary" type="button">MAIN MENU</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- End Modal -->
+        <div id="end-modal" class="overlay-modal hidden" role="dialog" aria-modal="true" aria-label="Shift Complete">
+            <div class="overlay-card end-card">
+                <div id="end-medal" class="end-medal">🥇</div>
+                <h2 id="end-title">SHIFT COMPLETE!</h2>
+                <p id="end-subtitle" class="subtitle">Great trading at Star Market!</p>
+
+                <div class="end-stats-grid">
+                    <div class="arcade-stat-box">
+                        <div class="label">Orders Cleared</div>
+                        <div id="end-cleared" class="value">10/10</div>
+                    </div>
+                    <div class="arcade-stat-box">
+                        <div class="label">Score</div>
+                        <div id="end-score" class="value">0</div>
+                    </div>
+                    <div class="arcade-stat-box">
+                        <div class="label">Accuracy</div>
+                        <div id="end-acc" class="value">100%</div>
+                    </div>
+                    <div class="arcade-stat-box">
+                        <div class="label">Stars</div>
+                        <div id="end-stars" class="value">⭐⭐⭐</div>
+                    </div>
+                </div>
+
+                <div id="end-missed-wrap" class="end-missed-wrap hidden">
+                    <div class="end-missed-title">Orders to Review</div>
+                    <div id="end-missed-list" class="end-missed-list"></div>
+                </div>
+
+                <div class="modal-btn-row">
+                    <button id="practice-drill-btn" class="arcade-btn secondary hidden" type="button">🎯 PRACTICE MISSED</button>
+                    <button id="end-play-again-btn" class="arcade-btn primary-cta" type="button">🔄 PLAY AGAIN</button>
+                    <button id="end-menu-btn" class="arcade-btn secondary" type="button">MAIN MENU</button>
+                </div>
+                <a class="arcade-btn secondary" style="margin-top: 10px;" href="../../index.html">🏠 Back to Arcade Hub</a>
+            </div>
+        </div>
+    </div>
+
+    <script src="../../shared/audio.js"></script>
+    <script src="../../shared/profile.js"></script>
+    <script src="../../shared/game-shell.js"></script>
+    <script src="../../db/star-market-bank.js"></script>
+    <script src="game.js"></script>
+</body>
+</html>

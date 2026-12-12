@@ -481,6 +481,22 @@
             <div id="logic-mastery" class="mastery-row"></div>
             <div class="play-cta">START SHIFT →</div>
         </a>
+
+        <a href="games/star-market/index.html" data-base-href="games/star-market/index.html" class="card" data-grades="3,4,5" data-subject="math">
+            <div class="card-preview">
+                <img src="assets/market-hero.png" alt="Star Market">
+            </div>
+            <div class="card-tags">
+                <span class="grade-tag">Grade 3–5</span>
+                <span class="grade-tag">Place Value &amp; Decimals</span>
+                <span class="grade-tag">Word Problems</span>
+            </div>
+            <h2>🛸 Star Market</h2>
+            <p>Run the space trading post with Place Value charts, Decimal grids, and Two-Step Cargo Orders with bar-model hints across 10 shift orders.</p>
+            <div id="market-best" class="stats-pill">TOP SCORE: 0 PTS</div>
+            <div id="market-mastery" class="mastery-row"></div>
+            <div class="play-cta">OPEN MARKET →</div>
+        </a>
     </div>
 
     <footer class="hub-footer">
@@ -523,7 +539,7 @@
                 </div>
                 <div class="arcade-stat-box">
                     <div class="label">Badges Earned</div>
-                    <div id="rep-badges" class="value">0/16</div>
+                    <div id="rep-badges" class="value">0/17</div>
                 </div>
                 <div class="arcade-stat-box">
                     <div class="label">Stickers Collected</div>
@@ -727,6 +743,9 @@
             const logicStats = profile.games.logic_patterns || { bestScore: 0, bestAcc: 0 };
             document.getElementById('logic-best').innerText = `TOP SCORE: ${logicStats.bestScore} PTS | ${logicStats.bestAcc}% ACC`;
 
+            const marketStats = profile.games.star_market || { bestScore: 0, bestAcc: 0 };
+            document.getElementById('market-best').innerText = `TOP SCORE: ${marketStats.bestScore} PTS | ${marketStats.bestAcc}% ACC`;
+
             const MASTERY_CARDS = [
                 ['plane', 'plane-mastery'],
                 ['dino', 'dino-mastery'],
@@ -736,7 +755,8 @@
                 ['science_explorer', 'sci-mastery'],
                 ['life_math', 'life-mastery'],
                 ['castle_siege', 'castle-mastery'],
-                ['logic_patterns', 'logic-mastery']
+                ['logic_patterns', 'logic-mastery'],
+                ['star_market', 'market-mastery']
             ];
             MASTERY_CARDS.forEach(([gameId, elId]) => renderMasteryRow(document.getElementById(elId), gameId));
 
@@ -753,7 +773,8 @@
             science_explorer: { name: 'Science Explorer', icon: '🔬', href: 'games/science-explorer/index.html' },
             life_math: { name: 'Time, Money & Area Dash', icon: '⏰', href: 'games/life-math/index.html' },
             castle_siege: { name: 'Castle Siege', icon: '🏰', href: 'games/castle-siege/index.html' },
-            logic_patterns: { name: 'Pattern Factory', icon: '⚙️', href: 'games/logic-patterns/index.html' }
+            logic_patterns: { name: 'Pattern Factory', icon: '⚙️', href: 'games/logic-patterns/index.html' },
+            star_market: { name: 'Star Market', icon: '🛸', href: 'games/star-market/index.html' }
         };
 
         const QUEST_SLOT_LABELS = ['ELA & Typing', 'Math', 'STEM / Accuracy'];
@@ -1017,7 +1038,8 @@
             science_explorer: { name: 'Science Explorer', icon: '🔬', href: 'games/science-explorer/index.html?practice=missed' },
             life_math: { name: 'Time, Money & Area', icon: '⏰', href: 'games/life-math/index.html?practice=missed' },
             castle_siege: { name: 'Castle Siege', icon: '🏰', href: 'games/castle-siege/index.html?practice=missed' },
-            logic_patterns: { name: 'Pattern Factory', icon: '⚙️', href: 'games/logic-patterns/index.html?practice=missed' }
+            logic_patterns: { name: 'Pattern Factory', icon: '⚙️', href: 'games/logic-patterns/index.html?practice=missed' },
+            star_market: { name: 'Star Market', icon: '🛸', href: 'games/star-market/index.html?practice=missed' }
         };
 
         function renderPracticeLauncher(container, missedLog, isBanner) {
