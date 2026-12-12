@@ -7,6 +7,7 @@ const vm = require('vm');
 
 const rootDir = path.join(__dirname, '..');
 const profileSource = fs.readFileSync(path.join(rootDir, 'shared', 'profile.js'), 'utf8');
+const shellSource = fs.readFileSync(path.join(rootDir, 'shared', 'game-shell.js'), 'utf8');
 
 function createMockElement(id = '') {
     const classes = new Set();
@@ -134,6 +135,7 @@ function loadGameHarness(relGameJs, options = {}) {
     sandbox.globalThis = sandbox;
     vm.createContext(sandbox);
     vm.runInContext(profileSource, sandbox, { filename: 'shared/profile.js' });
+    vm.runInContext(shellSource, sandbox, { filename: 'shared/game-shell.js' });
 
     if (Array.isArray(options.preloadScripts)) {
         for (const rel of options.preloadScripts) {

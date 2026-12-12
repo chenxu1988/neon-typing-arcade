@@ -1,3 +1,5 @@
+(function () {
+'use strict';
 // Time, Money & Area Dash — Practical LAUSD Grade 3-5 Math (T4.3)
 const LIFE_TRACKS = {
     main: {
@@ -294,137 +296,127 @@ function buildPerimChoices(perim) {
     return shuffle(Array.from(distractors).map(String));
 }
 
-function buildChallengeFromSpec(spec, extra = {}) {
-    if (!spec || !spec.type) return null;
-    if (spec.type === 'time') {
-        const hour = Number(spec.hour);
-        const minute = Number(spec.minute);
-        if (!Number.isFinite(hour) || !Number.isFinite(minute) || hour < 1 || hour > 12 || minute < 0 || minute > 59) return null;
-        const answer = `${hour}:${String(minute).padStart(2, '0')}`;
-        return {
-            type: 'time',
-            tag: 'ANALOG CLOCK',
-            label: `Clock ${answer} — ${answer}`,
-            prompt: 'What time is shown on the clock?',
-            hour,
-            minute,
-            answer,
-            choices: buildTimeChoices(hour, minute),
-            ...extra
-        };
-    }
-    if (spec.type === 'money') {
-        const targetCents = Number(spec.targetCents);
-        if (!Number.isFinite(targetCents) || targetCents <= 0) return null;
-        if (spec.isChange) {
-            const price = Number.isFinite(Number(spec.price)) ? Number(spec.price) : (100 - targetCents);
+const CHALLENGE_CODECS = {
+    time: {
+        build(spec, extra) {
+            const hour = Number(spec.hour);
+            const minute = Number(spec.minute);
+            if (!Number.isFinite(hour) || !Number.isFinite(minute) || hour < 1 || hour > 12 || minute < 0 || minute > 59) return null;
+            const answer = `${hour}:${String(minute).padStart(2, '0')}`;
             return {
-                type: 'money',
-                tag: 'MAKE CHANGE',
-                label: `Change $1 - ${price}¢ — ${formatCents(targetCents)}`,
-                prompt: `Item costs ${price}¢. Customer pays $1.00. Build the change!`,
-                targetCents,
-                isChange: true,
-                price,
+                type: 'time',
+                tag: 'ANALOG CLOCK',
+                label: `Clock ${answer} — ${answer}`,
+                prompt: 'What time is shown on the clock?',
+                hour,
+                minute,
+                answer,
+                choices: buildTimeChoices(hour, minute),
                 ...extra
             };
-        }
-        return {
-            type: 'money',
-            tag: 'COUNT COINS',
-            label: `Coins ${formatCents(targetCents)} — ${formatCents(targetCents)}`,
-            prompt: `Click coins to build exactly ${formatCents(targetCents)}!`,
-            targetCents,
-            isChange: false,
-            ...extra
-        };
+        },
+        serialize(ch) {
+            const ans = ch.answer || `${ch.hour}:${String(ch.minute).padStart(2, '0')}`;
+            const key = `Clock ${ans}`;
+            return { item: `${key} — ${ans}`, key, answer: ans, meta: { type: 'time', hour: ch.hour, minute: ch.minute, answer: ans } };
+        },
+        legacyPrefix: () => 'Clock'
+    },
+    money: {
+        build(spec, extra) {
+            const targetCents = Number(spec.targetCents);
+            if (!Number.isFinite(targetCents) || targetCents <= 0) return null;
+            if (spec.isChange) {
+                const price = Number.isFinite(Number(spec.price)) ? Number(spec.price) : (100 - targetCents);
+                return {
+                    type: 'money',
+                    tag: 'MAKE CHANGE',
+                    label: `Change $1 - ${price}¢ — ${formatCents(targetCents)}`,
+                    prompt: `Item costs ${price}¢. Customer pays $1.00. Build the change!`,
+                    targetCents,
+                    isChange: true,
+                    price,
+                    ...extra
+                };
+            }
+            return {
+                type: 'money',
+                tag: 'COUNT COINS',
+                label: `Coins ${formatCents(targetCents)} — ${formatCents(targetCents)}`,
+                prompt: `Click coins to build exactly ${formatCents(targetCents)}!`,
+                targetCents,
+                isChange: false,
+                ...extra
+            };
+        },
+        serialize(ch) {
+            const formatted = formatCents(ch.targetCents);
+            if (ch.isChange) {
+                const price = Number.isFinite(Number(ch.price)) ? Number(ch.price) : (100 - ch.targetCents);
+                const key = `Change $1 - ${price}¢`;
+                return { item: `${key} — ${formatted}`, key, answer: formatted, meta: { type: 'money', targetCents: ch.targetCents, isChange: true, price } };
+            }
+            const key = `Coins ${formatted}`;
+            return { item: `${key} — ${formatted}`, key, answer: formatted, meta: { type: 'money', targetCents: ch.targetCents, isChange: false } };
+        },
+        legacyPrefix: (ch) => (ch.isChange ? null : 'Coins')
+    },
+    area_build: {
+        build(spec, extra) {
+            const targetArea = Number(spec.targetArea);
+            if (!Number.isFinite(targetArea) || targetArea < 1 || targetArea > 36) return null;
+            return {
+                type: 'area_build',
+                tag: 'BUILD AREA',
+                label: `Area ${targetArea} sq units — ${targetArea} sq units`,
+                prompt: `Click connected tiles on the 6×6 grid to cover an Area of ${targetArea} square units!`,
+                targetArea,
+                ...extra
+            };
+        },
+        serialize(ch) {
+            const ans = `${ch.targetArea} sq units`;
+            const key = `Area ${ans}`;
+            return { item: `${key} — ${ans}`, key, answer: ans, meta: { type: 'area_build', targetArea: ch.targetArea } };
+        },
+        legacyPrefix: () => 'Area'
+    },
+    perim_calc: {
+        build(spec, extra) {
+            const w = Number(spec.w);
+            const h = Number(spec.h);
+            if (!Number.isFinite(w) || !Number.isFinite(h) || w < 1 || h < 1) return null;
+            const perim = 2 * (w + h);
+            return {
+                type: 'perim_calc',
+                tag: 'PERIMETER',
+                label: `Perimeter ${w}×${h} — ${perim} units`,
+                prompt: `Find the PERIMETER (total outside edge) of this ${w} × ${h} rectangle!`,
+                w,
+                h,
+                answer: String(perim),
+                choices: buildPerimChoices(perim),
+                ...extra
+            };
+        },
+        serialize(ch) {
+            const perim = 2 * (ch.w + ch.h);
+            const key = `Perimeter ${ch.w}×${ch.h}`;
+            const ans = `${perim} units`;
+            return { item: `${key} — ${ans}`, key, answer: ans, meta: { type: 'perim_calc', w: ch.w, h: ch.h, answer: String(perim) } };
+        },
+        legacyPrefix: () => null
     }
-    if (spec.type === 'area_build') {
-        const targetArea = Number(spec.targetArea);
-        if (!Number.isFinite(targetArea) || targetArea < 1 || targetArea > 36) return null;
-        return {
-            type: 'area_build',
-            tag: 'BUILD AREA',
-            label: `Area ${targetArea} sq units — ${targetArea} sq units`,
-            prompt: `Click connected tiles on the 6×6 grid to cover an Area of ${targetArea} square units!`,
-            targetArea,
-            ...extra
-        };
-    }
-    if (spec.type === 'perim_calc') {
-        const w = Number(spec.w);
-        const h = Number(spec.h);
-        if (!Number.isFinite(w) || !Number.isFinite(h) || w < 1 || h < 1) return null;
-        const perim = 2 * (w + h);
-        return {
-            type: 'perim_calc',
-            tag: 'PERIMETER',
-            label: `Perimeter ${w}×${h} — ${perim} units`,
-            prompt: `Find the PERIMETER (total outside edge) of this ${w} × ${h} rectangle!`,
-            w,
-            h,
-            answer: String(perim),
-            choices: buildPerimChoices(perim),
-            ...extra
-        };
-    }
-    return null;
+};
+
+function buildChallengeFromSpec(spec, extra = {}) {
+    const codec = spec && CHALLENGE_CODECS[spec.type];
+    return codec ? codec.build(spec, extra) : null;
 }
 
 function serializeMissedChallenge(ch) {
-    if (!ch || !ch.type) return null;
-    if (ch.type === 'time') {
-        const ans = ch.answer || `${ch.hour}:${String(ch.minute).padStart(2, '0')}`;
-        const key = `Clock ${ans}`;
-        return {
-            item: `${key} — ${ans}`,
-            key,
-            answer: ans,
-            meta: { type: 'time', hour: ch.hour, minute: ch.minute, answer: ans }
-        };
-    }
-    if (ch.type === 'money') {
-        const formatted = formatCents(ch.targetCents);
-        if (ch.isChange) {
-            const price = Number.isFinite(Number(ch.price)) ? Number(ch.price) : (100 - ch.targetCents);
-            const key = `Change $1 - ${price}¢`;
-            return {
-                item: `${key} — ${formatted}`,
-                key,
-                answer: formatted,
-                meta: { type: 'money', targetCents: ch.targetCents, isChange: true, price }
-            };
-        }
-        const key = `Coins ${formatted}`;
-        return {
-            item: `${key} — ${formatted}`,
-            key,
-            answer: formatted,
-            meta: { type: 'money', targetCents: ch.targetCents, isChange: false }
-        };
-    }
-    if (ch.type === 'area_build') {
-        const ans = `${ch.targetArea} sq units`;
-        const key = `Area ${ans}`;
-        return {
-            item: `${key} — ${ans}`,
-            key,
-            answer: ans,
-            meta: { type: 'area_build', targetArea: ch.targetArea }
-        };
-    }
-    if (ch.type === 'perim_calc') {
-        const perim = 2 * (ch.w + ch.h);
-        const key = `Perimeter ${ch.w}×${ch.h}`;
-        const ans = `${perim} units`;
-        return {
-            item: `${key} — ${ans}`,
-            key,
-            answer: ans,
-            meta: { type: 'perim_calc', w: ch.w, h: ch.h, answer: String(perim) }
-        };
-    }
-    return null;
+    const codec = ch && CHALLENGE_CODECS[ch.type];
+    return codec ? codec.serialize(ch) : null;
 }
 
 function parseMissedChallengeEntry(entry) {
@@ -522,10 +514,8 @@ function clearMissedMatch(ch) {
     if (ch.missedKey && (!ser || ch.missedKey.toLowerCase() !== ser.key.toLowerCase())) {
         cleared = window.ArcadeProfile.clearMissedItem('life_math', ch.missedKey) || cleared;
     }
-    const legacyPrefix = ch.type === 'time' ? 'Clock'
-        : (ch.type === 'money' && !ch.isChange) ? 'Coins'
-            : ch.type === 'area_build' ? 'Area'
-                : null;
+    const codec = CHALLENGE_CODECS[ch.type];
+    const legacyPrefix = codec ? codec.legacyPrefix(ch) : null;
     if (legacyPrefix && ser) {
         const hasMatchingLegacy = ch.legacyKey === legacyPrefix || (
             window.ArcadeProfile.getMissedItems &&
@@ -541,19 +531,10 @@ function clearMissedMatch(ch) {
 }
 
 function updatePracticeBanner() {
-    const banner = document.getElementById('practice-missed-banner');
-    if (!banner) return;
-    if (!practiceMissedMode) {
-        banner.classList.add('hidden');
-        return;
-    }
-    const count = (window.ArcadeProfile && window.ArcadeProfile.getMissedItems)
-        ? window.ArcadeProfile.getMissedItems('life_math').length
-        : 0;
-    banner.innerText = count > 0
-        ? `🎯 Smart Review (${count} to review)`
-        : '🎯 Smart Review (All caught up!)';
-    banner.classList.remove('hidden');
+    window.ArcadeShell.renderPracticeBanner({
+        gameId: 'life_math',
+        active: practiceMissedMode
+    });
 }
 
 function updateLifeBanner() {
@@ -917,9 +898,6 @@ function startGame() {
     gameActive = true;
     gamePaused = false;
 
-    startScreen.classList.remove('active');
-    pauseScreen.classList.remove('active');
-    endScreen.classList.remove('active');
     loadNextChallenge();
     if (sounds.bgmEnabled) sounds.bgmController.start();
     startTimedRun();
@@ -1025,27 +1003,24 @@ function finishDash(completed = true) {
             rev.appendChild(p);
         });
     }
-    endScreen.classList.add('active');
+    shell.end({ completed });
 }
 
-function togglePause() {
-    if (!gameActive) return;
-    gamePaused = !gamePaused;
-    if (gamePaused) {
-        if (nextChallengeTimer) {
-            clearTimeout(nextChallengeTimer);
-            nextChallengeTimer = null;
-            pendingNextChallengeRemainingMs = Math.max(150, pendingNextChallengeRemainingMs - (Date.now() - pendingNextChallengeStartedAt));
-        }
-        sounds.stopSpeech();
-        sounds.bgmController.stop();
-        pauseScreen.classList.add('active');
-    } else {
-        pauseScreen.classList.remove('active');
-        if (sounds.bgmEnabled) sounds.bgmController.start();
-        if (pendingNextChallenge) {
-            scheduleNextChallenge(pendingNextChallengeRemainingMs || 150);
-        }
+function handlePause() {
+    gamePaused = true;
+    if (nextChallengeTimer) {
+        clearTimeout(nextChallengeTimer);
+        nextChallengeTimer = null;
+        pendingNextChallengeRemainingMs = Math.max(150, pendingNextChallengeRemainingMs - (Date.now() - pendingNextChallengeStartedAt));
+    }
+    sounds.bgmController.stop();
+}
+
+function handleResume() {
+    gamePaused = false;
+    if (sounds.bgmEnabled) sounds.bgmController.start();
+    if (pendingNextChallenge) {
+        scheduleNextChallenge(pendingNextChallengeRemainingMs || 150);
     }
 }
 
@@ -1056,43 +1031,57 @@ function returnToMenu() {
     stopTimedRun();
     sounds.stopSpeech();
     sounds.bgmController.stop();
-    pauseScreen.classList.remove('active');
-    endScreen.classList.remove('active');
     updateLifeBanner();
-    startScreen.classList.add('active');
 }
 
-window.addEventListener('keydown', e => {
-    if (!gameActive) return;
-    if (e.key === 'Escape') {
-        e.preventDefault();
-        togglePause();
-        return;
-    }
-    if (gamePaused) return;
-    if (awaitingNext && (e.key === ' ' || e.code === 'Space' || e.key === 'Enter')) {
-        e.preventDefault();
-        advanceFromFeedback();
-        return;
-    }
-    if (roundLocked) return;
-    if (/^[1-4]$/.test(e.key)) {
+const shell = window.ArcadeShell.create({
+    gameId: 'life_math',
+    modalMode: 'active',
+    sound: sounds,
+    elements: {
+        menuScreen: startScreen,
+        pauseModal: pauseScreen,
+        endModal: endScreen,
+        startBtn: document.getElementById('start-btn'),
+        restartBtn: document.getElementById('restart-btn'),
+        pauseBtn: document.getElementById('hud-pause-btn'),
+        resumeBtn: document.getElementById('resume-btn'),
+        pauseMenuBtn: document.getElementById('pause-menu-btn'),
+        endMenuBtn: document.getElementById('end-menu-btn'),
+        gradeSelect
+    },
+    onStart() { startGame(); },
+    onRestart() { startGame(); },
+    onPause() { handlePause(); },
+    onResume() { handleResume(); },
+    onReturnToMenu() { returnToMenu(); },
+    onChoiceKey(idx) {
+        if (roundLocked) return;
         const btns = inputWorkspace.querySelectorAll('.choice-btn');
-        const idx = Number(e.key) - 1;
         if (btns[idx]) btns[idx].click();
-    } else if (e.key === 'Enter' && currentChallenge && (currentChallenge.type === 'money' || currentChallenge.type === 'area_build')) {
-        e.preventDefault();
-        const submitBtn = inputWorkspace.querySelector('.dash-btn:not(.secondary)');
-        if (submitBtn) submitBtn.click();
+    },
+    onEnterKey(e) {
+        if (awaitingNext) {
+            e.preventDefault();
+            advanceFromFeedback();
+            return;
+        }
+        if (!roundLocked && currentChallenge && (currentChallenge.type === 'money' || currentChallenge.type === 'area_build')) {
+            e.preventDefault();
+            const submitBtn = inputWorkspace.querySelector('.dash-btn:not(.secondary)');
+            if (submitBtn) submitBtn.click();
+        }
     }
 });
 
-document.getElementById('start-btn').addEventListener('click', startGame);
-document.getElementById('restart-btn').addEventListener('click', startGame);
-document.getElementById('resume-btn').addEventListener('click', togglePause);
-document.getElementById('pause-menu-btn').addEventListener('click', returnToMenu);
-document.getElementById('end-menu-btn').addEventListener('click', returnToMenu);
-document.getElementById('hud-pause-btn').addEventListener('click', (e) => { togglePause(); e.currentTarget.blur(); });
+window.addEventListener('keydown', e => {
+    if (!gameActive || gamePaused) return;
+    if (awaitingNext && (e.key === ' ' || e.code === 'Space')) {
+        e.preventDefault();
+        advanceFromFeedback();
+    }
+});
+
 document.getElementById('voice-toggle').addEventListener('click', () => sounds.toggleVoice());
 document.getElementById('bgm-toggle').addEventListener('click', () => sounds.toggleBGM());
 document.getElementById('sound-toggle').addEventListener('click', () => sounds.toggleSound());
@@ -1100,10 +1089,6 @@ document.getElementById('sound-toggle').addEventListener('click', () => sounds.t
 challengePrompt.addEventListener('click', () => {
     if (gameActive && currentChallenge) sounds.speak(currentChallenge.prompt, true);
 });
-const urlGrade = window.ArcadeProfile && window.ArcadeProfile.getGradeParam ? window.ArcadeProfile.getGradeParam() : null;
-if (urlGrade && gradeSelect) {
-    gradeSelect.value = urlGrade;
-}
 updateLifeBanner();
 
 window.ArcadeSmartReview = window.ArcadeSmartReview || {};
@@ -1113,3 +1098,4 @@ window.ArcadeSmartReview.life_math = {
     buildMissedQueue,
     clearMissedMatch
 };
+})();

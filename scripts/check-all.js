@@ -161,26 +161,6 @@ if (!fs.existsSync(headersPath)) {
 }
 
 const legacyLocalStorageAllowlist = new Set();
-const legacyNonIifeAllowlist = new Set([
-    'astro-math',
-    'dino-game',
-    'fraction-dash',
-    'life-math',
-    'plane-game',
-    'science-explorer',
-    'word-quest'
-]);
-
-const legacyNonShellAllowlist = new Set([
-    'astro-math',
-    'castle-siege',
-    'dino-game',
-    'fraction-dash',
-    'life-math',
-    'plane-game',
-    'science-explorer',
-    'word-quest'
-]);
 
 for (const dir of gameDirs) {
     const slug = path.basename(dir);
@@ -197,14 +177,14 @@ for (const dir of gameDirs) {
 
     const code = fs.readFileSync(jsFile, 'utf8');
 
-    // IIFE encapsulation check (enforced on all new games; allowlist existing legacy scripts)
-    if (!legacyNonIifeAllowlist.has(slug) && !/^\s*(?:\/\/[^\n]*\n|\s*\/\*[\s\S]*?\*\/\s*)*(?:['"]use strict['"];\s*)?\(\s*(?:function\s*\(|\(\s*\)\s*=>)/m.test(code)) {
+    // IIFE encapsulation check (enforced on all games)
+    if (!/^\s*(?:\/\/[^\n]*\n|\s*\/\*[\s\S]*?\*\/\s*)*(?:['"]use strict['"];\s*)?\(\s*(?:function\s*\(|\(\s*\)\s*=>)/m.test(code)) {
         fail(`games/${slug}/game.js: missing IIFE wrapper`);
     }
 
-    // Shared Game Shell (ARCH-2) adoption check (enforced on all new games; allowlist 8 legacy games)
-    if (!legacyNonShellAllowlist.has(slug) && !/\bArcadeShell\.create\s*\(/.test(code)) {
-        fail(`games/${slug}/game.js: missing ArcadeShell.create() adoption (ARCH-2 required for new games)`);
+    // Shared Game Shell (ARCH-2 / ARCH-5) adoption check (enforced on all games)
+    if (!/\bArcadeShell\.create\s*\(/.test(code)) {
+        fail(`games/${slug}/game.js: missing ArcadeShell.create() adoption`);
     }
 
     // TTS cleanup parity check
@@ -259,8 +239,8 @@ for (const dir of gameDirs) {
         if (hubBackCount < 2) {
             fail(`games/${slug}/index.html: expected at least 2 "🏠 Back to Arcade Hub" buttons (start menu + end modal), found ${hubBackCount} (UI-1)`);
         }
-        if (!legacyNonShellAllowlist.has(slug) && !/shared\/game-shell\.js/.test(html)) {
-            fail(`games/${slug}/index.html: missing shared/game-shell.js script include (ARCH-2)`);
+        if (!/shared\/game-shell\.js/.test(html)) {
+            fail(`games/${slug}/index.html: missing shared/game-shell.js script include`);
         }
         if (/\blocalStorage\b/.test(html)) {
             fail(`games/${slug}/index.html: direct localStorage usage found (route through shared/profile.js)`);

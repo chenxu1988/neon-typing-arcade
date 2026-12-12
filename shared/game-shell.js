@@ -33,16 +33,79 @@
         return false;
     }
 
-    function setHidden(el, hidden) {
-        if (el && el.classList && typeof el.classList.toggle === 'function') {
+    function setHidden(el, hidden, modalMode) {
+        if (!el || !el.classList || typeof el.classList.toggle !== 'function') return;
+        if (modalMode === 'active') {
+            el.classList.toggle('active', !hidden);
+        } else {
             el.classList.toggle('hidden', Boolean(hidden));
         }
+    }
+
+    function renderPracticeBanner(options = {}) {
+        const opts = options && typeof options === 'object' ? options : {};
+        const targetDoc = opts.document || global.document || null;
+        const bannerId = opts.bannerId || 'practice-missed-banner';
+        let banner = opts.bannerEl || (targetDoc && typeof targetDoc.getElementById === 'function'
+            ? targetDoc.getElementById(bannerId)
+            : null);
+
+        const isActive = typeof opts.active === 'boolean'
+            ? opts.active
+            : Boolean(global.ArcadeProfile && typeof global.ArcadeProfile.getPracticeParam === 'function' && global.ArcadeProfile.getPracticeParam());
+
+        if (!isActive) {
+            if (banner && banner.classList) banner.classList.add('hidden');
+            return 0;
+        }
+
+        let count = 0;
+        if (typeof opts.count === 'number') {
+            count = opts.count;
+        } else if (typeof opts.getCount === 'function') {
+            count = Number(opts.getCount()) || 0;
+        } else if (opts.gameId && global.ArcadeProfile && typeof global.ArcadeProfile.getMissedItems === 'function') {
+            count = global.ArcadeProfile.getMissedItems(opts.gameId).length;
+        }
+
+        if (count <= 0 && opts.hideWhenEmpty) {
+            if (banner && banner.classList) banner.classList.add('hidden');
+            return 0;
+        }
+
+        if (!banner && opts.createIfMissing && targetDoc && typeof targetDoc.createElement === 'function') {
+            banner = targetDoc.createElement('div');
+            banner.id = bannerId;
+            banner.className = 'practice-missed-banner';
+            if (opts.anchorEl && opts.anchorEl.parentNode) {
+                opts.anchorEl.parentNode.insertBefore(banner, opts.anchorEl);
+            } else if (opts.parentEl && typeof opts.parentEl.appendChild === 'function') {
+                opts.parentEl.appendChild(banner);
+            }
+        }
+
+        if (!banner) return count;
+
+        const emptyText = typeof opts.emptyText === 'string'
+            ? opts.emptyText
+            : '🎯 Smart Review (All caught up!)';
+        const text = count > 0
+            ? (typeof opts.formatText === 'function' ? opts.formatText(count) : `🎯 Smart Review (${count} to review)`)
+            : emptyText;
+
+        banner.innerText = text;
+        if (banner.classList) banner.classList.remove('hidden');
+        if (banner.style && banner.style.display === 'none') {
+            banner.style.display = '';
+        }
+        return count;
     }
 
     function create(config = {}) {
         const cfg = config && typeof config === 'object' ? config : {};
         const els = cfg.elements && typeof cfg.elements === 'object' ? cfg.elements : {};
         const doc = cfg.document || global.document || null;
+        const modalMode = cfg.modalMode === 'active' ? 'active' : 'hidden';
 
         const initialGrade = parseGradeFromSearch(
             typeof cfg.search === 'string'
@@ -143,9 +206,9 @@
         }
 
         function syncModalVisibility() {
-            setHidden(els.menuScreen, state !== STATES.MENU);
-            setHidden(els.pauseModal, state !== STATES.PAUSED);
-            setHidden(els.endModal, state !== STATES.ENDED);
+            setHidden(els.menuScreen, state !== STATES.MENU, modalMode);
+            setHidden(els.pauseModal, state !== STATES.PAUSED, modalMode);
+            setHidden(els.endModal, state !== STATES.ENDED, modalMode);
         }
 
         function syncGradeUI() {
@@ -344,6 +407,14 @@
             clearTimer,
             clearAllTimers,
             stopSpeech: stopSpeechNow,
+            updatePracticeBanner(opts = {}) {
+                return renderPracticeBanner({
+                    document: doc,
+                    bannerEl: els.practiceBanner,
+                    gameId: cfg.gameId,
+                    ...opts
+                });
+            },
             destroy() {
                 clearAllTimers();
                 stopSpeechNow();
@@ -358,6 +429,7 @@
     global.ArcadeShell = {
         STATES,
         parseGrade,
+        renderPracticeBanner,
         create
     };
 })(typeof window !== 'undefined' ? window : globalThis);

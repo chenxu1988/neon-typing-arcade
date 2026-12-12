@@ -1,3 +1,5 @@
+(function () {
+'use strict';
 // Science Explorer — LAUSD Grade 3-5 STEM Rover Expedition (T4.1)
 const SCI_TRACKS = {
     main: {
@@ -366,25 +368,15 @@ function updateHUD() {
 }
 
 function updatePracticeBanner() {
-    if (!practiceMissedMode || !startScreen) return;
-    let banner = document.getElementById('practice-missed-banner');
-    if (!banner) {
-        banner = document.createElement('div');
-        banner.id = 'practice-missed-banner';
-        banner.style.cssText = 'margin:6px 0 10px;padding:7px 14px;border-radius:10px;border:1px solid rgba(255,235,59,0.55);background:rgba(255,235,59,0.12);color:#ffeb3b;font-weight:700;font-size:0.9rem;';
-        const anchor = document.getElementById('sci-best-banner');
-        if (anchor && anchor.parentNode) {
-            anchor.parentNode.insertBefore(banner, anchor);
-        } else {
-            startScreen.appendChild(banner);
-        }
-    }
-    const count = (window.ArcadeProfile && window.ArcadeProfile.getMissedItems)
-        ? window.ArcadeProfile.getMissedItems('science_explorer').length
-        : 0;
-    banner.innerText = count > 0
-        ? `🎯 Practice Missed Items (${count} to review)`
-        : '🎯 Practice Missed Items (All caught up!)';
+    window.ArcadeShell.renderPracticeBanner({
+        gameId: 'science_explorer',
+        active: practiceMissedMode,
+        createIfMissing: true,
+        anchorEl: document.getElementById('sci-best-banner'),
+        parentEl: startScreen,
+        formatText: (n) => `🎯 Practice Missed Items (${n} to review)`,
+        emptyText: '🎯 Practice Missed Items (All caught up!)'
+    });
 }
 
 function updateSciBanner() {
@@ -580,9 +572,6 @@ function startGame() {
     gameActive = true;
     gamePaused = false;
 
-    startScreen.classList.remove('active');
-    pauseScreen.classList.remove('active');
-    endScreen.classList.remove('active');
     renderTrail();
     updateHUD();
     loadNextQuestion();
@@ -622,34 +611,27 @@ function startTimedRun() {
     }, 1000);
 }
 
-function togglePause() {
-    if (journalOpen) {
-        closeJournal(true);
-        return;
+function handlePause() {
+    gamePaused = true;
+    pausedAwaitingNext = awaitingNext;
+    awaitingNext = false;
+    if (nextQuestionTimer) {
+        clearTimeout(nextQuestionTimer);
+        nextQuestionTimer = null;
+        pendingNextQuestionRemainingMs = Math.max(150, pendingNextQuestionRemainingMs - (Date.now() - pendingNextQuestionStartedAt));
     }
-    if (!gameActive) return;
-    gamePaused = !gamePaused;
-    if (gamePaused) {
-        pausedAwaitingNext = awaitingNext;
-        awaitingNext = false;
-        if (nextQuestionTimer) {
-            clearTimeout(nextQuestionTimer);
-            nextQuestionTimer = null;
-            pendingNextQuestionRemainingMs = Math.max(150, pendingNextQuestionRemainingMs - (Date.now() - pendingNextQuestionStartedAt));
-        }
-        sounds.stopSpeech();
-        sounds.bgmController.stop();
-        pauseScreen.classList.add('active');
-    } else {
-        pauseScreen.classList.remove('active');
-        if (sounds.bgmEnabled) sounds.bgmController.start();
-        if (pausedAwaitingNext) {
-            awaitingNext = true;
-            pausedAwaitingNext = false;
-        }
-        if (pendingNextQuestion) {
-            scheduleNextQuestion(pendingNextQuestionRemainingMs || 150);
-        }
+    sounds.bgmController.stop();
+}
+
+function handleResume() {
+    gamePaused = false;
+    if (sounds.bgmEnabled) sounds.bgmController.start();
+    if (pausedAwaitingNext) {
+        awaitingNext = true;
+        pausedAwaitingNext = false;
+    }
+    if (pendingNextQuestion) {
+        scheduleNextQuestion(pendingNextQuestionRemainingMs || 150);
     }
 }
 
@@ -724,7 +706,7 @@ function finishExpedition(completed = true) {
         });
     }
 
-    endScreen.classList.add('active');
+    shell.end({ completed });
 }
 
 function returnToMenu() {
@@ -735,11 +717,44 @@ function returnToMenu() {
     stopTimedRun();
     sounds.stopSpeech();
     sounds.bgmController.stop();
-    pauseScreen.classList.remove('active');
-    endScreen.classList.remove('active');
     updateSciBanner();
-    startScreen.classList.add('active');
 }
+
+const shell = window.ArcadeShell.create({
+    gameId: 'science_explorer',
+    modalMode: 'active',
+    sound: sounds,
+    canPause: () => !journalOpen,
+    elements: {
+        menuScreen: startScreen,
+        pauseModal: pauseScreen,
+        endModal: endScreen,
+        startBtn: document.getElementById('start-btn'),
+        restartBtn: document.getElementById('restart-btn'),
+        pauseBtn: document.getElementById('hud-pause-btn'),
+        resumeBtn: document.getElementById('resume-btn'),
+        pauseMenuBtn: document.getElementById('pause-menu-btn'),
+        endMenuBtn: document.getElementById('end-menu-btn'),
+        gradeSelect
+    },
+    onStart() { startGame(); },
+    onRestart() { startGame(); },
+    onPause() { handlePause(); },
+    onResume() { handleResume(); },
+    onReturnToMenu() { returnToMenu(); },
+    onChoiceKey(idx) {
+        if (journalOpen || qLocked) return;
+        const btns = qChoices.querySelectorAll('.choice-btn');
+        if (btns[idx]) btns[idx].click();
+    },
+    onEnterKey(e) {
+        if (journalOpen) return;
+        if (awaitingNext) {
+            e.preventDefault();
+            advanceFromExplanation();
+        }
+    }
+});
 
 window.addEventListener('keydown', e => {
     if (e.key === 'Escape' && journalOpen) {
@@ -747,35 +762,16 @@ window.addEventListener('keydown', e => {
         closeJournal(true);
         return;
     }
-    if (!gameActive) return;
-    if (e.key === 'Escape') {
-        e.preventDefault();
-        togglePause();
-        return;
-    }
-    if (gamePaused) return;
-    if (awaitingNext && (e.key === ' ' || e.code === 'Space' || e.key === 'Enter')) {
+    if (!gameActive || gamePaused || journalOpen) return;
+    if (awaitingNext && (e.key === ' ' || e.code === 'Space')) {
         e.preventDefault();
         advanceFromExplanation();
-        return;
-    }
-    if (qLocked) return;
-    if (/^[1-4]$/.test(e.key)) {
-        const btns = qChoices.querySelectorAll('.choice-btn');
-        const idx = Number(e.key) - 1;
-        if (btns[idx]) btns[idx].click();
     }
 });
 
 qPrompt.addEventListener('click', () => {
     if (gameActive && currentQ) sounds.speak(currentQ.prompt, true);
 });
-document.getElementById('start-btn').addEventListener('click', startGame);
-document.getElementById('restart-btn').addEventListener('click', startGame);
-document.getElementById('resume-btn').addEventListener('click', togglePause);
-document.getElementById('pause-menu-btn').addEventListener('click', returnToMenu);
-document.getElementById('end-menu-btn').addEventListener('click', returnToMenu);
-document.getElementById('hud-pause-btn').addEventListener('click', (e) => { togglePause(); e.currentTarget.blur(); });
 document.getElementById('voice-toggle').addEventListener('click', () => sounds.toggleVoice());
 document.getElementById('bgm-toggle').addEventListener('click', () => sounds.toggleBGM());
 document.getElementById('sound-toggle').addEventListener('click', () => sounds.toggleSound());
@@ -784,8 +780,5 @@ if (journalBtn) journalBtn.addEventListener('click', (e) => { openJournal(); e.c
 const journalCloseBtn = document.getElementById('journal-close-btn');
 if (journalCloseBtn) journalCloseBtn.addEventListener('click', () => closeJournal(true));
 
-const urlGrade = window.ArcadeProfile && window.ArcadeProfile.getGradeParam ? window.ArcadeProfile.getGradeParam() : null;
-if (urlGrade && gradeSelect) {
-    gradeSelect.value = urlGrade;
-}
 updateSciBanner();
+})();

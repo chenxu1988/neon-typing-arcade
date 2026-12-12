@@ -1,3 +1,5 @@
+(function () {
+'use strict';
 // Astro Math Defense — Core Gameplay, Numpad, Hints & Progression (T3.2)
 const MATH_TRACKS = {
     main: {
@@ -291,19 +293,10 @@ function clearMissedMatch(m) {
 }
 
 function updatePracticeBanner() {
-    const banner = document.getElementById('practice-missed-banner');
-    if (!banner) return;
-    if (!practiceMissedMode) {
-        banner.classList.add('hidden');
-        return;
-    }
-    const count = (window.ArcadeProfile && window.ArcadeProfile.getMissedItems)
-        ? window.ArcadeProfile.getMissedItems('astro_math').length
-        : 0;
-    banner.innerText = count > 0
-        ? `🎯 Smart Review (${count} to review)`
-        : '🎯 Smart Review (All caught up!)';
-    banner.classList.remove('hidden');
+    window.ArcadeShell.renderPracticeBanner({
+        gameId: 'astro_math',
+        active: practiceMissedMode
+    });
 }
 
 function updateTopicBanner() {
@@ -694,10 +687,6 @@ function startGame() {
     updateLivesUI();
     updateStatsUI();
 
-    startScreen.classList.remove('active');
-    pauseScreen.classList.remove('active');
-    gameOverScreen.classList.remove('active');
-
     if (sounds.bgmEnabled) sounds.bgmController.start();
 
     clearInterval(spawnTimer);
@@ -708,31 +697,28 @@ function startGame() {
     animFrameId = requestAnimationFrame(gameLoop);
 }
 
-function togglePause() {
-    if (!gameActive) return;
-    gamePaused = !gamePaused;
-    if (gamePaused) {
-        clearInterval(spawnTimer);
-        spawnTimer = null;
-        if (bossTimer) {
-            clearTimeout(bossTimer);
-            bossTimer = null;
-        }
-        sounds.stopSpeech();
-        sounds.bgmController.stop();
-        pauseScreen.classList.add('active');
-    } else {
-        pauseScreen.classList.remove('active');
-        if (sounds.bgmEnabled) sounds.bgmController.start();
-        if (!bossActive) {
-            clearInterval(spawnTimer);
-            spawnTimer = setInterval(spawnMeteor, spawnDelay);
-        } else if (bossHp > 0 && (bossPendingSpawn || !meteors.some(m => m.isBossProblem))) {
-            scheduleBossProblem(600);
-        }
-        lastFrameTime = performance.now();
-        animFrameId = requestAnimationFrame(gameLoop);
+function handlePause() {
+    gamePaused = true;
+    clearInterval(spawnTimer);
+    spawnTimer = null;
+    if (bossTimer) {
+        clearTimeout(bossTimer);
+        bossTimer = null;
     }
+    sounds.bgmController.stop();
+}
+
+function handleResume() {
+    gamePaused = false;
+    if (sounds.bgmEnabled) sounds.bgmController.start();
+    if (!bossActive) {
+        clearInterval(spawnTimer);
+        spawnTimer = setInterval(spawnMeteor, spawnDelay);
+    } else if (bossHp > 0 && (bossPendingSpawn || !meteors.some(m => m.isBossProblem))) {
+        scheduleBossProblem(600);
+    }
+    lastFrameTime = performance.now();
+    animFrameId = requestAnimationFrame(gameLoop);
 }
 
 function endGame() {
@@ -796,7 +782,7 @@ function endGame() {
         container.appendChild(pills);
     }
 
-    gameOverScreen.classList.add('active');
+    shell.end({ score });
 }
 
 function returnToMenu() {
@@ -810,20 +796,33 @@ function returnToMenu() {
     mathBoss.classList.remove('active');
     sounds.stopSpeech();
     sounds.bgmController.stop();
-    pauseScreen.classList.remove('active');
-    gameOverScreen.classList.remove('active');
     updateTopicBanner();
-    startScreen.classList.add('active');
 }
 
+const shell = window.ArcadeShell.create({
+    gameId: 'astro_math',
+    modalMode: 'active',
+    sound: sounds,
+    elements: {
+        menuScreen: startScreen,
+        pauseModal: pauseScreen,
+        endModal: gameOverScreen,
+        startBtn: document.getElementById('start-btn'),
+        restartBtn: document.getElementById('restart-btn'),
+        pauseBtn: document.getElementById('hud-pause-btn'),
+        resumeBtn: document.getElementById('resume-btn'),
+        pauseMenuBtn: document.getElementById('pause-menu-btn'),
+        endMenuBtn: document.getElementById('gameover-menu-btn')
+    },
+    onStart() { startGame(); },
+    onRestart() { startGame(); },
+    onPause() { handlePause(); },
+    onResume() { handleResume(); },
+    onReturnToMenu() { returnToMenu(); }
+});
+
 window.addEventListener('keydown', e => {
-    if (!gameActive) return;
-    if (e.key === 'Escape') {
-        e.preventDefault();
-        togglePause();
-        return;
-    }
-    if (gamePaused) return;
+    if (!gameActive || gamePaused) return;
     if (/^[0-9]$/.test(e.key)) {
         e.preventDefault();
         appendDigit(e.key);
@@ -841,12 +840,6 @@ document.querySelectorAll('#numpad-grid [data-digit]').forEach(btn => {
 });
 document.getElementById('clear-btn').addEventListener('click', backspaceDigit);
 document.getElementById('fire-btn').addEventListener('click', submitAnswer);
-document.getElementById('start-btn').addEventListener('click', startGame);
-document.getElementById('restart-btn').addEventListener('click', startGame);
-document.getElementById('resume-btn').addEventListener('click', togglePause);
-document.getElementById('pause-menu-btn').addEventListener('click', returnToMenu);
-document.getElementById('gameover-menu-btn').addEventListener('click', returnToMenu);
-document.getElementById('hud-pause-btn').addEventListener('click', (e) => { togglePause(); e.currentTarget.blur(); });
 document.getElementById('voice-toggle').addEventListener('click', () => sounds.toggleVoice());
 document.getElementById('bgm-toggle').addEventListener('click', () => sounds.toggleBGM());
 document.getElementById('sound-toggle').addEventListener('click', () => sounds.toggleSound());
@@ -865,3 +858,4 @@ window.ArcadeSmartReview.astro_math = {
     buildMissedQueue,
     clearMissedMatch
 };
+})();

@@ -1,3 +1,5 @@
+(function () {
+'use strict';
 const BIOMES = [
     { level: 1, name: 'LEVEL 1: SUNNY MEADOW', cssClass: 'biome-1', goal: '🍓' },
     { level: 2, name: 'LEVEL 2: JUNGLE VALLEY', cssClass: 'biome-2', goal: '🍍' },
@@ -146,19 +148,10 @@ let smartReviewRun = false;
 let sentenceMissedWords = new Set();
 
 function updatePracticeBanner() {
-    const banner = document.getElementById('practice-missed-banner');
-    if (!banner) return;
-    if (!practiceMissedMode) {
-        banner.classList.add('hidden');
-        return;
-    }
-    const count = (window.ArcadeProfile && window.ArcadeProfile.getMissedItems)
-        ? window.ArcadeProfile.getMissedItems('dino').length
-        : 0;
-    banner.innerText = count > 0
-        ? `🎯 Smart Review (${count} to review)`
-        : '🎯 Smart Review (All caught up!)';
-    banner.classList.remove('hidden');
+    window.ArcadeShell.renderPracticeBanner({
+        gameId: 'dino',
+        active: practiceMissedMode
+    });
 }
 
 function updateBestBanner() {
@@ -336,9 +329,6 @@ function startGame(drillWords = null) {
     wpmVal.innerText = '0';
     accuracyVal.innerText = '100';
     if (streakVal) streakVal.innerText = '0';
-    startScreen.classList.remove('active');
-    pauseScreen.classList.remove('active');
-    victoryScreen.classList.remove('active');
 
     if (practiceDrillMode) {
         const chunks = [];
@@ -448,32 +438,28 @@ function loadSentence() {
     sounds.speakSentence(sentence);
 }
 
-function togglePause() {
-    if (!gameActive) return;
-    gamePaused = !gamePaused;
+function handlePause() {
+    gamePaused = true;
+    pausedAt = Date.now();
+    if (pendingTransitionTimer) {
+        clearTimeout(pendingTransitionTimer);
+        pendingTransitionTimer = null;
+        pendingTransitionRemainingMs = Math.max(80, pendingTransitionRemainingMs - (Date.now() - pendingTransitionStartedAt));
+    }
+    sounds.bgmController.stop();
+}
 
-    if (gamePaused) {
-        pausedAt = Date.now();
-        if (pendingTransitionTimer) {
-            clearTimeout(pendingTransitionTimer);
-            pendingTransitionTimer = null;
-            pendingTransitionRemainingMs = Math.max(80, pendingTransitionRemainingMs - (Date.now() - pendingTransitionStartedAt));
-        }
-        sounds.stopSpeech();
-        sounds.bgmController.stop();
-        pauseScreen.classList.add('active');
-    } else {
-        if (pausedAt) {
-            totalPausedMs += Date.now() - pausedAt;
-            pausedAt = null;
-        }
-        pauseScreen.classList.remove('active');
-        if (sounds.bgmEnabled) {
-            sounds.bgmController.start();
-        }
-        if (pendingTransitionTarget) {
-            scheduleTransition(pendingTransitionTarget, pendingTransitionRemainingMs || 150);
-        }
+function handleResume() {
+    gamePaused = false;
+    if (pausedAt) {
+        totalPausedMs += Date.now() - pausedAt;
+        pausedAt = null;
+    }
+    if (sounds.bgmEnabled) {
+        sounds.bgmController.start();
+    }
+    if (pendingTransitionTarget) {
+        scheduleTransition(pendingTransitionTarget, pendingTransitionRemainingMs || 150);
     }
 }
 
@@ -489,20 +475,11 @@ function returnToMenu() {
     gamePaused = false;
     sounds.stopSpeech();
     sounds.bgmController.stop();
-    pauseScreen.classList.remove('active');
-    victoryScreen.classList.remove('active');
     updateBestBanner();
-    startScreen.classList.add('active');
 }
 
 function handleKeyPress(e) {
-    if (!gameActive) return;
-    if (e.key === 'Escape') {
-        e.preventDefault();
-        togglePause();
-        return;
-    }
-    if (gamePaused || sentenceTransitioning) return;
+    if (!gameActive || gamePaused || sentenceTransitioning) return;
     if (Date.now() < mashLockUntil) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key.length !== 1) return;
@@ -798,18 +775,42 @@ function showVictory(completed = true) {
     finalAccVal.innerText = finalAcc;
     newRecordBadge.style.display = isNewBest ? 'block' : 'none';
     renderPracticeSummary(completed);
-    victoryScreen.classList.add('active');
+    shell.end({ completed });
 }
+
+let pendingDrillWords = null;
+const shell = window.ArcadeShell.create({
+    gameId: 'dino',
+    modalMode: 'active',
+    sound: sounds,
+    elements: {
+        menuScreen: startScreen,
+        pauseModal: pauseScreen,
+        endModal: victoryScreen,
+        startBtn: document.getElementById('start-btn'),
+        restartBtn: document.getElementById('play-again-btn'),
+        pauseBtn: document.getElementById('hud-pause-btn'),
+        resumeBtn: document.getElementById('resume-btn'),
+        pauseMenuBtn: document.getElementById('pause-menu-btn'),
+        endMenuBtn: document.getElementById('victory-menu-btn')
+    },
+    onStart() { startGame(); },
+    onRestart() {
+        const drill = pendingDrillWords;
+        pendingDrillWords = null;
+        startGame(drill);
+    },
+    onPause() { handlePause(); },
+    onResume() { handleResume(); },
+    onReturnToMenu() { returnToMenu(); }
+});
 
 // --- Event Listeners ---
 window.addEventListener('keydown', handleKeyPress);
-document.getElementById('start-btn').addEventListener('click', () => startGame());
-document.getElementById('play-again-btn').addEventListener('click', () => startGame());
-practiceMissedBtn.addEventListener('click', () => startGame(lastMissedWords));
-document.getElementById('resume-btn').addEventListener('click', togglePause);
-document.getElementById('pause-menu-btn').addEventListener('click', returnToMenu);
-document.getElementById('victory-menu-btn').addEventListener('click', returnToMenu);
-document.getElementById('hud-pause-btn').addEventListener('click', (e) => { togglePause(); e.currentTarget.blur(); });
+practiceMissedBtn.addEventListener('click', () => {
+    pendingDrillWords = lastMissedWords;
+    shell.restart();
+});
 document.getElementById('voice-toggle').addEventListener('click', () => sounds.toggleVoice());
 document.getElementById('bgm-toggle').addEventListener('click', () => sounds.toggleBGM());
 document.getElementById('sound-toggle').addEventListener('click', () => sounds.toggleSound());
@@ -832,3 +833,4 @@ window.ArcadeSmartReview.dino = {
     buildMissedQueue,
     clearMissedMatch: clearMissedWordsForSentence
 };
+})();

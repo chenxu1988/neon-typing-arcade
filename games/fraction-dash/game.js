@@ -1,3 +1,5 @@
+(function () {
+'use strict';
 // Fraction Pizza Dash — Challenge Modes: Build, Equivalent, Compare (T3.8)
 const PIZZA_TRACKS = {
     main: {
@@ -381,98 +383,100 @@ function parseFractionString(str) {
     return null;
 }
 
+const ORDER_CODECS = {
+    build: {
+        build(spec, extra) {
+            const num = Number(spec.num);
+            const denom = Number(spec.denom);
+            if (!Number.isFinite(num) || !Number.isFinite(denom) || denom <= 1 || num < 1 || num >= denom) return null;
+            return {
+                type: 'build',
+                tag: 'BUILD FRACTION',
+                label: `${num}/${denom}`,
+                prompt: `Serve me ${num}/${denom} of a pizza!`,
+                num,
+                denom,
+                ...extra
+            };
+        },
+        serialize(order) {
+            const key = `Build ${order.num}/${order.denom}`;
+            const ans = `${order.num}/${order.denom}`;
+            return { item: `${key} — ${ans}`, key, answer: ans, meta: { type: 'build', num: order.num, denom: order.denom } };
+        },
+        legacyPrefix: () => 'Build'
+    },
+    equiv: {
+        build(spec, extra) {
+            const num = Number(spec.num);
+            const denom = Number(spec.denom);
+            const targetDenom = Number(spec.targetDenom);
+            if (!Number.isFinite(num) || !Number.isFinite(denom) || !Number.isFinite(targetDenom) || denom <= 1 || targetDenom <= 1) return null;
+            if ((num * targetDenom) % denom !== 0) return null;
+            const actionVerb = targetDenom < denom ? 'Simplify' : 'Build';
+            return {
+                type: 'equiv',
+                tag: targetDenom < denom ? 'SIMPLIFY FRACTION' : 'EQUIVALENT FRACTION',
+                label: `${num}/${denom} = ?/${targetDenom}`,
+                prompt: `${actionVerb} a pizza with ${targetDenom} slices equal to ${num}/${denom}!`,
+                num,
+                denom,
+                targetDenom,
+                ...extra
+            };
+        },
+        serialize(order) {
+            const targetNum = (order.num * order.targetDenom) / order.denom;
+            const key = `${order.num}/${order.denom} = ?/${order.targetDenom}`;
+            const ans = `${targetNum}/${order.targetDenom}`;
+            return { item: `${key} — ${ans}`, key, answer: ans, meta: { type: 'equiv', num: order.num, denom: order.denom, targetDenom: order.targetDenom } };
+        },
+        legacyPrefix: () => null
+    },
+    compare: {
+        build(spec, extra) {
+            if (!Array.isArray(spec.a) || !Array.isArray(spec.b)) return null;
+            const [aNum, aDen] = spec.a.map(Number);
+            const [bNum, bDen] = spec.b.map(Number);
+            if (!aDen || !bDen || Number.isNaN(aNum) || Number.isNaN(bNum)) return null;
+            const lv = aNum / aDen;
+            const rv = bNum / bDen;
+            const op = spec.op || (Math.abs(lv - rv) < 1e-6 ? '=' : (lv < rv ? '<' : '>'));
+            const aText = spec.aText || `${aNum}/${aDen}`;
+            const bText = spec.bText || `${bNum}/${bDen}`;
+            return {
+                type: 'compare',
+                tag: (aNum > aDen || bNum > bDen) ? 'COMPARE MIXED & IMPROPER' : 'COMPARE FRACTIONS',
+                label: `${aText} ? ${bText}`,
+                prompt: `Compare: ${aText}  [ ? ]  ${bText}`,
+                a: [aNum, aDen],
+                b: [bNum, bDen],
+                aText,
+                bText,
+                op,
+                ...extra
+            };
+        },
+        serialize(order) {
+            const aLbl = order.aText || `${order.a[0]}/${order.a[1]}`;
+            const bLbl = order.bText || `${order.b[0]}/${order.b[1]}`;
+            const key = `${aLbl} ? ${bLbl}`;
+            const ans = `${aLbl} ${order.op} ${bLbl}`;
+            return { item: `${key} — ${ans}`, key, answer: ans, meta: { type: 'compare', a: order.a, b: order.b, aText: aLbl, bText: bLbl, op: order.op } };
+        },
+        legacyPrefix: () => null
+    }
+};
+
 function buildOrderObjectFromSpec(spec, extra = {}) {
-    if (!spec || !spec.type) return null;
-    if (spec.type === 'build') {
-        const num = Number(spec.num);
-        const denom = Number(spec.denom);
-        if (!Number.isFinite(num) || !Number.isFinite(denom) || denom <= 1 || num < 1 || num >= denom) return null;
-        return {
-            type: 'build',
-            tag: 'BUILD FRACTION',
-            label: `${num}/${denom}`,
-            prompt: `Serve me ${num}/${denom} of a pizza!`,
-            num,
-            denom,
-            ...extra
-        };
-    }
-    if (spec.type === 'equiv') {
-        const num = Number(spec.num);
-        const denom = Number(spec.denom);
-        const targetDenom = Number(spec.targetDenom);
-        if (!Number.isFinite(num) || !Number.isFinite(denom) || !Number.isFinite(targetDenom) || denom <= 1 || targetDenom <= 1) return null;
-        if ((num * targetDenom) % denom !== 0) return null;
-        const actionVerb = targetDenom < denom ? 'Simplify' : 'Build';
-        return {
-            type: 'equiv',
-            tag: targetDenom < denom ? 'SIMPLIFY FRACTION' : 'EQUIVALENT FRACTION',
-            label: `${num}/${denom} = ?/${targetDenom}`,
-            prompt: `${actionVerb} a pizza with ${targetDenom} slices equal to ${num}/${denom}!`,
-            num,
-            denom,
-            targetDenom,
-            ...extra
-        };
-    }
-    if (spec.type === 'compare' && Array.isArray(spec.a) && Array.isArray(spec.b)) {
-        const [aNum, aDen] = spec.a.map(Number);
-        const [bNum, bDen] = spec.b.map(Number);
-        if (!aDen || !bDen || Number.isNaN(aNum) || Number.isNaN(bNum)) return null;
-        const lv = aNum / aDen;
-        const rv = bNum / bDen;
-        const op = spec.op || (Math.abs(lv - rv) < 1e-6 ? '=' : (lv < rv ? '<' : '>'));
-        const aText = spec.aText || `${aNum}/${aDen}`;
-        const bText = spec.bText || `${bNum}/${bDen}`;
-        return {
-            type: 'compare',
-            tag: (aNum > aDen || bNum > bDen) ? 'COMPARE MIXED & IMPROPER' : 'COMPARE FRACTIONS',
-            label: `${aText} ? ${bText}`,
-            prompt: `Compare: ${aText}  [ ? ]  ${bText}`,
-            a: [aNum, aDen],
-            b: [bNum, bDen],
-            aText,
-            bText,
-            op,
-            ...extra
-        };
-    }
-    return null;
+    const codec = spec && ORDER_CODECS[spec.type];
+    return codec ? codec.build(spec, extra) : null;
 }
 
 function serializeMissedOrder(order) {
     if (!order) return null;
-    if (order.type === 'equiv') {
-        const targetNum = (order.num * order.targetDenom) / order.denom;
-        const key = `${order.num}/${order.denom} = ?/${order.targetDenom}`;
-        const ans = `${targetNum}/${order.targetDenom}`;
-        return {
-            item: `${key} — ${ans}`,
-            key,
-            answer: ans,
-            meta: { type: 'equiv', num: order.num, denom: order.denom, targetDenom: order.targetDenom }
-        };
-    }
-    if (order.type === 'compare') {
-        const aLbl = order.aText || `${order.a[0]}/${order.a[1]}`;
-        const bLbl = order.bText || `${order.b[0]}/${order.b[1]}`;
-        const key = `${aLbl} ? ${bLbl}`;
-        const ans = `${aLbl} ${order.op} ${bLbl}`;
-        return {
-            item: `${key} — ${ans}`,
-            key,
-            answer: ans,
-            meta: { type: 'compare', a: order.a, b: order.b, aText: aLbl, bText: bLbl, op: order.op }
-        };
-    }
-    const key = `Build ${order.num}/${order.denom}`;
-    const ans = `${order.num}/${order.denom}`;
-    return {
-        item: `${key} — ${ans}`,
-        key,
-        answer: ans,
-        meta: { type: 'build', num: order.num, denom: order.denom }
-    };
+    const codec = ORDER_CODECS[order.type] || ORDER_CODECS.build;
+    return codec.serialize(order);
 }
 
 function parseMissedOrderEntry(entry) {
@@ -488,7 +492,6 @@ function parseMissedOrderEntry(entry) {
     const keyPart = String((entry && entry.key) || parts[0] || '').trim();
     const ansPart = String((entry && entry.answer) || parts[1] || '').trim();
 
-    // Legacy "Build — 3/4" or structured "Build 3/4 — 3/4"
     if (/^build\b/i.test(keyPart)) {
         const fracStr = keyPart.replace(/^build\s*/i, '').trim() || ansPart;
         const parsed = parseFractionString(fracStr);
@@ -499,7 +502,6 @@ function parseMissedOrderEntry(entry) {
         );
     }
 
-    // Equiv: "2/3 = ?/6"
     const eqMatch = keyPart.match(/^(\d+)\s*\/\s*(\d+)\s*=\s*\?\s*\/\s*(\d+)$/);
     if (eqMatch) {
         return buildOrderObjectFromSpec(
@@ -508,7 +510,6 @@ function parseMissedOrderEntry(entry) {
         );
     }
 
-    // Compare: "1 1/2 ? 5/4"
     const cmpMatch = keyPart.match(/^(.+?)\s*\?\s*(.+)$/);
     if (cmpMatch) {
         const aText = cmpMatch[1].trim();
@@ -551,16 +552,17 @@ function clearMissedMatch(order) {
     if (order.missedKey && (!ser || order.missedKey.toLowerCase() !== ser.key.toLowerCase())) {
         cleared = window.ArcadeProfile.clearMissedItem('fraction_dash', order.missedKey) || cleared;
     }
-    if (order.type === 'build') {
-        const targetAns = `${order.num}/${order.denom}`;
-        const hasMatchingLegacy = order.legacyKey === 'Build' || (
+    const codec = ORDER_CODECS[order.type];
+    const legacyPrefix = codec ? codec.legacyPrefix(order) : null;
+    if (legacyPrefix && ser) {
+        const hasMatchingLegacy = order.legacyKey === legacyPrefix || (
             window.ArcadeProfile.getMissedItems &&
             window.ArcadeProfile.getMissedItems('fraction_dash').some(
-                e => String(e.key || '').toLowerCase() === 'build' && String(e.answer || '').trim() === targetAns
+                e => String(e.key || '').toLowerCase() === legacyPrefix.toLowerCase() && String(e.answer || '').trim() === ser.answer
             )
         );
         if (hasMatchingLegacy) {
-            cleared = window.ArcadeProfile.clearMissedItem('fraction_dash', 'Build') || cleared;
+            cleared = window.ArcadeProfile.clearMissedItem('fraction_dash', legacyPrefix) || cleared;
         }
     }
     return cleared;
@@ -761,19 +763,10 @@ function submitCompare(op) {
 }
 
 function updatePracticeBanner() {
-    const banner = document.getElementById('practice-missed-banner');
-    if (!banner) return;
-    if (!practiceMissedMode) {
-        banner.classList.add('hidden');
-        return;
-    }
-    const count = (window.ArcadeProfile && window.ArcadeProfile.getMissedItems)
-        ? window.ArcadeProfile.getMissedItems('fraction_dash').length
-        : 0;
-    banner.innerText = count > 0
-        ? `🎯 Smart Review (${count} to review)`
-        : '🎯 Smart Review (All caught up!)';
-    banner.classList.remove('hidden');
+    window.ArcadeShell.renderPracticeBanner({
+        gameId: 'fraction_dash',
+        active: practiceMissedMode
+    });
 }
 
 function updatePizzaBanner() {
@@ -842,9 +835,6 @@ function startGame() {
     gameActive = true;
     gamePaused = false;
 
-    startScreen.classList.remove('active');
-    pauseScreen.classList.remove('active');
-    endScreen.classList.remove('active');
     loadNextOrder();
     if (endlessRushMode) {
         rushInterval = setInterval(() => {
@@ -917,27 +907,24 @@ function finishShift(rushExpired = false) {
             review.appendChild(p);
         });
     }
-    endScreen.classList.add('active');
+    shell.end({ rushExpired });
 }
 
-function togglePause() {
-    if (!gameActive) return;
-    gamePaused = !gamePaused;
-    if (gamePaused) {
-        if (nextOrderTimer) {
-            clearTimeout(nextOrderTimer);
-            nextOrderTimer = null;
-            pendingNextOrderRemainingMs = Math.max(150, pendingNextOrderRemainingMs - (Date.now() - pendingNextOrderStartedAt));
-        }
-        sounds.stopSpeech();
-        sounds.bgmController.stop();
-        pauseScreen.classList.add('active');
-    } else {
-        pauseScreen.classList.remove('active');
-        if (sounds.bgmEnabled) sounds.bgmController.start();
-        if (pendingNextOrder) {
-            scheduleNextOrder(pendingNextOrderRemainingMs || 150);
-        }
+function handlePause() {
+    gamePaused = true;
+    if (nextOrderTimer) {
+        clearTimeout(nextOrderTimer);
+        nextOrderTimer = null;
+        pendingNextOrderRemainingMs = Math.max(150, pendingNextOrderRemainingMs - (Date.now() - pendingNextOrderStartedAt));
+    }
+    sounds.bgmController.stop();
+}
+
+function handleResume() {
+    gamePaused = false;
+    if (sounds.bgmEnabled) sounds.bgmController.start();
+    if (pendingNextOrder) {
+        scheduleNextOrder(pendingNextOrderRemainingMs || 150);
     }
 }
 
@@ -951,32 +938,53 @@ function returnToMenu() {
     if (rushHud) rushHud.style.display = 'none';
     sounds.stopSpeech();
     sounds.bgmController.stop();
-    pauseScreen.classList.remove('active');
-    endScreen.classList.remove('active');
     updatePizzaBanner();
-    startScreen.classList.add('active');
 }
 
-window.addEventListener('keydown', e => {
-    if (!gameActive) return;
-    if (e.key === 'Escape') {
-        e.preventDefault();
-        togglePause();
-        return;
+const shell = window.ArcadeShell.create({
+    gameId: 'fraction_dash',
+    modalMode: 'active',
+    sound: sounds,
+    elements: {
+        menuScreen: startScreen,
+        pauseModal: pauseScreen,
+        endModal: endScreen,
+        startBtn: document.getElementById('start-btn'),
+        restartBtn: document.getElementById('restart-btn'),
+        pauseBtn: document.getElementById('hud-pause-btn'),
+        resumeBtn: document.getElementById('resume-btn'),
+        pauseMenuBtn: document.getElementById('pause-menu-btn'),
+        endMenuBtn: document.getElementById('end-menu-btn'),
+        gradeSelect
+    },
+    onStart() { startGame(); },
+    onRestart() { startGame(); },
+    onPause() { handlePause(); },
+    onResume() { handleResume(); },
+    onReturnToMenu() { returnToMenu(); },
+    onChoiceKey(idx) {
+        if (orderLocked || !currentOrder || currentOrder.type !== 'compare' || idx > 2) return;
+        const ops = ['<', '=', '>'];
+        submitCompare(ops[idx]);
+    },
+    onEnterKey(e) {
+        if (awaitingNext) {
+            e.preventDefault();
+            advanceFromFeedback();
+            return;
+        }
+        if (!orderLocked && currentOrder && currentOrder.type !== 'compare') {
+            e.preventDefault();
+            servePizzaOrder();
+        }
     }
-    if (gamePaused) return;
-    if (awaitingNext && (e.key === ' ' || e.code === 'Space' || e.key === 'Enter')) {
+});
+
+window.addEventListener('keydown', e => {
+    if (!gameActive || gamePaused) return;
+    if (awaitingNext && (e.key === ' ' || e.code === 'Space')) {
         e.preventDefault();
         advanceFromFeedback();
-        return;
-    }
-    if (orderLocked || !currentOrder) return;
-    if (currentOrder.type === 'compare' && ['1', '2', '3'].includes(e.key)) {
-        const ops = ['<', '=', '>'];
-        submitCompare(ops[Number(e.key) - 1]);
-    } else if (currentOrder.type !== 'compare' && e.key === 'Enter') {
-        e.preventDefault();
-        servePizzaOrder();
     }
 });
 
@@ -999,20 +1007,10 @@ document.getElementById('clear-pizza-btn').addEventListener('click', () => {
     renderPizzaSVG(totalSlices, selectedSlices, true);
 });
 document.getElementById('serve-btn').addEventListener('click', servePizzaOrder);
-document.getElementById('resume-btn').addEventListener('click', togglePause);
-document.getElementById('start-btn').addEventListener('click', startGame);
-document.getElementById('restart-btn').addEventListener('click', startGame);
-document.getElementById('pause-menu-btn').addEventListener('click', returnToMenu);
-document.getElementById('end-menu-btn').addEventListener('click', returnToMenu);
-document.getElementById('hud-pause-btn').addEventListener('click', (e) => { togglePause(); e.currentTarget.blur(); });
 document.getElementById('voice-toggle').addEventListener('click', () => sounds.toggleVoice());
 document.getElementById('bgm-toggle').addEventListener('click', () => sounds.toggleBGM());
 document.getElementById('sound-toggle').addEventListener('click', () => sounds.toggleSound());
 
-const urlGrade = window.ArcadeProfile && window.ArcadeProfile.getGradeParam ? window.ArcadeProfile.getGradeParam() : null;
-if (urlGrade && gradeSelect) {
-    gradeSelect.value = urlGrade;
-}
 renderPizzaSVG(totalSlices, selectedSlices, true);
 updatePizzaBanner();
 
@@ -1023,3 +1021,4 @@ window.ArcadeSmartReview.fraction_dash = {
     buildMissedQueue,
     clearMissedMatch
 };
+})();

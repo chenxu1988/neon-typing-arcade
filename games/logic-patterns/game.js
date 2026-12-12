@@ -167,16 +167,11 @@
             const prof = window.ArcadeProfile.loadProfile();
             const stats = prof.games.logic_patterns || { bestScore: 0, bestAcc: 0 };
             els.bestBanner.textContent = `BEST: ${stats.bestScore} PTS | ${stats.bestAcc}% ACC`;
-
-            const missed = (state.practiceMissedMode && window.ArcadeProfile.getMissedItems)
-                ? window.ArcadeProfile.getMissedItems('logic_patterns')
-                : [];
-            if (missed.length > 0) {
-                els.practiceBanner.textContent = `🎯 Smart Review Mode (${missed.length} missed pattern${missed.length === 1 ? '' : 's'} queued)`;
-                els.practiceBanner.classList.remove('hidden');
-            } else {
-                els.practiceBanner.classList.add('hidden');
-            }
+            shell.updatePracticeBanner({
+                active: state.practiceMissedMode,
+                hideWhenEmpty: true,
+                formatText: (n) => `🎯 Smart Review Mode (${n} missed pattern${n === 1 ? '' : 's'} queued)`
+            });
         }
     }
 
@@ -567,6 +562,7 @@
     }
 
     const shell = window.ArcadeShell.create({
+        gameId: 'logic_patterns',
         sound,
         canPause: () => !state.locked,
         elements: {
@@ -580,6 +576,7 @@
             pauseMenuBtn: els.pauseMenuBtn,
             endMenuBtn: els.endMenuBtn,
             hubBtn: els.hubBtn,
+            practiceBanner: els.practiceBanner,
             gradeButtons: els.gradeButtons
         },
         onStart(grade) {

@@ -182,24 +182,15 @@
     }
 
     function updatePracticeMissedBanner() {
-        let banner = document.getElementById('practice-missed-banner');
-        const missed = (state.practiceMissedMode && window.ArcadeProfile && window.ArcadeProfile.getMissedItems)
-            ? window.ArcadeProfile.getMissedItems('castle_siege')
-            : [];
-        if (missed.length > 0) {
-            if (!banner && els.startScreen && els.bestBanner) {
-                banner = document.createElement('div');
-                banner.id = 'practice-missed-banner';
-                banner.style.cssText = 'margin: 0 0 10px; padding: 8px 14px; border-radius: 999px; background: rgba(251, 191, 36, 0.16); border: 1px solid rgba(251, 191, 36, 0.55); color: #fde68a; font-weight: 700; font-size: 0.92rem;';
-                els.bestBanner.insertAdjacentElement('beforebegin', banner);
-            }
-            if (banner) {
-                banner.innerText = `🎯 Practice Missed Questions (${missed.length} queued)`;
-                banner.style.display = 'block';
-            }
-        } else if (banner) {
-            banner.style.display = 'none';
-        }
+        window.ArcadeShell.renderPracticeBanner({
+            gameId: 'castle_siege',
+            active: state.practiceMissedMode,
+            hideWhenEmpty: true,
+            createIfMissing: true,
+            anchorEl: els.bestBanner,
+            parentEl: els.startScreen,
+            formatText: (n) => `🎯 Practice Missed Questions (${n} queued)`
+        });
     }
 
     function buildPool() {
@@ -530,7 +521,7 @@
             els.endMissedWrap.classList.add('hidden');
         }
 
-        els.endScreen.classList.add('active');
+        shell.end({ victory });
     }
 
     function tick() {
@@ -595,27 +586,9 @@
         state.missed = [];
 
         buildPool();
-        els.startScreen.classList.remove('active');
-        els.endScreen.classList.remove('active');
-        els.pauseScreen.classList.remove('active');
 
-        clearInterval(state.timerId);
-        state.timerId = setInterval(tick, 1000);
+        state.timerId = shell.setInterval(tick, 1000);
         startWave();
-    }
-
-    function togglePause() {
-        if (!state.running) return;
-        state.paused = !state.paused;
-        els.pauseScreen.classList.toggle('active', state.paused);
-        if (state.paused) {
-            pauseSteps();
-            if (sound.stopSpeech) sound.stopSpeech();
-            if (sound.bgmController) sound.bgmController.stop();
-        } else {
-            resumeSteps();
-            if (sound.bgmEnabled && sound.bgmController) sound.bgmController.start();
-        }
     }
 
     function returnToMenu() {
@@ -623,7 +596,6 @@
         state.paused = false;
         state.runToken++;
         clearAllSteps();
-        clearInterval(state.timerId);
         state.timerId = null;
         els.enemyCastle.classList.remove('hit');
         els.playerCastle.classList.remove('hit');
@@ -633,24 +605,51 @@
         els.cooldownPill.classList.add('hidden');
         if (sound.bgmController) sound.bgmController.stop();
         if (sound.stopSpeech) sound.stopSpeech();
-        els.pauseScreen.classList.remove('active');
-        els.endScreen.classList.remove('active');
-        els.startScreen.classList.add('active');
-        const urlGrade = window.ArcadeProfile && window.ArcadeProfile.getGradeParam ? window.ArcadeProfile.getGradeParam() : null;
-        if (urlGrade && els.gradeSelect) {
-            els.gradeSelect.value = urlGrade;
-        }
         updateBestBanner();
         updatePracticeMissedBanner();
     }
 
+    const shell = window.ArcadeShell.create({
+        gameId: 'castle_siege',
+        modalMode: 'active',
+        sound,
+        elements: {
+            menuScreen: els.startScreen,
+            pauseModal: els.pauseScreen,
+            endModal: els.endScreen,
+            startBtn: document.getElementById('start-btn'),
+            restartBtn: document.getElementById('restart-btn'),
+            pauseBtn: document.getElementById('hud-pause-btn'),
+            resumeBtn: document.getElementById('resume-btn'),
+            pauseMenuBtn: document.getElementById('pause-menu-btn'),
+            endMenuBtn: document.getElementById('end-menu-btn'),
+            gradeSelect: els.gradeSelect
+        },
+        onStart() { startGame(); },
+        onRestart() { startGame(); },
+        onPause() {
+            state.paused = true;
+            state.timerId = null;
+            pauseSteps();
+            if (sound.bgmController) sound.bgmController.stop();
+        },
+        onResume() {
+            state.paused = false;
+            resumeSteps();
+            state.timerId = shell.setInterval(tick, 1000);
+            if (sound.bgmEnabled && sound.bgmController) sound.bgmController.start();
+        },
+        onReturnToMenu() { returnToMenu(); },
+        onChoiceKey(idx) {
+            if (!state.running || state.paused || state.resolving || state.cooldown) return;
+            const buttons = els.qChoices.querySelectorAll('.choice-btn');
+            if (buttons[idx] && !buttons[idx].disabled) {
+                buttons[idx].click();
+            }
+        }
+    });
+
     // Controls
-    document.getElementById('start-btn').addEventListener('click', startGame);
-    document.getElementById('restart-btn').addEventListener('click', startGame);
-    document.getElementById('resume-btn').addEventListener('click', togglePause);
-    document.getElementById('pause-menu-btn').addEventListener('click', returnToMenu);
-    document.getElementById('end-menu-btn').addEventListener('click', returnToMenu);
-    document.getElementById('hud-pause-btn').addEventListener('click', (e) => { togglePause(); e.currentTarget.blur(); });
     els.qPrompt.addEventListener('click', () => {
         if (state.currentQ && sound.speak) sound.speak(state.currentQ.prompt, true);
     });
@@ -680,21 +679,6 @@
         soundBtn.classList.toggle('active', sound.soundEnabled);
         soundBtn.innerText = sound.soundEnabled ? '🔊 Sound: On' : '🔇 Sound: Off';
         if (sound.saveAudioPrefs) sound.saveAudioPrefs();
-    });
-
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-            togglePause();
-            return;
-        }
-        if (!state.running || state.paused || state.resolving || state.cooldown) return;
-        const idx = ['1', '2', '3', '4'].indexOf(e.key);
-        if (idx !== -1) {
-            const buttons = els.qChoices.querySelectorAll('.choice-btn');
-            if (buttons[idx] && !buttons[idx].disabled) {
-                buttons[idx].click();
-            }
-        }
     });
 
     const urlGrade = window.ArcadeProfile && window.ArcadeProfile.getGradeParam ? window.ArcadeProfile.getGradeParam() : null;

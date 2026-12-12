@@ -1,3 +1,5 @@
+(function () {
+'use strict';
 // --- Word Dictionaries (loaded from db/ela-words.js) ---
 const {
     scifi: scifiDictionary,
@@ -502,22 +504,16 @@ function getStoredMissedPlaneWords() {
 }
 
 function updatePracticeMissedBanner() {
-    let banner = document.getElementById('practice-missed-banner');
-    const missed = practiceMissedMode ? getStoredMissedPlaneWords() : [];
-    if (missed.length > 0) {
-        if (!banner && startScreen && sectorBestBanner) {
-            banner = document.createElement('div');
-            banner.id = 'practice-missed-banner';
-            banner.style.cssText = 'margin: 0 0 12px; padding: 8px 14px; border-radius: 999px; background: rgba(0, 240, 255, 0.14); border: 1px solid rgba(0, 240, 255, 0.55); color: #00f0ff; font-weight: 700; font-size: 0.92rem; letter-spacing: 0.4px;';
-            sectorBestBanner.insertAdjacentElement('beforebegin', banner);
-        }
-        if (banner) {
-            banner.innerText = `🎯 Practice Missed Words (${missed.length} queued)`;
-            banner.style.display = 'block';
-        }
-    } else if (banner) {
-        banner.style.display = 'none';
-    }
+    window.ArcadeShell.renderPracticeBanner({
+        gameId: 'plane',
+        active: practiceMissedMode,
+        getCount: () => getStoredMissedPlaneWords().length,
+        hideWhenEmpty: true,
+        createIfMissing: true,
+        anchorEl: sectorBestBanner,
+        parentEl: startScreen,
+        formatText: (n) => `🎯 Practice Missed Words (${n} queued)`
+    });
 }
 
 function shuffleWords(list) {
@@ -631,7 +627,6 @@ function startGame(drillWords = null) {
 
     // Reset Pause state
     gamePaused = false;
-    pauseScreen.classList.remove('active');
 
     // Reset HUD
     scoreVal.innerText = "0";
@@ -647,9 +642,7 @@ function startGame(drillWords = null) {
 
     // Hide screens
     endlessAccepted = false;
-    startScreen.classList.remove('active');
     if (victoryChoiceScreen) victoryChoiceScreen.classList.remove('active');
-    gameOverScreen.classList.remove('active');
 
     // Align plane & apply Star Shop cosmetic skin
     playerPlane.classList.remove('skin-plane_gold', 'skin-plane_emerald', 'skin-plane_rainbow');
@@ -936,44 +929,40 @@ function updateLivesUI() {
     });
 }
 
-function togglePause() {
-    if (!gameActive || (victoryChoiceScreen && victoryChoiceScreen.classList.contains('active'))) return;
-
-    gamePaused = !gamePaused;
-
-    if (gamePaused) {
-        pausedAt = Date.now();
-        sounds.stopSpeech();
-        pauseScreen.classList.add('active');
-        clearInterval(spawnInterval);
-        if (bossBombTimeout) {
-            clearTimeout(bossBombTimeout);
-            bossBombTimeout = null;
-        }
-        if (sounds.bgmEnabled) {
-            sounds.bgmController.stop();
-        }
-    } else {
-        if (pausedAt) {
-            totalPausedMs += Date.now() - pausedAt;
-            pausedAt = null;
-        }
-        pauseScreen.classList.remove('active');
-        if (sounds.bgmEnabled) {
-            sounds.bgmController.start();
-        }
-        if (!bossActive) {
-            spawnInterval = setInterval(spawnWord, currentSpawnDelay);
-        } else if (bossBattleStarted && bossHp > 0) {
-            if (pendingBossAction === 'shieldBreaker' || (bossShielded && !words.some(w => w.isShieldBreaker))) {
-                scheduleBossAction('shieldBreaker', 600);
-            } else if (pendingBossAction === 'salvo' || (!bossShielded && !words.some(w => w.isBossBomb))) {
-                scheduleBossAction('salvo', 600);
-            }
-        }
-        lastFrameTime = performance.now();
-        animationFrameId = requestAnimationFrame(gameLoop);
+function handlePause() {
+    gamePaused = true;
+    pausedAt = Date.now();
+    clearInterval(spawnInterval);
+    if (bossBombTimeout) {
+        clearTimeout(bossBombTimeout);
+        bossBombTimeout = null;
     }
+    if (sounds.bgmEnabled) {
+        sounds.bgmController.stop();
+    }
+}
+
+function handleResume() {
+    sounds.init();
+    gamePaused = false;
+    if (pausedAt) {
+        totalPausedMs += Date.now() - pausedAt;
+        pausedAt = null;
+    }
+    if (sounds.bgmEnabled) {
+        sounds.bgmController.start();
+    }
+    if (!bossActive) {
+        spawnInterval = setInterval(spawnWord, currentSpawnDelay);
+    } else if (bossBattleStarted && bossHp > 0) {
+        if (pendingBossAction === 'shieldBreaker' || (bossShielded && !words.some(w => w.isShieldBreaker))) {
+            scheduleBossAction('shieldBreaker', 600);
+        } else if (pendingBossAction === 'salvo' || (!bossShielded && !words.some(w => w.isBossBomb))) {
+            scheduleBossAction('salvo', 600);
+        }
+    }
+    lastFrameTime = performance.now();
+    animationFrameId = requestAnimationFrame(gameLoop);
 }
 
 function unlockTarget() {
@@ -996,16 +985,7 @@ function pulseNextExpectedHint() {
 }
 
 function handleKeyPress(e) {
-    if (!gameActive) return;
-
-    if (e.key === 'Escape') {
-        if (victoryChoiceScreen && victoryChoiceScreen.classList.contains('active')) return;
-        e.preventDefault();
-        togglePause();
-        return;
-    }
-
-    if (gamePaused) return;
+    if (!gameActive || gamePaused) return;
 
     // Allow Tab or Backspace to switch/unlock targets without penalty
     if (e.key === 'Tab' || e.key === 'Backspace') {
@@ -1669,25 +1649,47 @@ function updateComboUI() {
 
 // --- Wire Event Listeners ---
 
+let pendingDrillWords = null;
+const shell = window.ArcadeShell.create({
+    gameId: 'plane',
+    modalMode: 'active',
+    sound: sounds,
+    canPause: () => !(victoryChoiceScreen && victoryChoiceScreen.classList.contains('active')),
+    elements: {
+        menuScreen: startScreen,
+        pauseModal: pauseScreen,
+        endModal: gameOverScreen,
+        startBtn,
+        restartBtn,
+        pauseBtn: document.getElementById('hud-pause-btn'),
+        resumeBtn,
+        pauseMenuBtn,
+        endMenuBtn: gameoverMenuBtn
+    },
+    onStart() {
+        sounds.init();
+        startGame();
+    },
+    onRestart() {
+        sounds.init();
+        const drill = pendingDrillWords;
+        pendingDrillWords = null;
+        startGame(drill);
+    },
+    onPause() { handlePause(); },
+    onResume() { handleResume(); },
+    onReturnToMenu() { returnToMenu(); }
+});
+
 window.addEventListener('keydown', handleKeyPress);
 vocabSelect.addEventListener('change', () => {
     updateSectorBestBanner();
     updateCustomPanelVisibility();
 });
 
-startBtn.addEventListener('click', () => {
-    sounds.init();
-    startGame();
-});
-
-restartBtn.addEventListener('click', () => {
-    sounds.init();
-    startGame();
-});
-
 practiceMissedBtn.addEventListener('click', () => {
-    sounds.init();
-    startGame(lastMissedWords);
+    pendingDrillWords = lastMissedWords;
+    shell.restart();
 });
 
 function returnToMenu() {
@@ -1711,20 +1713,12 @@ function returnToMenu() {
     enemyBoss.classList.remove('active', 'bank-left', 'bank-right', 'boss-hit', 'boss-enraged', 'boss-shielded', 'boss-stage-1', 'boss-stage-2', 'boss-stage-3', 'boss-blink');
     stageBanner.classList.remove('active');
 
-    pauseScreen.classList.remove('active');
     if (victoryChoiceScreen) victoryChoiceScreen.classList.remove('active');
-    gameOverScreen.classList.remove('active');
     endlessAccepted = false;
     updateSectorBestBanner();
     updateCustomPanelVisibility();
     updatePracticeMissedBanner();
-    startScreen.classList.add('active');
 }
-
-resumeBtn.addEventListener('click', () => {
-    sounds.init();
-    togglePause();
-});
 
 const endlessContinueBtn = document.getElementById('endless-continue-btn');
 if (endlessContinueBtn) {
@@ -1751,10 +1745,6 @@ if (victoryFinishBtn) {
     });
 }
 
-gameoverMenuBtn.addEventListener('click', returnToMenu);
-pauseMenuBtn.addEventListener('click', returnToMenu);
-
-document.getElementById('hud-pause-btn').addEventListener('click', (e) => { togglePause(); e.currentTarget.blur(); });
 document.getElementById('voice-toggle').addEventListener('click', () => sounds.toggleVoice());
 document.getElementById('bgm-toggle').addEventListener('click', () => sounds.toggleBGM());
 document.getElementById('sound-toggle').addEventListener('click', () => sounds.toggleSound());
@@ -1898,5 +1888,6 @@ function endGame(isVictory = false) {
     newRecordBadge.style.display = isNewRecord ? 'block' : 'none';
 
     renderPracticeWords();
-    gameOverScreen.classList.add('active');
+    shell.end({ victory });
 }
+})();

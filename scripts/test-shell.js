@@ -357,6 +357,234 @@ test('Strict ?grade=3|4|5 parsing defaults to 3 and syncs grade selector buttons
     assert.strictEqual(shellMiss.grade, 3);
 });
 
+test('modalMode: "active" toggles active class on menu/pause/end overlays', () => {
+    const h = createShellHarness();
+    const menuScreen = createFakeElement('DIV', ['active']);
+    const pauseModal = createFakeElement('DIV');
+    const endModal = createFakeElement('DIV');
+
+    const shell = h.ArcadeShell.create({
+        modalMode: 'active',
+        elements: { menuScreen, pauseModal, endModal }
+    });
+
+    assert.strictEqual(shell.getState(), 'MENU');
+    assert.strictEqual(menuScreen.classList.contains('active'), true);
+    assert.strictEqual(pauseModal.classList.contains('active'), false);
+    assert.strictEqual(endModal.classList.contains('active'), false);
+
+    shell.start();
+    assert.strictEqual(menuScreen.classList.contains('active'), false);
+    assert.strictEqual(pauseModal.classList.contains('active'), false);
+    assert.strictEqual(endModal.classList.contains('active'), false);
+
+    shell.pause();
+    assert.strictEqual(pauseModal.classList.contains('active'), true);
+
+    shell.resume();
+    assert.strictEqual(pauseModal.classList.contains('active'), false);
+
+    shell.end({ score: 500 });
+    assert.strictEqual(endModal.classList.contains('active'), true);
+
+    shell.returnToMenu();
+    assert.strictEqual(menuScreen.classList.contains('active'), true);
+    assert.strictEqual(endModal.classList.contains('active'), false);
+});
+
+test('ArcadeShell.renderPracticeBanner manages visibility, count text, and hideWhenEmpty', () => {
+    const h = createShellHarness();
+    const banner = createFakeElement('DIV', ['practice-missed-banner', 'hidden']);
+    banner.innerText = '';
+    banner.style = {};
+
+    // Inactive hides banner
+    const inactiveCount = h.ArcadeShell.renderPracticeBanner({
+        bannerEl: banner,
+        active: false,
+        count: 3
+    });
+    assert.strictEqual(inactiveCount, 0);
+    assert.strictEqual(banner.classList.contains('hidden'), true);
+
+    // Active with items shows count
+    const activeCount = h.ArcadeShell.renderPracticeBanner({
+        bannerEl: banner,
+        active: true,
+        count: 4
+    });
+    assert.strictEqual(activeCount, 4);
+    assert.strictEqual(banner.classList.contains('hidden'), false);
+    assert.strictEqual(banner.innerText, '🎯 Smart Review (4 to review)');
+
+    // Active with 0 items shows all caught up by default
+    const zeroCount = h.ArcadeShell.renderPracticeBanner({
+        bannerEl: banner,
+        active: true,
+        count: 0
+    });
+    assert.strictEqual(zeroCount, 0);
+    assert.strictEqual(banner.classList.contains('hidden'), false);
+    assert.strictEqual(banner.innerText, '🎯 Smart Review (All caught up!)');
+
+    // hideWhenEmpty hides when count === 0
+    h.ArcadeShell.renderPracticeBanner({
+        bannerEl: banner,
+        active: true,
+        count: 0,
+        hideWhenEmpty: true
+    });
+    assert.strictEqual(banner.classList.contains('hidden'), true);
+
+    // Custom formatText works
+    h.ArcadeShell.renderPracticeBanner({
+        bannerEl: banner,
+        active: true,
+        count: 2,
+        formatText: (n) => `🎯 Practice Missed Words (${n} queued)`
+    });
+    assert.strictEqual(banner.classList.contains('hidden'), false);
+    assert.strictEqual(banner.innerText, '🎯 Practice Missed Words (2 queued)');
+});
+
+test('All 9 games boot cleanly inside IIFE and call ArcadeShell.create()', () => {
+    const rootDir = path.join(__dirname, '..');
+    const profileSource = fs.readFileSync(path.join(rootDir, 'shared', 'profile.js'), 'utf8');
+    const shellSource = fs.readFileSync(path.join(rootDir, 'shared', 'game-shell.js'), 'utf8');
+
+    const games = [
+        { slug: 'astro-math', preloads: [] },
+        { slug: 'castle-siege', preloads: ['db/history-bank.js'] },
+        { slug: 'dino-game', preloads: ['db/dino-sentences.js'] },
+        { slug: 'fraction-dash', preloads: ['db/fraction-bank.js'] },
+        { slug: 'life-math', preloads: [] },
+        { slug: 'logic-patterns', preloads: ['db/logic-patterns-bank.js'] },
+        { slug: 'plane-game', preloads: ['db/ela-words.js'] },
+        { slug: 'science-explorer', preloads: ['db/science-bank.js'] },
+        { slug: 'word-quest', preloads: ['db/word-quest-bank.js'] }
+    ];
+
+    function makeMockEl(id = '') {
+        const classes = new Set();
+        const attrs = new Map();
+        const el = {
+            id,
+            tagName: 'DIV',
+            value: '3',
+            innerText: '',
+            textContent: '',
+            innerHTML: '',
+            checked: false,
+            disabled: false,
+            style: {},
+            dataset: {},
+            clientWidth: 800,
+            clientHeight: 600,
+            children: [],
+            parentNode: null,
+            parentElement: null,
+            classList: createClassList(),
+            appendChild(child) {
+                if (child) { child.parentNode = this; child.parentElement = this; this.children.push(child); }
+                return child;
+            },
+            insertBefore(child) {
+                if (child) { child.parentNode = this; child.parentElement = this; this.children.unshift(child); }
+                return child;
+            },
+            insertAdjacentElement(_pos, child) { return this.appendChild(child); },
+            remove() {},
+            blur() {},
+            focus() {},
+            getBoundingClientRect() { return { left: 0, top: 0, width: 800, height: 600 }; },
+            querySelector() { return makeMockEl(); },
+            querySelectorAll() { return []; },
+            setAttribute(k, v) { attrs.set(k, String(v)); },
+            getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+            addEventListener() {},
+            removeEventListener() {}
+        };
+        el.classList = createClassList(Array.from(classes));
+        return el;
+    }
+
+    for (const g of games) {
+        const store = new Map();
+        const elements = new Map();
+        const doc = {
+            getElementById(id) {
+                if (!elements.has(id)) elements.set(id, makeMockEl(id));
+                return elements.get(id);
+            },
+            createElement(tag) { return makeMockEl(tag); },
+            createElementNS(_ns, tag) { return makeMockEl(tag); },
+            createTextNode(t) { return { textContent: t }; },
+            querySelector() { return makeMockEl(); },
+            querySelectorAll() { return []; },
+            addEventListener() {},
+            removeEventListener() {},
+            body: makeMockEl('body')
+        };
+
+        class MockBaseSoundManager {
+            constructor() {
+                this.soundEnabled = true;
+                this.bgmEnabled = false;
+                this.voiceEnabled = false;
+                this.bgmController = { start() {}, stop() {} };
+            }
+            init() {} saveAudioPrefs() {} stopSpeech() {} speak() {}
+            playClick() {} playSuccess() {} playError() {} playVictory() {}
+            playDefeat() {} playStreak() {} playBossAlert() {} playFanfare() {}
+            playAction() {} playGameStart() {} armAutoStart() {} disarmAutoStart() {}
+        }
+
+        const sandbox = {
+            localStorage: {
+                getItem: (k) => (store.has(k) ? store.get(k) : null),
+                setItem: (k, v) => store.set(k, String(v)),
+                removeItem: (k) => store.delete(k),
+                clear: () => store.clear()
+            },
+            document: doc,
+            location: { search: '?grade=3&practice=missed', protocol: 'https:' },
+            URLSearchParams,
+            performance: { now: () => 0 },
+            requestAnimationFrame: () => 1,
+            cancelAnimationFrame: () => {},
+            setTimeout: () => 1,
+            clearTimeout: () => {},
+            setInterval: () => 1,
+            clearInterval: () => {},
+            addEventListener: () => {},
+            removeEventListener: () => {},
+            ArcadeAudio: { BaseSoundManager: MockBaseSoundManager, stopSpeech() {} },
+            ArcadeDB: {},
+            Promise, Date, Math, Number, String, Boolean, Array, Object, Map, Set, JSON, Error, TypeError, RegExp, parseInt, parseFloat, isNaN, console
+        };
+        sandbox.window = sandbox;
+        sandbox.globalThis = sandbox;
+        vm.createContext(sandbox);
+        vm.runInContext(profileSource, sandbox, { filename: 'shared/profile.js' });
+        vm.runInContext(shellSource, sandbox, { filename: 'shared/game-shell.js' });
+
+        let createCalls = 0;
+        const origCreate = sandbox.ArcadeShell.create;
+        sandbox.ArcadeShell.create = function (cfg) {
+            createCalls++;
+            return origCreate(cfg);
+        };
+
+        for (const rel of g.preloads) {
+            vm.runInContext(fs.readFileSync(path.join(rootDir, rel), 'utf8'), sandbox, { filename: rel });
+        }
+
+        const relJs = `games/${g.slug}/game.js`;
+        vm.runInContext(fs.readFileSync(path.join(rootDir, relJs), 'utf8'), sandbox, { filename: relJs });
+        assert.strictEqual(createCalls, 1, `${g.slug} should call ArcadeShell.create() exactly once on boot`);
+    }
+});
+
 (async () => {
     let passed = 0;
     for (const t of tests) {

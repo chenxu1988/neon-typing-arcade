@@ -1,3 +1,5 @@
+(function () {
+'use strict';
 // Word Quest — LAUSD Grade 3+ ELA Scaffold & Question Bank (T3.4)
 const QUEST_TRACKS = {
     main: {
@@ -196,25 +198,15 @@ function useBridgeShield() {
 }
 
 function updatePracticeBanner() {
-    if (!practiceMissedMode || !startScreen) return;
-    let banner = document.getElementById('practice-missed-banner');
-    if (!banner) {
-        banner = document.createElement('div');
-        banner.id = 'practice-missed-banner';
-        banner.style.cssText = 'margin:6px 0 10px;padding:7px 14px;border-radius:10px;border:1px solid rgba(255,235,59,0.55);background:rgba(255,235,59,0.12);color:#ffeb3b;font-weight:700;font-size:0.9rem;';
-        const anchor = document.getElementById('quest-best-banner');
-        if (anchor && anchor.parentNode) {
-            anchor.parentNode.insertBefore(banner, anchor);
-        } else {
-            startScreen.appendChild(banner);
-        }
-    }
-    const count = (window.ArcadeProfile && window.ArcadeProfile.getMissedItems)
-        ? window.ArcadeProfile.getMissedItems('word_quest').length
-        : 0;
-    banner.innerText = count > 0
-        ? `🎯 Practice Missed Items (${count} to review)`
-        : '🎯 Practice Missed Items (All caught up!)';
+    window.ArcadeShell.renderPracticeBanner({
+        gameId: 'word_quest',
+        active: practiceMissedMode,
+        createIfMissing: true,
+        anchorEl: document.getElementById('quest-best-banner'),
+        parentEl: startScreen,
+        formatText: (n) => `🎯 Practice Missed Items (${n} to review)`,
+        emptyText: '🎯 Practice Missed Items (All caught up!)'
+    });
 }
 
 function updateQuestBanner() {
@@ -401,9 +393,6 @@ function startGame() {
     gameActive = true;
     gamePaused = false;
 
-    startScreen.classList.remove('active');
-    pauseScreen.classList.remove('active');
-    endScreen.classList.remove('active');
     renderBridge();
     updateQuestHUD();
     loadNextQuestion();
@@ -443,30 +432,28 @@ function startTimedRun() {
     }, 1000);
 }
 
-function togglePause() {
-    if (!gameActive) return;
-    gamePaused = !gamePaused;
-    if (gamePaused) {
-        pausedAwaitingNext = awaitingNext;
-        awaitingNext = false;
-        if (nextQuestionTimer) {
-            clearTimeout(nextQuestionTimer);
-            nextQuestionTimer = null;
-            pendingNextQuestionRemainingMs = Math.max(150, pendingNextQuestionRemainingMs - (Date.now() - pendingNextQuestionStartedAt));
-        }
-        sounds.stopSpeech();
-        sounds.bgmController.stop();
-        pauseScreen.classList.add('active');
-    } else {
-        pauseScreen.classList.remove('active');
-        if (sounds.bgmEnabled) sounds.bgmController.start();
-        if (pausedAwaitingNext) {
-            awaitingNext = true;
-            pausedAwaitingNext = false;
-        }
-        if (pendingNextQuestion) {
-            scheduleNextQuestion(pendingNextQuestionRemainingMs || 150);
-        }
+function handlePause() {
+    gamePaused = true;
+    pausedAwaitingNext = awaitingNext;
+    awaitingNext = false;
+    if (nextQuestionTimer) {
+        clearTimeout(nextQuestionTimer);
+        nextQuestionTimer = null;
+        pendingNextQuestionRemainingMs = Math.max(150, pendingNextQuestionRemainingMs - (Date.now() - pendingNextQuestionStartedAt));
+    }
+    sounds.bgmController.stop();
+    updateRelicButtons();
+}
+
+function handleResume() {
+    gamePaused = false;
+    if (sounds.bgmEnabled) sounds.bgmController.start();
+    if (pausedAwaitingNext) {
+        awaitingNext = true;
+        pausedAwaitingNext = false;
+    }
+    if (pendingNextQuestion) {
+        scheduleNextQuestion(pendingNextQuestionRemainingMs || 150);
     }
     updateRelicButtons();
 }
@@ -544,7 +531,7 @@ function finishQuest(completed = true) {
         });
     }
 
-    endScreen.classList.add('active');
+    shell.end({ completed });
 }
 
 function returnToMenu() {
@@ -557,50 +544,59 @@ function returnToMenu() {
     sounds.stopSpeech();
     sounds.bgmController.stop();
     updateRelicButtons();
-    pauseScreen.classList.remove('active');
-    endScreen.classList.remove('active');
     updateQuestBanner();
-    startScreen.classList.add('active');
 }
 
-window.addEventListener('keydown', e => {
-    if (!gameActive) return;
-    if (e.key === 'Escape') {
-        e.preventDefault();
-        togglePause();
-        return;
-    }
-    if (gamePaused) return;
-    if (awaitingNext && (e.key === ' ' || e.code === 'Space' || e.key === 'Enter')) {
-        e.preventDefault();
-        advanceFromExplanation();
-        return;
-    }
-    if (currentQuestionLocked) return;
-    if (/^[1-4]$/.test(e.key)) {
-        const idx = Number(e.key) - 1;
+const shell = window.ArcadeShell.create({
+    gameId: 'word_quest',
+    modalMode: 'active',
+    sound: sounds,
+    elements: {
+        menuScreen: startScreen,
+        pauseModal: pauseScreen,
+        endModal: endScreen,
+        startBtn: document.getElementById('start-btn'),
+        restartBtn: document.getElementById('restart-btn'),
+        pauseBtn: document.getElementById('hud-pause-btn'),
+        resumeBtn: document.getElementById('resume-btn'),
+        pauseMenuBtn: document.getElementById('pause-menu-btn'),
+        endMenuBtn: document.getElementById('end-menu-btn'),
+        gradeSelect
+    },
+    onStart() { startGame(); },
+    onRestart() { startGame(); },
+    onPause() { handlePause(); },
+    onResume() { handleResume(); },
+    onReturnToMenu() { returnToMenu(); },
+    onChoiceKey(idx) {
+        if (currentQuestionLocked) return;
         const btns = qChoices.querySelectorAll('.choice-btn');
         if (btns[idx]) btns[idx].click();
+    },
+    onEnterKey(e) {
+        if (awaitingNext) {
+            e.preventDefault();
+            advanceFromExplanation();
+        }
+    }
+});
+
+window.addEventListener('keydown', e => {
+    if (!gameActive || gamePaused) return;
+    if (awaitingNext && (e.key === ' ' || e.code === 'Space')) {
+        e.preventDefault();
+        advanceFromExplanation();
     }
 });
 
 qPrompt.addEventListener('click', () => {
     if (gameActive && currentQuestion) sounds.speak(currentQuestion.prompt, true);
 });
-document.getElementById('resume-btn').addEventListener('click', togglePause);
-document.getElementById('start-btn').addEventListener('click', startGame);
-document.getElementById('restart-btn').addEventListener('click', startGame);
-document.getElementById('pause-menu-btn').addEventListener('click', returnToMenu);
-document.getElementById('end-menu-btn').addEventListener('click', returnToMenu);
-document.getElementById('hud-pause-btn').addEventListener('click', (e) => { togglePause(); e.currentTarget.blur(); });
 document.getElementById('voice-toggle').addEventListener('click', () => sounds.toggleVoice());
 document.getElementById('bgm-toggle').addEventListener('click', () => sounds.toggleBGM());
 document.getElementById('sound-toggle').addEventListener('click', () => sounds.toggleSound());
 if (relic5050Btn) relic5050Btn.addEventListener('click', useFiftyFifty);
 if (relicShieldBtn) relicShieldBtn.addEventListener('click', useBridgeShield);
 
-const urlGrade = window.ArcadeProfile && window.ArcadeProfile.getGradeParam ? window.ArcadeProfile.getGradeParam() : null;
-if (urlGrade && gradeSelect) {
-    gradeSelect.value = urlGrade;
-}
 updateQuestBanner();
+})();
