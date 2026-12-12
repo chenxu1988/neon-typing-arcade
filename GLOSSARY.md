@@ -43,3 +43,19 @@ _Avoid_: Prompt formula, dynamic macro, math generator
 **Mastery Schedule**:
 A per-player spaced-repetition progression tracking each item or **Curriculum Standard** from unseen through timed review intervals to mastered.
 _Avoid_: Review queue, random shuffle, Leitner array
+
+**Background Music**:
+A looping thematic music track played during active gameplay that matches a game's mood and yields to **Voice Narration** via **Audio Ducking**.
+_Avoid_: Song, soundtrack, background audio, game sound
+
+**Sound Effect**:
+A brief, immediate non-verbal audio cue triggered by player actions, game events, or round outcomes without overlapping **Voice Narration**.
+_Avoid_: Sound, bleep, chime, SFX clip
+
+**Voice Narration**:
+Spoken read-aloud of questions, words, or feedback delivered to the player, separate from **Background Music** and **Sound Effects**.
+_Avoid_: Game audio, voiceover, speech sound
+
+**Audio Ducking**:
+Temporary volume reduction of **Background Music** (and softened **Sound Effects**) while **Voice Narration** is speaking so students hear spoken prompts clearly.
+_Avoid_: Muting, volume dip, quiet mode
