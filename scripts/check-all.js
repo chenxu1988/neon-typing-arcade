@@ -232,12 +232,14 @@ for (const dir of gameDirs) {
             fail(`games/${slug}/index.html: missing shared/ui.css stylesheet include`);
         }
         const hubAnchorRe = /<a\b([^>]*\bhref=["']\.\.\/\.\.\/index\.html["'][^>]*)>([\s\S]*?)<\/a>/gi;
+        const headerMatch = html.match(/<header\b[^>]*>[\s\S]*?<\/header>/i);
+        const headerHtml = headerMatch ? headerMatch[0] : '';
         let hubHudCount = 0;
         let hubBackCount = 0;
-        let hm;
-        while ((hm = hubAnchorRe.exec(html)) !== null) {
-            const attrs = hm[1];
-            const label = hm[2].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+        let hubMatch;
+        while ((hubMatch = hubAnchorRe.exec(html)) !== null) {
+            const attrs = hubMatch[1];
+            const label = hubMatch[2].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
             const classMatch = attrs.match(/\bclass=["']([^"']+)["']/i);
             const classes = classMatch ? classMatch[1].trim().split(/\s+/) : [];
             if (!classes.includes('arcade-btn') || !classes.includes('secondary')) {
@@ -251,8 +253,8 @@ for (const dir of gameDirs) {
                 fail(`games/${slug}/index.html: non-canonical Back-to-Hub label "${label}" (expected "🏠 Hub" or "🏠 Back to Arcade Hub", UI-1)`);
             }
         }
-        if (hubHudCount < 1) {
-            fail(`games/${slug}/index.html: missing HUD Back-to-Hub button labeled "🏠 Hub" (UI-1)`);
+        if (hubHudCount < 1 || !/<a\b[^>]*\bhref=["']\.\.\/\.\.\/index\.html["'][^>]*>\s*🏠 Hub\s*<\/a>/i.test(headerHtml)) {
+            fail(`games/${slug}/index.html: missing HUD <header> Back-to-Hub button labeled "🏠 Hub" (UI-1)`);
         }
         if (hubBackCount < 2) {
             fail(`games/${slug}/index.html: expected at least 2 "🏠 Back to Arcade Hub" buttons (start menu + end modal), found ${hubBackCount} (UI-1)`);

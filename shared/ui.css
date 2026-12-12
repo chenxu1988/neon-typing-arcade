@@ -166,7 +166,6 @@
 }
 
 .arcade-btn.secondary.hud-hub-btn:hover {
-    background: var(--arcade-pink);
     color: #fff;
 }
 
