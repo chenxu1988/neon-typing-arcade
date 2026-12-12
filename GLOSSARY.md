@@ -59,3 +59,11 @@ _Avoid_: Game audio, voiceover, speech sound
 **Audio Ducking**:
 Temporary volume reduction of **Background Music** (and softened **Sound Effects**) while **Voice Narration** is speaking so students hear spoken prompts clearly.
 _Avoid_: Muting, volume dip, quiet mode
+
+**Reading Passage**:
+A short, grade-isolated literary or informational text in a **Curriculum Bank**, segmented into indexed sentences and paired with comprehension questions.
+_Avoid_: Story text, article, excerpt, reading card
+
+**Text Evidence**:
+A specific sentence within a **Reading Passage** that directly proves the answer to a comprehension question and is selected or highlighted by the player.
+_Avoid_: Clue sentence, quote answer, proof line
