@@ -292,6 +292,7 @@
         <span id="hub-badges-count" class="arcade-pill">🏆 0/16 Badges</span>
         <button id="open-stickers-btn" class="arcade-btn" type="button">📓 Stickers (0/16)</button>
         <button id="open-shop-btn" class="arcade-btn secondary" type="button">🛍️ Star Shop</button>
+        <button id="open-voice-btn" class="arcade-btn secondary" type="button">🗣️ Voice</button>
         <button id="open-report-btn" class="arcade-btn" type="button">📊 Parent / Teacher Report</button>
     </div>
 
@@ -599,7 +600,32 @@
         </div>
     </div>
 
+    <!-- Read-Aloud Voice Settings Modal -->
+    <div id="voice-modal" class="arcade-modal" aria-hidden="true">
+        <div class="arcade-modal-card">
+            <h2 style="margin: 0 0 6px; color: var(--arcade-blue);">🗣️ Read-Aloud Voice</h2>
+            <p style="margin: 0 0 14px; color: var(--arcade-muted); font-size: 0.9rem;">Arcade automatically picks the most natural voice your browser offers. You can also choose a specific voice below.</p>
+
+            <label for="voice-select" style="display:block;font-size:0.82rem;font-weight:800;color:var(--arcade-yellow);margin-bottom:6px;letter-spacing:0.5px;">VOICE</label>
+            <select id="voice-select" style="width:100%;padding:10px 12px;border-radius:8px;border:2px solid var(--arcade-blue);background:#070314;color:#fff;font-size:0.95rem;font-weight:700;margin-bottom:12px;"></select>
+
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
+                <button id="test-voice-btn" class="arcade-btn" type="button">▶ Test Voice</button>
+                <span id="voice-status-text" style="font-size:0.85rem;color:var(--arcade-muted);"></span>
+            </div>
+
+            <div id="voice-browser-tip" style="display:none;padding:10px 12px;border-radius:10px;background:rgba(255,235,59,0.08);border:1px solid rgba(255,235,59,0.28);font-size:0.85rem;color:#fff5c2;line-height:1.45;margin-bottom:14px;">
+                💡 <strong>Tip for a more human voice:</strong> This browser only exposed basic system voices. Opening the Arcade in <strong>Microsoft Edge</strong> (with internet) unlocks free Microsoft Natural neural voices automatically.
+            </div>
+
+            <div class="modal-actions" style="justify-content:flex-end;">
+                <button id="close-voice-btn" class="arcade-btn" type="button">Done</button>
+            </div>
+        </div>
+    </div>
+
     <script src="shared/profile.js"></script>
+    <script src="shared/audio.js"></script>
     <script>
         function renderRankProgress(rank, { labelEl, xpEl, barEl, fillEl, xpText }) {
             if (labelEl) labelEl.textContent = `${rank.icon} ${rank.name}`;
@@ -1363,6 +1389,77 @@
             reader.readAsText(file);
             e.target.value = '';
         });
+
+        const voiceModal = document.getElementById('voice-modal');
+        const voiceSelect = document.getElementById('voice-select');
+        const voiceStatusText = document.getElementById('voice-status-text');
+        const voiceBrowserTip = document.getElementById('voice-browser-tip');
+
+        function renderVoiceModal() {
+            if (!window.ArcadeAudio || !voiceSelect) return;
+            const voices = window.ArcadeAudio.getVoices('en-US');
+            const preferredURI = window.ArcadeAudio.getPreferredVoiceURI();
+            const bestAuto = voices.length > 0 ? voices[0] : null;
+            const hasNatural = voices.some((v) => v.isNatural);
+
+            voiceSelect.innerHTML = '';
+            const autoOpt = document.createElement('option');
+            autoOpt.value = '';
+            autoOpt.textContent = bestAuto
+                ? `Auto (Best Available: ${bestAuto.name})`
+                : 'Auto (Browser Default)';
+            voiceSelect.appendChild(autoOpt);
+
+            voices.forEach((v) => {
+                const opt = document.createElement('option');
+                opt.value = v.voiceURI;
+                opt.textContent = `${v.isNatural ? '★ ' : ''}${v.name} (${v.lang})`;
+                voiceSelect.appendChild(opt);
+            });
+
+            voiceSelect.value = preferredURI;
+            if (voiceSelect.value !== preferredURI) voiceSelect.value = '';
+
+            if (voiceStatusText) {
+                const activeVoice = window.ArcadeAudio.pickBestVoice('en-US');
+                voiceStatusText.textContent = activeVoice
+                    ? `Active: ${activeVoice.name}`
+                    : 'No browser voices detected yet.';
+            }
+            if (voiceBrowserTip) {
+                voiceBrowserTip.style.display = (voices.length > 0 && !hasNatural) ? 'block' : 'none';
+            }
+        }
+
+        document.getElementById('open-voice-btn').addEventListener('click', () => {
+            renderVoiceModal();
+            voiceModal.classList.add('active');
+            voiceModal.setAttribute('aria-hidden', 'false');
+        });
+        document.getElementById('close-voice-btn').addEventListener('click', () => {
+            if (window.ArcadeAudio) window.ArcadeAudio.stopSpeech();
+            voiceModal.classList.remove('active');
+            voiceModal.setAttribute('aria-hidden', 'true');
+        });
+        voiceSelect.addEventListener('change', () => {
+            if (!window.ArcadeAudio) return;
+            window.ArcadeAudio.setPreferredVoiceURI(voiceSelect.value);
+            renderVoiceModal();
+        });
+        document.getElementById('test-voice-btn').addEventListener('click', () => {
+            if (!window.ArcadeAudio) return;
+            window.ArcadeAudio.speakText(
+                'Welcome to the arcade! What is 6 × 7? Let us solve it together.',
+                { force: true }
+            );
+        });
+        if ('speechSynthesis' in window && typeof window.speechSynthesis.addEventListener === 'function') {
+            window.speechSynthesis.addEventListener('voiceschanged', () => {
+                if (voiceModal && voiceModal.classList.contains('active')) {
+                    renderVoiceModal();
+                }
+            });
+        }
 
         renderHub();
     </script>

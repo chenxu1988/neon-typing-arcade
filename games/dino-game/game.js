@@ -121,7 +121,7 @@ class SoundManager extends window.ArcadeAudio.BaseSoundManager {
     }
 
     speakSentence(text, force = false) {
-        this.speak(text, force, { rate: 0.92, pitch: 1.05 });
+        this.speak(text, force, { rate: 0.94, pitch: 1.0 });
     }
 
     playType() {

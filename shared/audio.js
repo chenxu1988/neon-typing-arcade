@@ -152,16 +152,182 @@
         }
     }
 
+    const PREFERRED_NATURAL_RE = /\b(aria|jenny|ana|ava|emma|andrew|guy|brian|michelle|sonia|libby)\b/i;
+    const ROBOTIC_VOICE_RE = /\b(david|zira|mark|hazel|george|susan|espeak|festival|compact)\b/i;
+
+    let cachedVoices = [];
+
+    function refreshVoices() {
+        if (!('speechSynthesis' in global) || typeof global.speechSynthesis.getVoices !== 'function') {
+            cachedVoices = [];
+            return cachedVoices;
+        }
+        try {
+            const list = global.speechSynthesis.getVoices() || [];
+            if (list.length > 0) {
+                cachedVoices = list.slice();
+            }
+        } catch {
+            // Ignore synthesis errors
+        }
+        return cachedVoices;
+    }
+
+    if ('speechSynthesis' in global) {
+        refreshVoices();
+        if (typeof global.speechSynthesis.addEventListener === 'function') {
+            global.speechSynthesis.addEventListener('voiceschanged', refreshVoices);
+        } else if ('onvoiceschanged' in global.speechSynthesis) {
+            global.speechSynthesis.onvoiceschanged = refreshVoices;
+        }
+    }
+
+    function scoreVoice(voice, targetLang = 'en-US') {
+        if (!voice) return -999;
+        const name = String(voice.name || '');
+        const lang = String(voice.lang || '').toLowerCase();
+        const target = String(targetLang || 'en-US').toLowerCase();
+        const targetBase = target.split('-')[0];
+
+        if (targetBase && !lang.startsWith(targetBase)) return -500;
+
+        let score = 0;
+        if (lang === target) score += 40;
+        else if (lang.startsWith('en-us')) score += 32;
+        else if (lang.startsWith('en-')) score += 16;
+
+        if (/\bnatural\b/i.test(name)) {
+            score += 120;
+            if (PREFERRED_NATURAL_RE.test(name)) score += 18;
+        } else if (/\b(premium|enhanced|siri)\b/i.test(name)) {
+            score += 95;
+        } else if (/google us english/i.test(name)) {
+            score += 80;
+        } else if (/^google /i.test(name)) {
+            score += 70;
+        } else if (/\b(samantha|alex|karen|daniel|moira|tessa|nicky|aaron)\b/i.test(name)) {
+            score += 55;
+        }
+
+        if (/online/i.test(name) && /\bnatural\b/i.test(name)) {
+            score += 10;
+        }
+
+        if (ROBOTIC_VOICE_RE.test(name) && !/\b(natural|premium|enhanced)\b/i.test(name)) {
+            score -= 40;
+        }
+
+        if (voice.default) score += 2;
+        return score;
+    }
+
+    function isNaturalVoice(voice) {
+        if (!voice) return false;
+        const name = String(voice.name || '');
+        return /\b(natural|premium|enhanced|siri)\b/i.test(name) || /^google /i.test(name);
+    }
+
+    function getVoices(lang = 'en-US') {
+        const list = refreshVoices();
+        const targetBase = String(lang || 'en-US').toLowerCase().split('-')[0];
+        return list
+            .filter((v) => !targetBase || String(v.lang || '').toLowerCase().startsWith(targetBase))
+            .map((v) => ({
+                voice: v,
+                name: v.name || '',
+                voiceURI: v.voiceURI || v.name || '',
+                lang: v.lang || '',
+                localService: Boolean(v.localService),
+                isNatural: isNaturalVoice(v),
+                score: scoreVoice(v, lang)
+            }))
+            .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+    }
+
+    function getPreferredVoiceURI() {
+        try {
+            if (global.ArcadeProfile && typeof global.ArcadeProfile.getGameData === 'function') {
+                const prefs = global.ArcadeProfile.getGameData('audioPrefs', null);
+                if (prefs && typeof prefs.voiceURI === 'string') return prefs.voiceURI;
+            }
+        } catch {
+            // Ignore storage errors
+        }
+        return '';
+    }
+
+    function setPreferredVoiceURI(voiceURI) {
+        const cleanURI = typeof voiceURI === 'string' ? voiceURI.trim() : '';
+        try {
+            if (global.ArcadeProfile && typeof global.ArcadeProfile.getGameData === 'function' && typeof global.ArcadeProfile.setGameData === 'function') {
+                const existing = global.ArcadeProfile.getGameData('audioPrefs', null);
+                const next = (existing && typeof existing === 'object') ? { ...existing } : {};
+                next.voiceURI = cleanURI;
+                global.ArcadeProfile.setGameData('audioPrefs', next);
+            }
+        } catch {
+            // Ignore storage errors
+        }
+        return cleanURI;
+    }
+
+    function pickBestVoice(lang = 'en-US', preferredURI = null) {
+        const ranked = getVoices(lang);
+        if (ranked.length === 0) return null;
+        const targetURI = typeof preferredURI === 'string' ? preferredURI : getPreferredVoiceURI();
+        if (targetURI) {
+            const match = ranked.find((item) => item.voiceURI === targetURI || item.name === targetURI);
+            if (match) return match.voice;
+        }
+        return ranked[0].voice;
+    }
+
+    function normalizeSpeechText(text) {
+        return String(text || '')
+            .replace(/_{2,}/g, ' blank ')
+            .replace(/\s*×\s*/g, ' times ')
+            .replace(/\s*÷\s*/g, ' divided by ')
+            .replace(/\s*−\s*/g, ' minus ')
+            .replace(/\s*≤\s*/g, ' less than or equal to ')
+            .replace(/\s*≥\s*/g, ' greater than or equal to ')
+            .replace(/\s*≠\s*/g, ' not equal to ')
+            .replace(/\s*=\s*/g, ' equals ')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
     function speakText(text, options = {}) {
-        const { enabled = true, force = false, lang = 'en-US', rate = 0.94, pitch = 1.05, volume = 1.0, onStart = null, onEnd = null } = options;
-        if ((!enabled && !force) || !('speechSynthesis' in global) || !text) {
+        const {
+            enabled = true,
+            force = false,
+            lang = 'en-US',
+            rate = 0.96,
+            pitch = 1.0,
+            volume = 1.0,
+            voiceURI = null,
+            onStart = null,
+            onEnd = null
+        } = options;
+        const spoken = normalizeSpeechText(text);
+        if ((!enabled && !force) || !('speechSynthesis' in global) || !spoken) {
             if (typeof onEnd === 'function') onEnd();
             return;
         }
         try {
-            global.speechSynthesis.cancel();
-            const utter = new SpeechSynthesisUtterance(text);
-            utter.lang = lang;
+            if (global.speechSynthesis.speaking || global.speechSynthesis.pending) {
+                global.speechSynthesis.cancel();
+            }
+            if (global.speechSynthesis.paused) {
+                global.speechSynthesis.resume();
+            }
+            const utter = new SpeechSynthesisUtterance(spoken);
+            const selectedVoice = pickBestVoice(lang, voiceURI);
+            if (selectedVoice) {
+                utter.voice = selectedVoice;
+                utter.lang = selectedVoice.lang || lang;
+            } else {
+                utter.lang = lang;
+            }
             utter.rate = rate;
             utter.pitch = pitch;
             utter.volume = volume;
@@ -224,7 +390,12 @@
         saveAudioPrefs() {
             try {
                 if (global.ArcadeProfile && typeof global.ArcadeProfile.setGameData === 'function') {
+                    const existing = typeof global.ArcadeProfile.getGameData === 'function'
+                        ? global.ArcadeProfile.getGameData('audioPrefs', null)
+                        : null;
+                    const base = (existing && typeof existing === 'object') ? existing : {};
                     global.ArcadeProfile.setGameData('audioPrefs', {
+                        ...base,
                         soundEnabled: Boolean(this.soundEnabled),
                         bgmEnabled: Boolean(this.bgmEnabled),
                         voiceEnabled: Boolean(this.voiceEnabled)
@@ -472,6 +643,11 @@
         ChiptuneSequencer,
         BaseSoundManager,
         speakText,
-        stopSpeech
+        stopSpeech,
+        getVoices,
+        pickBestVoice,
+        getPreferredVoiceURI,
+        setPreferredVoiceURI,
+        normalizeSpeechText
     };
 })(window);
